@@ -360,7 +360,7 @@ def update_insurance(data, insurance, group_insurance=None):
 
 def revise(data, cache, manifest, ths, exceptions, bank, insurance, group_insurance):
     if data.get('model_version')!='2026-12-14.2' or data.get('factor_ids'):
-        raise ValueError('请以归档的 .2 快照重放本次升级。新版行情刷新使用 refresh_prices.py。')
+        raise ValueError('旧版升级入口仅接受 2026-12-14.2 快照；新版行情刷新请使用 refresh_prices.py。')
     assert ths['asof']==data['asof']
     data['model_version']=VERSION
     data['periods']={'ttm':data['stocks'][0]['period'],'macro_asof':data['asof'],
