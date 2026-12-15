@@ -5,8 +5,6 @@ import json
 import math
 from datetime import date, timedelta
 from apply_review import scenarios
-from valuation_engines import implied_operating_margin
-from refresh_prices import multiple_conflict
 
 def industry_quota(count):
     requested=(SELECTION['small_limit'] if count<=SELECTION['small_threshold']
@@ -372,144 +370,9 @@ def summary():
              '恒瑞仅列已上市产品和已知授权的部分价值，百济需逐项核对管线 rNPV，九安需核对金融资产及负债。缺少完整估值的公司保留行业评分，暂不参加总榜。'
              if DATA.get('forecast_revision') else '百济神州需逐项核对管线 rNPV，九安医疗需核对金融资产及负债。缺少可信估值的公司保留行业评分，暂不参加总榜。'),'',
             '龙头溢价继续采用至少三家同行、年报与 TTM 双期核验。按年报倍数连续计算，溢价为 2% ×（倍数－1），最高 8%。','',
-            local('21 个细分行业估值依据', '投资模型评审/21个细分行业估值方法.md'),'',
         ]
-        if DATA.get('forecast_revision'):
-            lines.insert(first+len(lines[first:lines.index('## 周期情景')])-1,
-                         local('71 家公司估值逐项复核', '投资模型评审/全样本估值复核.md'))
-        if DATA.get('conflict_revision'):
-            lines.insert(lines.index('## 周期情景'),local('历史倍数冲突与修正', '投资模型评审/历史倍数冲突与修正.md'))
     emit(Path(SUMMARY),lines)
 
-
-def full_audit():
-    previous=DATA['previous_valuation']
-    lines=['# 全样本估值复核','',
-           f'模型 {DATA["model_version"]}，公司收盘价截至 {DATA["asof"]}。旧区间来自 {previous["version"]}，收盘快照为 {previous["asof"]}。','',
-           '按细分行业逐家公司比较价格、历史分位、模型变化和最需要核对的假设。分位以同花顺有效月度样本计算。部分估值列出可估业务的中性价，完整区间留空。','']
-    companies={s['code']:s for s in STOCKS}
-    hengrui=companies.get('600276.SH',{})
-    wanhua=companies.get('600309.SH',{})
-    hf=hengrui.get('forecast_inputs',{})
-    wf=wanhua.get('forecast_inputs',{})
-    if DATA.get('special_valuation'):
-        lines.extend(['## 四项专项估值',''])
-        table(['公司','收盘 元','压力 元','中性 元','修复 元','单独的关键假设'],
-              ([small(s),n(s['price']),n(s['val_stress']),n(s['val_central_final']),n(s['val_recovery']),
-                s['val_note']+('，中性管线 rNPV '+n(s['val_pipeline_central'])+' 元/股' if s.get('val_pipeline_central') is not None else '')]
-               for s in STOCKS if s['code'] in DATA['special_valuation']),lines)
-        lines.extend([
-            '两家药企对已商业化业务单列估值，未上市组合按阶段成功率、峰值销售、有限商业期、增量研发支出算折现值。峰值和管线阶段权重是情景估计，需随着临床数据更新。'
-            +' '+web('BIO 临床阶段成功率','https://www.bio.org/clinical-development-success-rates-and-contributing-factors-2011-2020')+' · '+web('WIPO rNPV','https://www.wipo.int/web-publications/intellectual-property-valuation-in-biotechnology-and-pharmaceuticals/en/3-the-income-approach.html'),
-            '',
-            '九安的短、长期金融资产分设折价，主营亏损压力按五年折现。特变以四块归母盈利预测为锚，分别给予行业倍数，再把一年后权益价值折现到快照日。特变的分部归母预测来自券商，和财报披露毛利口径不同。'
-            +' '+web('九安金融资产公允价值层级','https://disc.static.szse.cn/disc/disk03/finalpage/2026-08-25/52328e97-8204-4351-b181-f4908918067a.PDF#page=156')+' · '+web('同花顺预期及分部估值','https://basic.10jqka.com.cn/176/600089/worth.html'),
-            '',local('21 个细分行业逐项模型检查','21个细分行业模型检查.md'),''
-        ])
-    elif hf.get('method')=='pharma_segments' and wf.get('source'):
-        margin=implied_operating_margin(wanhua,DATA['industry_valuation']['化工'],SECTORS['化工'])
-        lines.extend([
-        '## 恒瑞医药与万华化学','',
-        f'**恒瑞医药。** 旧模型的 {interval(*previous["companies"][hengrui["code"]][:2])} 元来自商业化代理。新版以三季报披露的创新药销售 138.71 亿元、仿制药销售 76.05 亿元分别建模。合同授权收入不作为永久产品收入，已收 BMS 首付款通过期末现金进入，2027 年确认不可取消的到账款单列折现。现有可核对部分为 {interval(hengrui["val_stress"],hengrui["val_recovery"])} 元，中性 {n(hengrui["val_central"])} 元。收盘 {n(hengrui["price"])} 元与该中性估值相差 {n(hengrui["price"]-hengrui["val_central"])} 元，差额包含尚未量化的产品、在研管线及市场对现有产品增速或利润率的不同预期。外部合作的最高里程碑金额需逐项目考虑支付条件和成功概率。'
-        +' '+web('恒瑞三季报',hengrui['forecast_inputs']['source'])+' · '+web('BMS 季报',hengrui['forecast_inputs']['licensing_source'])+' · '+web('WIPO rNPV','https://www.wipo.int/web-publications/intellectual-property-valuation-in-biotechnology-and-pharmaceuticals/en/3-the-income-approach.html'),
-        '',
-        f'**万华化学。** 以聚氨酯、石化、精细化学品及新材料的收入和毛利核对周期位置，考虑产品间抵销。用正常化 EBIT、再投资、融资负债和少数股东权益从企业价值桥接到普通股。当前经营利润率约 {p(wf["begin"])}，历史和产品结构修正后的中性利润率约 {p(wf["anchor"])}。价格为 {n(wanhua["price"])} 元，在其他中性假设下需要未来正常化 EBIT 利润率约 {p(margin)}。股价位于新估值区间 {interval(wanhua["fair_plo"],wanhua["fair_phi"])} 元，判断是否低估，取决于产品价差、在建项目回报和兑现后净负债。'
-        +' '+web('万华中报产品利润',wf['source'])+' · '+web('交易所披露的在建项目及价格风险','https://static.sse.com.cn/disclosure/bond/announcement/company/c/new/2026-07-21/245730_20260721_5C1C.pdf#page=9'),
-        '',
-        ])
-    lines.extend(['## 逐家公司复核',''])
-    for sector,profile in DATA['industry_valuation'].items():
-        lines.extend([f'## {sector}','',profile['method']+'。'+profile['drivers']+'。 '+web(profile['source_name'],profile['source'])])
-        rows=[]
-        for s in group(sector):
-            old=previous['companies'].get(s['code'],[None,None,None,False])
-            f=s.get('forecast_inputs',{})
-            notes=[]
-            if s.get('val_partial') and s['val_central'] is not None:
-                notes.append(f'现价比可估部分中性价高 {n(s["price"]-s["val_central"])} 元，待核验部分未定价')
-            elif s['val_central_final'] is None:
-                notes.append('估值待复核')
-            elif f.get('begin') is not None and f.get('anchor') is not None and f.get('method') in ('enterprise','owner_cycle','revenue'):
-                notes.append('当前／正常化利润率 '+p(f['begin'])+'／'+p(f['anchor']))
-                required=implied_operating_margin(s,profile,SECTORS[sector])
-                if required is not None:
-                    notes.append('现价需要的正常化利润率 '+p(required))
-                if f['method']=='enterprise':
-                    notes.append('净融资及少数权益调整 '+n(f['bridge'])+' 亿元')
-            elif f.get('method')=='cash_bridge':
-                notes.append('常态经营现金率 '+p(s['val_normal'])+'，流动资产净调整 '+n(s['val_nonoperating_per_share'])+' 元／股')
-            elif f.get('method')=='assets':
-                notes.append('金融资产分层折价加医疗主营价值')
-            elif f.get('method')=='pharma_segments':
-                notes.append('创新药／仿制药年化收入 '+n(s['val_start'])+'／'+n(s['val_normal'])+' 亿元')
-            elif f.get('method')=='segments_pe':
-                notes.append('中性远期分部权益合计 '+n(s['val_normal'])+' 亿元')
-            elif s.get('val_normal') is not None and profile['family']=='roy':
-                r=(SECTORS[sector][1]+SECTORS[sector][2])/2
-                g=(SECTORS[sector][3]+SECTORS[sector][4])/2
-                needed=g+s['pb']*(r-g)
-                notes.append('中枢参数隐含稳态 ROE '+p(needed)+'，模型常态 ROE '+p(s['val_normal']))
-            elif s.get('val_normal') is not None:
-                notes.append('正常化现金 '+n(s['val_normal'])+' 亿元')
-            if s.get('terminal_share_lo') is not None and s['terminal_share_lo']>.75:
-                notes.append('中性终值占比 '+p(s['terminal_share_lo']))
-            if s['price_status']=='高于区间' and s['pe_pos'] is not None and s['pb_pos'] is not None and max(s['pe_pos'],s['pb_pos'])<=.25:
-                notes.append('两项分位偏低，仍需验证现金流')
-            notes.append(s['val_note'])
-            rows.append([small(s),n(s['price']),f'{p(s["pe_pos"])}／{p(s["pb_pos"])}',interval(*old[:2]),
-                         n(s['val_central'] if s.get('val_partial') else s['val_central_final']),
-                         interval(s['fair_plo'],s['fair_phi']),s['price_status'],'。'.join(notes)])
-        table(['公司','收盘 元','PE／PB 分位','旧区间 元','新版中性／部分价 元','新版全公司区间 元','状态','复核要点'],rows,lines)
-    emit(Path('投资模型评审/全样本估值复核.md'),lines)
-
-
-def valuation_conflicts_report():
-    previous=DATA['previous_valuation']
-    before=previous['companies']
-    signals=previous['signals']
-    notes={
-        '603288.SH':'账面货币资金和理财曾未单列。用经营现金流估营业价值，加扣除营运储备及融资后的净调整；龙头溢价只乘经营价值。',
-        '000538.SZ':'已披露部分理财来自闲置自有资金。中药现金流与可确认流动资金拆开，保留流通业务营运现金，未核验的长期投资留在复核说明。',
-        '002714.SZ':'滚动亏损，PE 无正值。低 PB 主要提示周期和资产回报风险。保留实际负现金率，以中周期利润和完全成本验证修复。',
-        '600276.SH':'历史 PE 偏低仍有管线、商业化和同类竞争预期。保留已上市产品及管线 rNPV，新增商业权利、上市概率与销售兑现可改变区间。',
-        '688235.SH':'PE 分位只统计正盈利月。保留商业化现金流加管线 rNPV，观察核心品种利润和后续适应症，不沿用过去亏损阶段的估值尺度。',
-        '002432.SZ':'投资公允价值变动压低报告 PE。沿用分层金融资产 NAV 加医疗主营，优先核验长期投资退出折价及实际税负。',
-        '688271.SH':'集团现金流忽略了设备装机后服务的不同放量节奏。拆出已披露服务收入，设备与服务分别增长，初期集团现金率作为总约束。',
-        '002594.SZ':'低倍数伴随大额资本开支与现金流压力。显式期保留实际现金率，终值由中周期扣非率和回报率驱动，不重复打折。',
-        '600066.SH':'历史 PE 低、PB 高，属于现金生成和业务结构变化。用最近三年份盈利率补充商用车跨周期锚，实际现金率进入过渡。',
-        '601633.SH':'低 PB 与盈利波动并存。显式期按已实现现金率起算，再过渡至中周期现金率，继续检查单车毛利与投资。',
-        '600875.SH':'PE 偏低、PB 居中偏高，报表利润向现金的转化是核心差异。沿用收入与现金率估值，以项目验收和回款验证，订单额不直接进自由现金流。',
-        '601225.SH':'高分位但仍在区间内，现金流恢复与高历史分位可以同时出现。保留正常化 FCFF，关注当前吨煤利润与长协兑现。',
-    }
-    lines=['# 历史倍数冲突与估值修正','',
-           f'模型 {DATA["model_version"]}，沿用 {DATA["asof"]} 收盘快照，与 {previous["version"]} 比较。PE TTM 和 PB 各自用有效历史月度样本。第 25 分位及以下为偏低，第 75 分位及以上为偏高。历史分位用于复核，估值仍由经营现金流、资产或股东回报决定。','']
-    rows=[]
-    counts=[0,0,0]
-    newest=[0,0,0]
-    levels=('低分位／高于区间','高分位／低于区间','高分位／低于中性')
-    for s in STOCKS:
-        old=before[s['code']]
-        sig=multiple_conflict(signals[s['code']],s['pe_pos'],s['pb_pos'],old[2] is not None and s['price']<old[2])
-        current=s['valuation_conflict']
-        for i,level in enumerate(levels):
-            counts[i]+=sig.startswith(level)
-            newest[i]+=current.startswith(level)
-        if sig or current:
-            note=notes.get(s['code'],s['val_note'])
-            rows.append([small(s),sig or '—',n(s['price']),f'{p(s["pe_pos"])}／{p(s["pb_pos"])}',
-                         interval(*old[:2]),n(old[2]),interval(s['fair_plo'],s['fair_phi']),n(s['val_central_final']),
-                         current or s['price_status'],note])
-    table(['复核类型','原样本数','现样本数'],zip(levels,counts,newest),lines)
-    lines.extend(['高分位公司若收盘仍高于估值下限，仅列为低于中性情景的复核项。连续三份年报 ROE 走低、且滚动 ROE 仍低于前两年时，银行常态 ROE 取 85% 滚动和 15% 最近年报。煤炭用正常化单位盈利和资本开支判断，短期回升单独保留。'
-                  +' '+web('银行 PB 与 ROE 的关系','https://pages.stern.nyu.edu/~adamodar/New_Home_Page/lectures/pbv.html')+' · '+web('银行业监管数据','https://www.nfra.gov.cn/cn/view/pages/ItemDetail.html?docId=1279786')+' · '+web('陕西煤业三季报','https://static.cninfo.com.cn/finalpage/2026-10-28/1225627982.PDF#page=1'),''])
-    table(['公司','原复核类型','收盘 元','PE／PB 历史分位','原区间 元','原中性 元','新区间 元','新中性 元','新复核状态','原因与处理'],rows,lines)
-    lines.extend(['- 海天与云南白药采用经营现金流和流动非经营资产分部估值。起点取经营净现金流减购建长期资产，正常现金率取三年和五年年度中位。折扣后的交易资产与现金扣营运储备、有息融资及少数股东账面权益。营运储备设为 TTM 收入的 10% 和 15%，是可编辑假设。'
-                  +' '+web('海天三季报','https://static.cninfo.com.cn/finalpage/2026-10-30/1225642742.PDF#page=5')+' · '+web('云南白药三季报','https://static.cninfo.com.cn/finalpage/2026-10-30/1225642607.PDF#page=4')+' · '+web('非经营资产估值方法','https://people.stern.nyu.edu/adamodar/pdfiles/papers/cashval.pdf#page=5'),
-                  '- 整车、商用车、零部件、养殖及综合炼化的中周期公式改用两种口径过渡。已观察现金率作为起点，终值端才从正常扣非率乘现金转化率。商用车和零部件另外加入最近三年盈利率信息。'
-                  +' '+web('周期现金流估值','https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/how-to-value-cyclical-companies')+' · '+web('宇通现金流披露','https://static.cninfo.com.cn/finalpage/2026-10-15/1225604484.PDF'),
-                  '- 联影 2026 年前三季度服务收入 15.10 亿元，同比增长 21.50%。服务现金利润率 22%、增速 10%／17%／22% 属估值假设。先从集团现金流拆出服务，再按设备和服务各自增速预测。'
-                  +' '+web('联影投资者交流','https://dataclouds.cninfo.com.cn/shgonggao/investor/2026/20261030/74f137414a05ce02b80c63d879abe67e.pdf#page=8')])
-    emit(Path('投资模型评审/历史倍数冲突与修正.md'),lines)
 
 def generate(data, output):
     global DATA, STOCKS, FACTORS, FACTOR_IDS, SECTORS, SELECTION, DEST
@@ -525,7 +388,3 @@ def generate(data, output):
     for sector in SECTORS:
         sector_report(sector)
     summary()
-    if DATA.get('forecast_revision'):
-        full_audit()
-    if DATA.get('conflict_revision'):
-        valuation_conflicts_report()
