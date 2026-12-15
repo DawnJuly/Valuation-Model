@@ -1,0 +1,211 @@
+"""Rebuild the investment workbook and Markdown reports from a model snapshot."""
+
+import argparse
+import json
+import math
+import shutil
+import sys
+from pathlib import Path
+from datetime import date
+from tempfile import TemporaryDirectory
+from zipfile import ZipFile
+
+from lxml import etree
+from openpyxl import load_workbook
+from openpyxl.utils import get_column_letter
+
+CODE = Path(__file__).resolve().parent
+PACKAGE = CODE.parent
+sys.path.insert(0, str(PACKAGE.parent / "财报采集" / "代码"))
+
+from batch_finance import node_runtime, run_builder
+from batch_xlsx import atomic_path, publish_workbook, serialize, sheet_tag
+from generate_reports import generate
+from refresh_prices import ago, update_prices_and_scores
+
+WORKBOOK = '投资优先级与估值模型.xlsx'
+AUDIT_SHEETS = {'投资优先级', '行业排名', '数据核验', '财务指标'}
+
+
+def heading(sheet):
+    return {cell.value: cell.column for cell in sheet[7] if cell.value}
+
+
+def verify_snapshot(book, snapshot):
+    stocks = snapshot['stocks']
+    top = sorted((s for s in stocks if s['selected']), key=lambda s: s['global_rank'])
+    sector_order={name:i for i,name in enumerate(dict.fromkeys(s['sector'] for s in stocks))}
+    ordered = sorted(stocks, key=lambda s: (sector_order[s['sector']], s['rank']))
+    ranking = book['行业排名']
+    columns = heading(ranking)
+    for row, stock in enumerate(ordered, 8):
+        assert ranking.cell(row, 3).value == stock['code']
+        for label, key in (('得分 /100','score'), ('估值下限 元','fair_plo'),
+                           ('估值上限 元','fair_phi'), ('价格中值余量','fair_gap'),
+                           ('近期扣非景气','factor7'), ('模型估值余量','factor6'),
+                           ('现金转化／财务缓冲','factor2'), ('风险扣分','penalty'), ('十年加分','bonus')):
+            value = ranking.cell(row, columns[label]).value
+            expected = stock[key]
+            assert (value in (None, '') if expected is None else
+                    isinstance(value, (float, int)) and math.isclose(value, expected, abs_tol=1e-7)), (stock['code'], key, value, expected)
+        assert ranking.cell(row, columns['估值状态']).value == stock['price_status']
+        assert ranking.cell(row, columns['全样本名次']).value == stock['full_rank']
+        for factor_id,spec in zip(snapshot['factor_ids'],snapshot['factors']):
+            actual=ranking.cell(row,columns[spec[0]]).value
+            expected=stock.get(f'factor{factor_id}')
+            assert (actual in ('',None) if expected is None else math.isclose(actual,expected,abs_tol=1e-7)), (stock['code'],spec[0],actual,expected)
+    shortlist = book['投资优先级']
+    shortlist_columns = heading(shortlist)
+    assert not {'全样本名次', '风险扣分', '十年加分', '价格中值余量', '有效权重'} & shortlist_columns.keys()
+    assert shortlist.max_row == max(8, len(top) + 7), shortlist.max_row
+    for row, stock in enumerate(top, 8):
+        assert shortlist.cell(row, shortlist_columns['证券代码']).value == stock['code']
+        assert math.isclose(shortlist.cell(row, shortlist_columns['得分 /100']).value, stock['score'], abs_tol=1e-7)
+        assert stock.get('eligibility_score', stock['score']) >= snapshot['selection']['min_score']
+    assert '价格关注' not in book.sheetnames
+    for i, factor in enumerate(snapshot['factors'], 8):
+        assert book['权重'].cell(i, 3).value == factor[1]
+    valuation = book['企业估值']
+    for row, stock in enumerate(stocks, 8):
+        assert math.isclose(valuation.cell(row, 12).value, stock['premium'], abs_tol=1e-9)
+        for col,key in ((6,'fund_lo'),(7,'fund_hi'),(20,'ttm_fund_lo'),(21,'ttm_fund_hi'),
+                        (22,'terminal_share_lo'),(23,'terminal_share_hi')):
+            if not snapshot.get('review_policy'):
+                continue
+            actual=valuation.cell(row,col).value
+            expected=stock[key]
+            assert (actual in ('',None) if expected is None else math.isclose(actual,expected,abs_tol=1e-7)), (stock['code'],key,actual,expected)
+        if snapshot.get('industry_valuation'):
+            for label,key in (('压力价 元','val_stress'),('中性价 元','val_central'),('修复价 元','val_recovery'),('P/EV 对照','val_ev_multiple'),
+                              ('中性价（计分） 元','val_central_final')):
+                actual=valuation.cell(row,heading(valuation)[label]).value
+                expected=stock[key]
+                assert (actual in ('',None) if expected is None else math.isclose(actual,expected,abs_tol=1e-7)), (stock['code'],key,actual,expected)
+        if snapshot.get('special_valuation'):
+            actual=valuation.cell(row,heading(valuation)['管线中性 rNPV 元']).value
+            expected=stock.get('val_pipeline_central')
+            assert (actual in ('',None) if expected is None else math.isclose(actual,expected,abs_tol=1e-7)), (stock['code'],actual,expected)
+        if snapshot.get('conflict_revision'):
+            columns=heading(valuation)
+            assert (valuation.cell(row,columns['历史倍数与估值冲突']).value or '')==stock['valuation_conflict'],stock['code']
+            adjustment=valuation.cell(row,columns['净调整 元／股']).value
+            if stock.get('forecast_inputs',{}).get('method')=='cash_bridge':
+                assert math.isclose(adjustment,stock['val_nonoperating_per_share'],abs_tol=1e-7),(stock['code'],adjustment)
+            else:
+                assert adjustment in ('',None),stock['code']
+        if snapshot.get('audit_revision'):
+            source=book['财务指标']
+            labels=heading(source)
+            for label,key in [('三年现金转化中位数','cfo3pct'),('估值现金归母比例','cash_parent_share'),
+                              ('股息／归母每股盈利 TTM','payout_proxy'),('合并净利润 TTM 亿元','cash_net_ttm')]:
+                expected=stock.get(key)
+                value=source.cell(row,labels[label]).value
+                assert (value in (None,'') if expected is None else math.isclose(value,expected,abs_tol=1e-7)),(key,stock['code'])
+            assert source.cell(row,labels['股息覆盖提示']).value==stock['payout_flag']
+            assert 0 <= stock['premium'] <= .08
+        cycle=book['公司周期评分']
+        for i,key in enumerate(('cycle_short','cycle_medium','cycle_long','factor8'),5):
+            assert math.isclose(cycle.cell(row,i).value,stock[key],abs_tol=1e-9), (stock['code'],key)
+    assert [book['财务指标'].cell(row, 3).value for row in range(8, 8 + len(stocks))] == [s['code'] for s in stocks]
+    assert ranking.max_row == book['数据核验'].max_row == len(stocks) + 7
+    assert book['计算底稿'].max_row == len(stocks) + len(snapshot['history']) + 13
+    return len(top)
+
+
+def source_links(book):
+    links = []
+    for sheet, label in (
+        ('来源', '网址'), ('数据核验', '季报公告原址'), ('公司护城河评分', '最近财报公告'),
+        ('财务指标', '偿付能力公告'), ('财务指标', '会计更正公告'),
+        ('财务指标', '银行监管指标公告'),
+        ('数据核验', '同花顺分红原址'), ('数据核验', '同花顺股本原址'),
+        ('龙头核验', '复核公告'), ('企业估值', '估值复核公告'),
+        ('行业估值', '方法来源'), ('公司护城河评分', '年报证据原页'),
+        ('企业估值', '内含价值公告'),
+    ):
+        ws = book[sheet]
+        column = heading(ws).get(label)
+        if column is None:
+            continue
+        for row in range(8, ws.max_row + 1):
+            cell = ws.cell(row, column)
+            if cell.value:
+                links.append({'sheet': sheet, 'cell': cell.coordinate, 'url': cell.value})
+    return links
+
+
+def archive_layout(linked, final, filters):
+    with ZipFile(linked) as source, ZipFile(final, 'w') as output:
+        changes = {}
+        workbook = etree.fromstring(source.read('xl/workbook.xml'))
+        for sheet in workbook.find(sheet_tag('sheets')):
+            if sheet.get('name') == '计算底稿':
+                sheet.set('state', 'hidden')
+        changes['xl/workbook.xml'] = serialize(workbook)
+        for index, ref in filters.items():
+            name = f'xl/worksheets/sheet{index}.xml'
+            sheet = etree.fromstring(source.read(name))
+            element = sheet.find(sheet_tag('autoFilter'))
+            if element is None:
+                element = etree.Element(sheet_tag('autoFilter'))
+                sheet.insert(list(sheet).index(sheet.find(sheet_tag('sheetData'))) + 1, element)
+            element.set('ref', ref)
+            changes[name] = serialize(sheet)
+        for item in source.infolist():
+            output.writestr(item, changes[item.filename] if item.filename in changes else source.read(item.filename))
+
+
+def build(snapshot_path, output, node_bin=None, node_modules=None):
+    data = json.loads(snapshot_path.read_text(encoding='utf-8'))
+    if data.get('review_policy'):
+        update_prices_and_scores(data,ago(date.fromisoformat(data['asof']),5).isoformat())
+    output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix='investment-rebuild-') as temp:
+        stage = Path(temp)
+        staged_reports = stage / 'reports'
+        generate(data, staged_reports)
+        (stage / 'model.json').write_text(json.dumps(data,ensure_ascii=False,allow_nan=False),encoding='utf-8')
+        raw = stage / 'model.xlsx'
+        run_builder(CODE / 'build_workbook.mjs', *node_runtime(node_bin, node_modules), stage, raw)
+        book = load_workbook(raw, data_only=True)
+        selected = verify_snapshot(book, data)
+        links = source_links(book)
+        filters = {
+            i: f'B7:{get_column_letter(book[name].max_column)}{book[name].max_row}'
+            for i, name in enumerate(book.sheetnames, 1)
+            if name in AUDIT_SHEETS
+        }
+        book.close()
+        linked = stage / 'linked.xlsx'
+        publish_workbook(raw, linked, links)
+        with atomic_path(output / WORKBOOK) as candidate:
+            archive_layout(linked, candidate, filters)
+            with candidate.open('rb') as stream:
+                final = load_workbook(stream)
+                try:
+                    assert final['计算底稿'].sheet_state == 'hidden'
+                    assert len([s for s in final if s.sheet_state == 'visible']) == 12
+                    assert all(final[l['sheet']][l['cell']].hyperlink.target == l['url'] for l in links)
+                finally:
+                    final.close()
+        for report in staged_reports.rglob('*.md'):
+            target = output / report.relative_to(staged_reports)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with atomic_path(target) as candidate:
+                shutil.copyfile(report, candidate)
+    print(f"已生成 {len(data['stocks'])} 家公司、{selected} 家入选的工作簿及行业报告。输出目录 {output}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--snapshot', type=Path, default=PACKAGE / '数据/model.json')
+    parser.add_argument('--output', type=Path, default=PACKAGE / '输出')
+    parser.add_argument('--node-bin', type=Path)
+    parser.add_argument('--node-modules', type=Path)
+    args = parser.parse_args()
+    build(args.snapshot.resolve(), args.output.resolve(), args.node_bin, args.node_modules)
+
+
+if __name__ == '__main__':
+    main()
+

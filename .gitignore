@@ -1,0 +1,41 @@
+# 本机设置、虚拟环境与构建缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+node_modules/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+*.tmp
+~$*
+.cache/
+output*/
+输出/
+
+/a_share_finance/数据/采集缓存/
+
+# 本地报告归档与批量生成的工作簿
+*.pdf
+**/年内财务环比.xlsx
+**/逐年财务同比.xlsx
+**/历史披露版本/
+/行业财报/
+/请求错误.csv
+
+# 历史评审的临时重建件、运行结果及本地证据包
+/投资模型评审/**/rebuild_test/
+/投资模型评审/**/replay_v2/
+/投资模型评审/**/out/
+/投资模型评审/**/evidence/
