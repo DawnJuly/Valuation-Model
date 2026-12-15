@@ -1,5 +1,8 @@
 # code_v2 审计报告 — 实现正确性、口径一致性与可复现性（.3）
 
+> **历史阶段文档（2026-12-14.x）**：本文记录当时版本、数字与 \`D:/Files/06_财报\` 旧路径，未按当前版本改写；当前状态与名单见[评审索引](../README.md)与[全样本估值复核](../全样本估值复核.md)，证据与归档边界见[证据与归档说明](../证据与归档说明.md)。
+
+
 - 审计员：code（task-8）｜复评对象：2026-12-14.3 版代码与发布物｜审计日期：2026-12-15
 - 范围：`投资模型/代码` 下 7 个文件（rebuild.py、refresh_prices.py、revise_model.py、build_workbook.mjs、generate_reports.py、apply_review.py、fetch_ths_inputs.py 视需要）＋`说明/{模型说明,数据字典,重建说明}.md`＋README＋`历史归档`＋发布物（根 xlsx/汇总 md）。
 - 只读声明：原目录 D:\Files\06_财报 未被修改；所有实验输出写到本目录 `scripts/code_v2/out/` 或本目录 `rebuild_test`。`rebuild_test` 为当前代码＋当前 model.json 的重建结果，用于发布物比对。
