@@ -28,9 +28,7 @@ output*/
 # 采集缓存只留在本机；重算/重放需要时从本地缓存取或重新采集
 /share-finance/数据/采集缓存/
 
-# PDF 不入库：财报原文、公告附件只保留在本机 财报归档/；
-# sub-industries/ 只提交 Markdown 与行业财务对比 xlsx。
-# 如需把某份 PDF 作为证据入库，先用 git add -f 明确放行。
+# 财报和公告 PDF 按扩展名忽略，覆盖大写和混合大小写。
 *.[pP][dD][fF]
 /财报归档/
 **/年内财务环比.xlsx
@@ -38,3 +36,8 @@ output*/
 **/历史披露版本/
 /行业财报/
 /请求错误.csv
+
+# 行业发布目录仅收录这两种文件，临时文件及其他资料放在本地档案中。
+/sub-industries/*/*
+!/sub-industries/*/护城河与估值分析.md
+!/sub-industries/*/行业财务对比.xlsx
