@@ -1099,19 +1099,24 @@ for(let i=0;i<periods;i++){
   auditCols.push(...comparisonFields.map(([label,width,fmt],j)=>["overlap"+i+"_"+j,"回算"+(i+1)+"｜"+label,width,fmt]));
 }
 const audit=rawSheet('数据核验','同花顺主数据与东方财富交叉核验',[
-  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源在对应行列示。差额以模型采用值减东财。2026-12-16 快照未随包提供东方财富行情/股息快照，东财列为空时核验摘要标“未做东财核验”；财务三项仍按已归档东财值核对。"
+  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源在对应行列示。差额以模型采用值减东财。2026-12-16 快照未随包提供东方财富行情/股息快照，东财列为空时核验摘要标“未做东财核验”；缺扣非核对项时并列注明，财务三项仍按已归档东财值核对。"
 ],auditCols,stocks.map(s=>{
  const rows=overlapByCode.get(s.code)??[];
  const bpsEq=s.eq!==null&&s.shares>0?s.eq/s.shares:null;
  const fcfCheck=[s.cfo,s.capex,s.fcf].every(v=>typeof v==="number")?s.cfo-s.capex:null;
- const closeGap=s.em_close===null?null:s.price-s.em_close;
- const divGap=s.em_div_yield===null||s.div_yield===null?null:s.div_yield-s.em_div_yield;
+ const noEm=s.em_close==null&&s.em_div_yield==null;
+ const closeGap=s.em_close==null?null:s.price-s.em_close;
+ const divGap=s.em_div_yield==null||s.div_yield==null?null:s.div_yield-s.em_div_yield;
  const checks={bps_eq:bpsEq,bps_gap:bpsEq!==null&&s.bps!==null?s.bps-bpsEq:null,
    fcf_check:fcfCheck,fcf_gap:fcfCheck!==null?s.fcf-fcfCheck:null,close_gap:closeGap,div_gap:divGap};
  const comparable=[s.q3diff,s.adjdiff,s.assets_diff];
- checks.check=closeGap===null||divGap===null||comparable.some(v=>v===null)?"核对字段缺失":
+ const missing=comparable.some(v=>v==null);
+ const financial=comparable.some(v=>v!=null&&Math.abs(v)>.01);
+ checks.check=missing?(noEm?"未做东财核验；缺扣非核对":"缺财务核对字段"):
+  noEm?(financial?"未做东财核验；财务差异超 1%":"未做东财核验；财务三项匹配"):
+  closeGap===null||divGap===null?"部分东财字段缺失":
   Math.abs(closeGap)>.01?"收盘价有差异":Math.abs(divGap)>.0001?"股息率有差异":
-  comparable.some(v=>Math.abs(v)>.01)?"财报差异超 1%":"主要字段匹配";
+  financial?"财报差异超 1%":"主要字段匹配";
  return [...auditCols.slice(0,fixedAudit).map(([k])=>checks[k]??s[k]??null),
    ...Array.from({length:periods},(_,i)=>rows[i]?.slice(1)??comparisonFields.map(()=>null))].flat();
 }),{freeze:3});
