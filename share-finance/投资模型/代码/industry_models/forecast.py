@@ -17,7 +17,7 @@ class ForecastEnv:
         self.liquidity = liquidity
         self.code = stock['code']
         self.sector = stock['sector']
-        self.track = stock['track']
+        self.track = stock.get('valuation_track', stock['track'])
         self.period = stock['period']
         self.asof = date.fromisoformat(self.period)
         self.pnl = table_cache(cache, self.code, 'benefit')

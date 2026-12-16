@@ -25,6 +25,8 @@ python .\代码\batch_finance.py --companies .\my_companies.csv --start-year 202
 
 重复运行时会跳过可打开的本地 PDF 并复用七天内的查询缓存，同名 Excel 会根据本次范围重新生成。可用 `--refresh` 更新查询，或用 `--output` 保存另一版本。批量采集的默认缓存位于`../数据/采集缓存/`。Excel 生成依赖 Codex 桌面版的 Node.js 和 `@oai/artifact-tool`。在其他环境可用 `--node-bin` 和 `--node-modules` 指定已安装的运行时。
 
+批量生成工作簿时，CSV 中间文件随本次运行清理。需要保存某一批结构化 CSV 时，可用下文的 `ashare_finance.py --output` 指定输出位置。
+
 ## 仅采集结构化财务数据
 
 本程序从同花顺 F10 采集 2016–2026 年沪、深、北交所 A 股的合并资产负债表、合并利润表和合并现金流量表，按报告期计算财务指标，并用东方财富 F10 的金额逐项核验。程序使用 Python 3.10 及以上版本，无需 API 密钥。[同花顺 F10 财务分析](https://basic.10jqka.com.cn/astockpc/astockmain/index.html#/financen?code=600519) · [东方财富 F10 财务分析](https://emweb.securities.eastmoney.com/PC_HSF10/NewFinanceAnalysis/Index?type=web&code=sh600519)

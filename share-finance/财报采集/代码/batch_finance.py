@@ -225,24 +225,24 @@ def main(argv=None):
             reuse_index = cache / "announcements.json"
         args.output.mkdir(parents=True, exist_ok=True)
         LOG.info("批量处理 %d 家公司，报告期 %d–%d。", len(companies), years[0], years[-1])
-        opts = Namespace(
-            direct=args.direct, cache_dir=finance_cache, refresh=args.refresh, delay=0.2, period="all",
-            output=cache / "csv", start_year=years[0], end_year=years[-1], all=False,
-        )
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            pdf = pool.submit(
-                collect_reports, companies, root, cache / "cninfo", years[0], years[-1], today, args.direct,
-                args.announcement_delay, args.pdf_workers, args.reuse_root, reuse_index, args.refresh,
-            )
-            data_status = finance.run(opts, sorted(company.symbol for company in companies), today)
-            announcements, errors = pdf.result()
-        update_announcement_index(cache / "announcements.json", announcements)
-        if data_status == 1:
-            errors.append({"阶段": "财务数据", "错误": "部分同花顺或东方财富请求失败，详见财务采集概况。"})
-        workbook_data = create_inputs(companies, years, opts.output, finance_cache, announcements, today)
-        pdf_count = report_summary(companies, years, root, announcements, errors, workbook_data, today)
         with TemporaryDirectory(prefix="ashare-excel-") as temp:
             stage = Path(temp)
+            opts = Namespace(
+                direct=args.direct, cache_dir=finance_cache, refresh=args.refresh, delay=0.2, period="all",
+                output=stage / "csv", start_year=years[0], end_year=years[-1], all=False,
+            )
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                pdf = pool.submit(
+                    collect_reports, companies, root, cache / "cninfo", years[0], years[-1], today, args.direct,
+                    args.announcement_delay, args.pdf_workers, args.reuse_root, reuse_index, args.refresh,
+                )
+                data_status = finance.run(opts, sorted(company.symbol for company in companies), today)
+                announcements, errors = pdf.result()
+            update_announcement_index(cache / "announcements.json", announcements)
+            if data_status == 1:
+                errors.append({"阶段": "财务数据", "错误": "部分同花顺或东方财富请求失败，详见财务采集概况。"})
+            workbook_data = create_inputs(companies, years, opts.output, finance_cache, announcements, today)
+            pdf_count = report_summary(companies, years, root, announcements, errors, workbook_data, today)
             save_json(stage / "excel_inputs.json", workbook_data)
             exported = stage / "workbooks"
             run_builder(PROJECT / "batch_workbooks.mjs", node_bin, node_modules, stage, exported)

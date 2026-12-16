@@ -82,7 +82,7 @@ def inputs_for(model, stock, profile, asof, conflict_review=False):
             return None, None, None, '商业化仍未稳定盈利，等待项目级 rNPV 与现金跑道'
         if family == 'cycle':
             anchor = mix((midcycle, 70), (recent, 30))
-            if stock['track'] in ('商用车', '汽车零部件') and positive(recent) and positive(earnings):
+            if stock.get('valuation_track', stock['track']) in ('商用车', '汽车零部件') and positive(recent) and positive(earnings):
                 anchor = mix((anchor, 65), (min(earnings, recent * 1.5), 35))
             if positive(anchor):
                 normal = anchor * conversion

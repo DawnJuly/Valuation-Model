@@ -202,17 +202,23 @@ def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserv
                 verification.append(record)
     data['dividends']=verification
     data['asof']=ths['asof']
+    if target != previous:
+        data.pop('eastmoney_verification', None)
+    data['price_fallback'] = ths.get('price_fallback', {})
     window=(ago(target,10)+timedelta(days=1)).isoformat()
     data['history']=[row for row in data['history'] if window<=row[2] and row[2][:7]!=ths['asof'][:7]]
     for stock in data['stocks']:
         code=stock['code'][:6]
         row=market.get(code,{})
+        quote_keys = ('em_close','em_pe','em_pb','em_shares','em_div_yield')
+        for key in quote_keys:
+            if target != previous:
+                stock[key] = None
+            else:
+                stock.setdefault(key, None)
         if row:
             stock.update(em_close=row.get('CLOSE_PRICE'),em_pe=row.get('PE_TTM'),em_pb=row.get('PB_MRQ'),
                          em_shares=ratio(row.get('TOTAL_SHARES'),1e8))
-        else:
-            for key in ('em_close','em_pe','em_pb','em_shares','em_div_yield'):
-                stock.setdefault(key,None)
         if row and (dividend_events or target==previous):
             records=[x for x in verification if x[0]==code]
             distributions=[x for x in records if pos(x[5])]

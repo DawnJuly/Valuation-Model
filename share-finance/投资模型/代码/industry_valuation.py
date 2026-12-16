@@ -118,17 +118,10 @@ def main():
     assert data.get('review_policy'), '需要含 review_policy 的模型快照'
     profiles = json.loads(args.profiles.read_text(encoding='utf-8'))
     validate_profiles(profiles)
-    if data.get('model_version') != VERSION:
-        data['prior_audit']={s['code']:{k:s.get(k) for k in ('score','premium','factor2','global_rank','val_central_final','selected','price_status')} for s in data['stocks']}
-        data['previous_valuation']={
-            'asof':data['asof'],'version':data['model_version'],
-            'companies':{s['code']:[s['fair_plo'],s['fair_phi'],s.get('val_central_final'),s['selected']]
-                         for s in data['stocks']},
-            'signals':{s['code']:s['price_status'] for s in data['stocks']}
-        }
     ev = json.loads(PROFILES.with_name('保险内含价值-2026H1.json').read_text(encoding='utf-8'))
     attach_insurance_ev(data, ev)
-    data.update(model_version=VERSION, industry_valuation=profiles, insurance_ev=ev)
+    data.setdefault('model_version', VERSION)
+    data.update(industry_valuation=profiles, insurance_ev=ev)
     apply_score_rules(data)
     data['special_valuation']=json.loads(PROFILES.with_name('专项估值假设.json').read_text(encoding='utf-8'))
     data['conflict_revision']=json.loads(PROFILES.with_name('估值冲突修正.json').read_text(encoding='utf-8'))

@@ -25,7 +25,9 @@ from industry_models import apply_score_rules
 from refresh_prices import ago, update_prices_and_scores
 
 WORKBOOK = '投资优先级与估值模型.xlsx'
-AUDIT_SHEETS = {'投资优先级', '行业排名', '数据核验', '财务指标'}
+AUDIT_SHEETS = {'投资优先级', '行业排名', '数据核验', '财务指标', '龙头核验'}
+WORKSHEETS = ('投资优先级', '行业排名', '权重', '行业估值', '企业估值', '行业周期展望',
+              '公司周期评分', '公司护城河评分', '龙头核验', '财务指标', '数据核验', '来源', '计算底稿')
 
 
 def heading(sheet):
@@ -33,6 +35,18 @@ def heading(sheet):
 
 
 def verify_snapshot(book, snapshot):
+    assert tuple(book.sheetnames) == WORKSHEETS, book.sheetnames
+    if snapshot.get('leader_members'):
+        leader_sheet = book['龙头核验']
+        columns = heading(leader_sheet)
+        for row in range(8, leader_sheet.max_row + 1):
+            leader = snapshot['leaders'][leader_sheet.cell(row, columns['细分赛道']).value]
+            assert leader_sheet.cell(row, columns['溢价核验结果']).value == leader['premium_status']
+            assert math.isclose(leader_sheet.cell(row, columns['龙头溢价']).value, leader['premium'], abs_tol=1e-10)
+        for sheet in book:
+            assert sheet.freeze_panes and sheet.freeze_panes.endswith('8'), sheet.title
+            assert not sheet.sheet_view.showGridLines, sheet.title
+            assert sheet['B2'].font.name == sheet['B7'].font.name == 'Microsoft YaHei', sheet.title
     stocks = snapshot['stocks']
     top = sorted((s for s in stocks if s['selected']), key=lambda s: s['global_rank'])
     sector_order={name:i for i,name in enumerate(dict.fromkeys(s['sector'] for s in stocks))}
@@ -123,6 +137,7 @@ def source_links(book):
         ('龙头核验', '复核公告'), ('企业估值', '估值复核公告'),
         ('行业估值', '方法来源'), ('公司护城河评分', '年报证据原页'),
         ('企业估值', '内含价值公告'), ('数据核验', '替代收盘来源'),
+        ('龙头核验', '同花顺赛道页'),
     ):
         ws = book[sheet]
         column = heading(ws).get(label)
@@ -186,7 +201,8 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
                 final = load_workbook(stream)
                 try:
                     assert final['计算底稿'].sheet_state == 'hidden'
-                    assert len([s for s in final if s.sheet_state == 'visible']) == 13
+                    assert tuple(final.sheetnames) == WORKSHEETS
+                    assert all(s.sheet_state == 'visible' for s in final if s.title != '计算底稿')
                     assert all(final[l['sheet']][l['cell']].hyperlink.target == l['url'] for l in links)
                 finally:
                     final.close()

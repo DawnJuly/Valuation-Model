@@ -25,13 +25,14 @@ class Model(IndustryModel):
             normalized_earnings * conversion if normalized_earnings is not None else None, 30))
         start = fcf
         limitation = '经营现金流减资本开支，融资和维持性投资待验证'
+        track = stock.get('valuation_track', stock['track'])
         if common.positive(normalized_earnings):
             earnings_proxy = normalized_earnings * conversion
-            if stock['track'] == '核电运营':
+            if track == '核电运营':
                 normal = common.mix((cash_midcycle if common.positive(cash_midcycle) else None, 45), (earnings_proxy, 55))
                 start = max(fcf, -2 * normal) if fcf is not None else None
                 limitation = '核电建设期实际现金流承压；运营利润提供正常化代理，须核对投产与偿债'
-            elif stock['track'] == '火电及综合发电':
+            elif track == '火电及综合发电':
                 normal = common.mix((cash_midcycle if common.positive(cash_midcycle) else None, 40), (earnings_proxy, 60))
                 start = max(fcf, -2 * normal) if fcf is not None else None
                 limitation = '火电用扣非与可用现金流估计；查煤电价差、利用小时以及环保支出'
@@ -46,7 +47,7 @@ class Model(IndustryModel):
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):
             assert stock['val_start'] is not None and stock['val_normal'] is not None, stock['code']
-            if stock['track'] == '核电运营':
+            if stock.get('valuation_track', stock['track']) == '核电运营':
                 assert '核电' in stock['val_note'], stock['code']
-            elif stock['track'] == '火电及综合发电':
+            elif stock.get('valuation_track', stock['track']) == '火电及综合发电':
                 assert '火电' in stock['val_note'], stock['code']

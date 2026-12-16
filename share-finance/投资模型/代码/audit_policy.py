@@ -10,11 +10,15 @@ def leader_premium(ratio):
 def refresh_leaders(data):
     for item in data['leaders'].values():
         a,b = item['first'][2],item['second'][2]
-        x,y = item['ttm_first'],item['ttm_second']
+        x,y = item['ttm_first'],item.get('ttm_rival',item['ttm_second'])
         ratio = a/b if a and b and a>0 and b>0 else None
         trailing = x/y if x and y and x>0 and y>0 else None
         annual = leader_premium(ratio)
-        status = ('年报倍数未达标' if not annual else '同行样本少于3家' if item['sample']<3
+        incomplete = ('candidate_count' in item and
+                      min(item['sample'], item['ttm_count']) < item['candidate_count'])
+        status = ('主营利润口径待核验' if item.get('hold') else
+                  '同行样本少于3家' if item['sample']<3 else
+                  '同花顺主数据缺项' if incomplete else '年报倍数未达标' if not annual
                   else 'TTM数据不可比' if trailing is None else 'TTM倍数低于2' if trailing<2 else '通过双期核验')
         item.update(ratio=ratio,ttm_ratio=trailing,annual_premium=annual,premium_status=status,
                     premium=annual if status=='通过双期核验' else 0.)

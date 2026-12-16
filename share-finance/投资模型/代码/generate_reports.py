@@ -217,7 +217,8 @@ def sector_report(ind, ctx):
           ([small(s),*s['moat_scores'],s['cycle_short'],s['cycle_medium'],s['cycle_long'],n(s['factor8'],1),s['cycle_reason']] for s in items),lines)
     sector_model.cycle_note(ctx, lines, items)
     lines.extend(['## 企业估值与赛道龙头核验',''])
-    table(['公司','赛道','基本面 元','历史参考' if method else '历史校准','年报第一／第二','原前两名TTM','公司溢价','企业估值 元'],
+    ttm_label='TTM 对最强同行' if DATA.get('leader_members') else '原前两名TTM'
+    table(['公司','赛道','基本面 元','历史参考' if method else '历史校准','年报第一／第二',ttm_label,'公司溢价','企业估值 元'],
           ([small(s),s['track'],interval(s['fund_lo'],s['fund_hi']),
             ('可对照' if s['history_reference'] else '—') if method else ('采用' if s['history_applied'] else '—'),n(DATA['leaders'][s['track']]['ratio']),
             n(DATA['leaders'][s['track']]['ttm_ratio']),p(s['premium'],2),interval(s['fair_plo'],s['fair_phi'])] for s in items),lines)
@@ -254,10 +255,16 @@ def summary():
            f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。风险调整后基础分至少 {SELECTION["min_score"]} 分，十年加分用于排序。同分按代码。','',
            local('可编辑的投资优先级与估值模型 Excel',EXCEL),'',
            '## 行业均衡研究池','',
-           f'默认参数下的前三名为 **{"、".join(small(x) for x in chosen[:3])}**。研究池中 **{above} 家高于各自估值上限**，适合跟踪和复核价格。价格区间单位为元。']
-    table(['研究池次序','公司','行业','行业名次','分数','收盘／模型价格区间','估值状态','PE／PB 分位','股息率 TTM'],
+           f'默认参数下的前三名为 **{"、".join(small(x) for x in chosen[:3])}**。研究池中 **{above} 家高于各自估值上限**。行业配额和分数决定研究顺序，价格位置单列供定价判断。价格区间单位为元。']
+    table(['研究池次序','公司','行业','行业名次','分数','收盘／模型价格区间','中性价／收盘 − 1','估值状态','PE／PB 分位','股息率 TTM'],
           ([s['global_rank'],small(s),s['sector'],s['rank'],n(s['score'],2),n(s['price'])+' / '+interval(s['fair_plo'],s['fair_phi']),
+            p(s['val_central_final']/s['price']-1) if s.get('val_central_final') is not None else '—',
             s['price_status'],f"{p(s['pe_pos'])} / {p(s['pb_pos'])}",p(s['div_yield'])] for s in chosen),lines)
+    lines.extend(['## 投资前复核','',
+        '本报告是单日快照。历史估值分位使用当下样本及可找回的行情和财报，不能据此推算策略收益。检验筛选规则时，应按历史披露版本和当期可交易证券滚动建池，覆盖退市样本，计入交易成本并验证样本外结果。 '+
+        web('CFA Institute 回测方法', 'https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2026/backtesting-and-simulation'),
+        '',
+        '行业现金流的折现率、正常化利润率、再投资和终值会同时影响估值。应用到个股时，优先核对分部贡献、净债务与联营资产的权益桥、扩产承诺及现金分红覆盖。下方敏感性检验列示当前快照在不同设定下的变化。',''])
     lines.extend(['## 当前快照敏感性检验','', '按单项情景重算。估值权重变动时其余权重按比例调整；护城河中性化时四项分数统一为 50，权重照常。名单变动按与默认研究池的对称差计数。',''])
     baseline={s['code'] for s in chosen}
     table(['情景','研究池家数','高于上限','研究池名单变动','研究池前三'],
@@ -282,12 +289,18 @@ def summary():
         for track in dict.fromkeys(s['track'] for s in members):
             lead=DATA['leaders'][track]
             first,second=lead['first'],lead['second']
-            tracks.append([k,track,lead['sample'],f'{first[1]} {n(first[2])}',f'{second[1]} {n(second[2])}',
+            coverage = (f'{lead["sample"]}／{lead["ttm_count"]}／{lead["candidate_count"]}'
+                        if 'candidate_count' in lead else lead['sample'])
+            label = web(track,lead['classification_url']) if 'classification_url' in lead else track
+            tracks.append([k,label,coverage,f'{first[1]} {n(first[2])}',f'{second[1]} {n(second[2])}',
               n(lead['ratio']),n(lead['ttm_ratio']),p(lead['premium'],2),lead['premium_status']])
     table(['行业','公司数／历史合格',*(['估值方法'] if industry else []),'基本面倍数','历史 PE TTM P25–P75','历史 PB P25–P75','获溢价公司','入选顺序'],rows,lines)
     lines.extend([f'## {len(tracks)} 个细分赛道龙头核验','',
-       f'采用 {DATA["periods"]["leader_annual"][:4]} 年报归母扣非净利润排名，单位亿元。TTM 截至 {DATA["periods"]["leader_ttm"]}，复核年报前两名。'])
-    table(['归档行业','核验赛道','可比公司数','第一名与扣非','第二名与扣非','年报倍数','TTM 倍数','溢价','核验结论'],tracks,lines)
+       f'采用 {DATA["periods"]["leader_annual"][:4]} 年报归母扣非净利润排名，单位亿元。TTM 截至 {DATA["periods"]["leader_ttm"]}。'])
+    coverage_label='同花顺年报／TTM／候选' if DATA.get('leader_members') else '可比公司数'
+    if DATA.get('leader_members'):
+        lines.extend(['候选取同花顺最细公开分类，或按主营业务筛选。以同花顺数据排序，东方财富年报仅作并列核对。TTM 倍数比较年报第一与同组 TTM 最强的其他同行。候选名单和采集原值见模型数据。',''])
+    table(['归档行业','核验赛道',coverage_label,'第一名与扣非','第二名与扣非','年报倍数','TTM 倍数','溢价','核验结论'],tracks,lines)
     lines.extend([f'## {len(SECTORS)} 个行业未来周期定调',''])
     table(['行业','半年','3–5 年','8–10 年','验证指标'],
           ([sector,f"{sb} 分 · {sy}",f"{mb} 分 · {my}",f"{lb} 分 · {ly}",watch]
@@ -338,7 +351,7 @@ def summary():
         last=lines.index('## 周期情景')
         lines[first:last]=[
             '## 估值情景与评分','',
-            '银行与保险按五年剩余收益加终值估计。金融公司用普通股净资产及现有报告 ROE，保险内含价值另作核验。','',
+            '银行按五年剩余收益加终值估计，使用普通股净资产与 ROE。保险主估值采用内含价值乘目标 P/EV，剩余收益作交叉核对。','',
             ('重资产周期企业用当前经营规模与可比经营利润率估计企业 FCFF，再扣净融资负债和少数股东权益。整车与养殖用跨周期扣非净利率。科技制造按八年收入与现金利润率估值。收费公路使用有限期折现。'
              if DATA.get('forecast_revision') else '一般企业以当期与正常现金流为锚，按行业路径过渡五年。周期企业以多年度扣非和实际现金流水平校正，收费公路使用有限期折现。'),'',
             '压力取高要求回报、低永续增长和较低现金流。修复采用另一端。含龙头溢价的中性价决定估值分。历史 PE/PB 保留为参照。','',
@@ -346,7 +359,7 @@ def summary():
              if DATA.get('special_valuation') else
              '恒瑞仅列已上市产品和已知授权的部分价值，百济需逐项核对管线 rNPV，九安需核对金融资产及负债。缺少完整估值的公司保留行业评分，暂不参加总榜。'
              if DATA.get('forecast_revision') else '百济神州需逐项核对管线 rNPV，九安医疗需核对金融资产及负债。缺少可信估值的公司保留行业评分，暂不参加总榜。'),'',
-            '龙头溢价继续采用至少三家同行、年报与 TTM 双期核验。按年报倍数连续计算，溢价为 2% ×（倍数－1），最高 8%。','',
+            '龙头溢价要求至少三家可比同行、同花顺候选数据齐备且利润口径通过复核。年报及 TTM 对标最强同行均达两倍，溢价为 2% ×（年报倍数－1），最高 8%。','',
         ]
     emit(Path(SUMMARY),lines)
 
