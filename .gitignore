@@ -29,14 +29,16 @@ output*/
 
 # 财报和公告 PDF 按扩展名忽略，覆盖大写和混合大小写。
 *.[pP][dD][fF]
-/财报归档/
+/财报归档/*
+!/财报归档/README.md
 **/年内财务环比.xlsx
 **/逐年财务同比.xlsx
 **/历史披露版本/
 /行业财报/
 /请求错误.csv
 
-# 行业发布目录仅收录这两种文件，临时文件及其他资料放在本地档案中。
+# 行业发布目录仅收录这三种文件，临时文件及其他资料放在本地档案中。
 /sub-industries/*/*
 !/sub-industries/*/护城河与估值分析.md
 !/sub-industries/*/行业财务对比.xlsx
+!/sub-industries/*/README.md

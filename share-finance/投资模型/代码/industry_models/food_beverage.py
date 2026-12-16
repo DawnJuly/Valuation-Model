@@ -1,4 +1,4 @@
-"""食品饮料（非白酒）：品牌现金流，海天用现金桥接。"""
+"""食品饮料（非白酒）：经营现金流 DCF；海天用现金桥接。"""
 from . import forecast
 from .base import IndustryModel
 
@@ -6,7 +6,7 @@ from .base import IndustryModel
 class Model(IndustryModel):
     sector = '食品饮料'
     family = 'growth'
-    method = '品牌经营现金流'
+    method = '经营现金流 DCF（海天现金桥接）'
 
     def forecast(self, env):
         if env.code == '603288.SH':

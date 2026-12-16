@@ -13,7 +13,7 @@ class Model(IndustryModel):
         return forecast.revenue(env)
 
     def legacy_method(self, ctx, lines, items):
-        lines.extend(['', '医疗研发外包按混合扣非 PE 估值。与创新药使用不同的折现及增长参数，风险主要来自订单、海外监管和产能利用。'])
+        lines.extend(['', '医疗研发外包按收入与现金利润率分阶段 DCF 估值，风险主要来自订单、海外监管和产能利用。'])
 
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):

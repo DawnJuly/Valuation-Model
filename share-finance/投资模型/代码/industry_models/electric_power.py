@@ -6,7 +6,7 @@ from . import common
 class Model(IndustryModel):
     sector = '电力'
     family = 'cash'
-    method = '可分配现金流折现'
+    method = '可分配现金流 DCF（扣非/现金代理）'
 
     def inputs(self, stock, profile, asof, conflict_review=False):
         earnings = stock['adj']

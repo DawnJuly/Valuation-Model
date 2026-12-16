@@ -142,7 +142,9 @@ class ForecastTest(unittest.TestCase):
         self.assertIsNotNone(term)
         self.assertGreater(term, 4)
         self.assertIn('核心路产', note)
-        self.assertEqual(registry.for_sector('高速公路').core_share, .45)
+        self.assertIn('维持性资本开支', note)
+        self.assertEqual(registry.for_sector('高速公路').core_share, .69)
+        self.assertAlmostEqual(normal, by_code['600377.SH']['cfo'] - 12.0, places=6)
         # 电力 track-specific cash proxies are owned by the power module.
         self.assertIn('核电', registry.for_sector('电力').inputs(
             by_code['003816.SZ'], profiles['电力'], data['asof'], False)[3])
@@ -207,6 +209,9 @@ class ReportTest(unittest.TestCase):
             self.assertEqual(len(files), 21)
             texts = {f.parent.name: f.read_text('utf8') for f in files}
             self.assertIn('内含价值', texts['保险'])
+            self.assertIn('P/EV 法', texts['保险'])
+            self.assertIn('终值占比', texts['电力'])
+            self.assertIn('高情景终值占比超过 75%', texts['电力'])
             self.assertIn('低 PB 与周期底部筛选', texts['化工'])
             self.assertIn('藏格矿业分部估值', texts['化工'])
             self.assertIn('油气供给情景', texts['油气与石化'])

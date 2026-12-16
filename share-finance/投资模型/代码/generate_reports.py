@@ -27,8 +27,6 @@ MOAT=('伯克希尔 2007 年股东信','https://www.berkshirehathaway.com/letter
 PE=('Damodaran 股权估值讲义','https://pages.stern.nyu.edu/~adamodar/pdfiles/uValue/uValuebook.pdf#page=93')
 PB=('Damodaran 银行估值讲义','https://pages.stern.nyu.edu/~adamodar/pdfiles/blog/BanksInvestments2023.pdf#page=12')
 WAVE=('NBER 长周期研究','https://www.nber.org/system/files/chapters/c10377/c10377.pdf#page=15')
-PMI=('国家统计局 11 月 PMI','https://www.stats.gov.cn/sj/zxfbhjd/202611/t20261130_1965954.html')
-PPI=('国家统计局 11 月 PPI','https://www.stats.gov.cn/sj/zxfb/202612/t20261209_1966049.html')
 
 def n(x,places=2):
     return '—' if x is None else f'{x:,.{places}f}'
@@ -38,6 +36,10 @@ def p(x,places=1):
 
 def interval(a,b):
     return '—' if a is None or b is None else f'{n(a)}–{n(b)}'
+
+def share_range(s):
+    a,b=s.get('terminal_share_lo'),s.get('terminal_share_hi')
+    return '—' if a is None or b is None else f'{a:.0%}–{b:.0%}'
 
 def web(label,target):
     return f'[{label}]({target})'
@@ -76,9 +78,6 @@ def sensitivity(items):
         score=max(0,min(100,base+s['bonus']))
         scores.append((score,s['code'],base if DATA.get('review_policy') else score))
     return {code: (i,threshold) for i,(score,code,threshold) in enumerate(sorted(scores,key=lambda x:(-x[0],x[1])),1)}
-
-def coverage(s):
-    return p(s['weight_coverage'],0)
 
 def emit(target,lines):
     path=DEST/target
@@ -130,9 +129,12 @@ def sector_report(ind, ctx):
     if method:
         lines.extend(['',f'**{method["method"]}。** 主要检验{method["drivers"]}。 '+web(method['source_name'],method['source']),
                       '', '每家列出压力、中性与修复三种情景。中性价用于估值评分。部分估值单独展示，完整价格和总榜资格须等待关键缺口补齐。'])
-        table(['公司','压力价 元','中性价 元','修复价 元','含溢价中性价 元','主要范围与缺口'],
-              ([small(s),n(s['val_stress']),n(s['val_central']),n(s['val_recovery']),n(s['val_central_final']),s['val_note']]
+        table(['公司','压力价 元','中性价 元','修复价 元','含溢价中性价 元','终值占比','主要范围与缺口'],
+              ([small(s),n(s['val_stress']),n(s['val_central']),n(s['val_recovery']),n(s['val_central_final']),share_range(s),s['val_note']]
                for s in items),lines)
+        high_terminal=[s['name'] for s in items if s.get('terminal_share_hi') is not None and s['terminal_share_hi']>.75]
+        if high_terminal:
+            lines.extend(['', f'高情景终值占比超过 75% 的公司：{"、".join(high_terminal)}。终值对永续增长率与折现率高度敏感，应结合 r/g 敏感性复核；该比例不参与计分。',''])
         sector_model.after_valuation(ctx, lines, items)
     sector_model.group_note(ctx, lines, items)
     if len(items) > 1:

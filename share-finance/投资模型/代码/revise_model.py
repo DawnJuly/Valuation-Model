@@ -1,4 +1,10 @@
-"""Apply the three-horizon, Tonghuashun-first scoring rules to a snapshot."""
+"""Legacy 2026-12-14.4 upgrade entry and shared financial helpers.
+
+The revise path only accepts a 2026-12-14.2 snapshot. Current releases use
+industry_valuation.py for valuation and refresh_prices.py for repricing;
+helper functions here are still imported by audit_policy.py, forecast.py,
+refresh_prices.py and 数据维护/化工扩样.py.
+"""
 
 import argparse
 import csv
@@ -201,8 +207,12 @@ def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserv
     for stock in data['stocks']:
         code=stock['code'][:6]
         row=market.get(code,{})
-        stock.update(em_close=row.get('CLOSE_PRICE'),em_pe=row.get('PE_TTM'),em_pb=row.get('PB_MRQ'),
-                     em_shares=ratio(row.get('TOTAL_SHARES'),1e8),em_div_yield=None)
+        if row:
+            stock.update(em_close=row.get('CLOSE_PRICE'),em_pe=row.get('PE_TTM'),em_pb=row.get('PB_MRQ'),
+                         em_shares=ratio(row.get('TOTAL_SHARES'),1e8))
+        else:
+            for key in ('em_close','em_pe','em_pb','em_shares','em_div_yield'):
+                stock.setdefault(key,None)
         if row and (dividend_events or target==previous):
             records=[x for x in verification if x[0]==code]
             distributions=[x for x in records if pos(x[5])]
@@ -261,9 +271,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
                 prior='{}-12-31'.format(report_date.year-(report_date.month!=12))
                 parent_ttm=ttm(pnl,report,'parent_holder_net_profit')
                 bps=ratio(common_equity(debt,report),share)
-                stock.update(em_close=stock.get('em_close',stock['price']),em_pe=stock.get('em_pe',stock['pe']),
-                             em_pb=stock.get('em_pb',stock['pb']),em_div_yield=stock.get('em_div_yield',stock['div_yield']),
-                             em_shares=stock.get('em_shares',stock['shares']),price=price,market=cap,shares=share/1e8,
+                stock.update(price=price,market=cap,shares=share/1e8,
                              bps=bps,pe=ratio(capital,parent_ttm),pb=ratio(price,bps),
                              pe_static=ratio(capital,field(pnl,prior,'parent_holder_net_profit')),
                              pe_dyn=ratio(capital,(field(pnl,report,'parent_holder_net_profit') or 0)*12/report_date.month),

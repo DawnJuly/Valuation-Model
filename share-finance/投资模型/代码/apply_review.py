@@ -1,4 +1,10 @@
-"""Apply the reviewed scoring rules to a stored financial snapshot."""
+"""Legacy 2026-12-14.2 scoring entry and shared helpers.
+
+The apply path only accepts a 2026-12-14.2 snapshot. Current releases are
+revalued by industry_valuation.py and repriced by refresh_prices.py; this
+module remains because generate_reports.py imports scenarios() and
+revise_model.py imports the helper functions.
+"""
 
 import argparse
 import copy
@@ -105,8 +111,9 @@ def leader_guard(data, source):
 
 
 def apply(data, cache, peer_data, solvency):
-    if data.get('factor_ids') or data.get('risk_settings'):
-        raise ValueError('这是早期评审入口；带新版因子或风险设置的快照不可回退。')
+    if (data.get('model_version') != MODEL_VERSION or data.get('factor_ids')
+            or data.get('risk_settings')):
+        raise ValueError('旧版评审入口仅接受 2026-12-14.2 快照；当前快照请使用 industry_valuation.py 重算，或用 refresh_prices.py 刷新行情。')
     data['model_version'] = MODEL_VERSION
     data['factors'][5][1:3] = [0, '历史PE/PB相对位置，仅供观察，默认0%。恢复权重前应考虑与模型估值余量重叠。']
     data['factors'][6][1:3] = [20, '模型价格中值/收盘价减1，−50%至+50%线性映射；估值默认已含合格历史参考。']

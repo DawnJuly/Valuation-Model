@@ -1,4 +1,4 @@
-"""电气设备：设备现金流与特变电工分部股权估值。"""
+"""电气设备：收入/现金利润率 DCF 与特变电工分部股权估值。"""
 from . import forecast
 from .base import IndustryModel
 
@@ -6,7 +6,7 @@ from .base import IndustryModel
 class Model(IndustryModel):
     sector = '电气设备'
     family = 'growth'
-    method = '设备现金流／综合集团分部估值'
+    method = '收入/现金利润率 DCF；特变集团分部 PE'
     forecast_sectors = ('电气设备',)
 
     def forecast(self, env):

@@ -1,11 +1,11 @@
-"""家电：品牌现金流，沿用混合盈利锚。"""
+"""家电：盈利锚 DCF（未做内需/出口分部），沿用混合盈利锚。"""
 from .base import IndustryModel
 
 
 class Model(IndustryModel):
     sector = '家电'
     family = 'growth'
-    method = '现金流折现（内需与出口分部）'
+    method = '盈利锚 DCF（未做内需/出口分部）'
 
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):

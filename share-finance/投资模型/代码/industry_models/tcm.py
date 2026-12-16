@@ -1,4 +1,4 @@
-"""中药：持续现金流，云南白药走现金桥接。"""
+"""中药：经营现金流 DCF（未做品牌/流通分部）；云南白药走现金桥接。"""
 from . import forecast
 from .base import IndustryModel
 
@@ -6,7 +6,7 @@ from .base import IndustryModel
 class Model(IndustryModel):
     sector = '中药'
     family = 'cash'
-    method = '持续现金流（品牌／流通）'
+    method = '经营现金流 DCF（未做品牌/流通分部）'
 
     def forecast(self, env):
         if env.code == '000538.SZ':

@@ -46,6 +46,8 @@ def validate_profiles(profiles):
     for sector, model in MODELS.items():
         if profiles[sector]['family'] != model.family:
             raise ValueError(f'{sector} 估值方法族不一致：配置 {profiles[sector]["family"]}，模块 {model.family}')
+        if profiles[sector].get('method') != model.method:
+            raise ValueError(f'{sector} 估值方法名称不一致：配置 {profiles[sector].get("method")}，模块 {model.method}')
 
 
 def apply_score_rules(data):

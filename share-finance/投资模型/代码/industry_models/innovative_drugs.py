@@ -27,7 +27,7 @@ class Model(IndustryModel):
         return forecast
 
     def legacy_method(self, ctx, lines, items):
-        lines.extend(['', '创新药采用两阶段商业化 PS。预测期以营收增长 h 计算再投资，终值用永续增长 g。临床管线尚未逐项估价，历史 PE/PB 用于对照。 ' + ctx.web(*ctx.data['macro_sources'][-2])])
+        lines.extend(['', '创新药采用已上市产品分段 DCF 与管线组合 rNPV。恒瑞按创新药/仿制药分部现金流；百济按商业化收入与现金调整；管线按峰值、上市概率和折现计入。历史 PE/PB 用于对照。 ' + ctx.web(*ctx.data['macro_sources'][-2])])
         if ctx.data.get('review_policy'):
             ctx.table(['公司', '模型终值占比范围', '企业估值 元'],
                       ([ctx.small(s), f'{ctx.p(s["terminal_share_lo"])} 至 {ctx.p(s["terminal_share_hi"])}', ctx.interval(s['fair_plo'], s['fair_phi'])]

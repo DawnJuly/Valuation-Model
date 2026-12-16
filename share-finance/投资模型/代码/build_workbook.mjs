@@ -741,16 +741,23 @@ function scenarioFormula(stock,row,position,terminalOnly=false){
     if(terminalOnly) tests.push(total+">0");
   }else if(method.family==="roy"){
     if(terminalOnly) return '=""';
-    const book=f("bps"), target="MAX(0,"+normal+"+"+adjustment+")";
-    tests.push(book+">0");
-    const excess=[1,2,3,4,5].map(t=>`(${initial}+(${target}-${initial})*${t}/5-${rate})*(1+${growth})^${t-1}/(1+${rate})^${t}`);
-    const terminal=`(${target}-${rate})*((1+${growth})/(1+${rate}))^5/(${rate}-${growth})`;
-    value=`${book}*(1+${excess.join("+")}+${terminal})`;
+    if(method.target_pev && stock.ev_amount){
+      const tp=method.target_pev, target=[tp[0],(tp[0]+tp[1])/2,tp[1]][position], ev=v("ev");
+      tests.push("ISNUMBER("+ev+")",ev+">0",shares+">0");
+      value=`${ev}*${target}/${shares}`;
+    }else{
+      const book=f("bps"), target="MAX(0,"+normal+"+"+adjustment+")";
+      tests.push(book+">0");
+      const excess=[1,2,3,4,5].map(t=>`(${initial}+(${target}-${initial})*${t}/5-${rate})*(1+${growth})^${t-1}/(1+${rate})^${t}`);
+      const terminal=`(${target}-${rate})*((1+${growth})/(1+${rate}))^5/(${rate}-${growth})`;
+      value=`${book}*(1+${excess.join("+")}+${terminal})`;
+    }
   }else if(method.family==="toll"){
     if(terminalOnly) return '=""';
     const annuity=years=>`(1-((1+${growth})/(1+${rate}))^${years})/(${rate}-${growth})`;
+    const coreShare=method.core_share??0.45;
     tests.push(a("horizon")+">0");
-    value=`${normal}*(1+${adjustment})*(0.45*${annuity(v("coreTerm"))}+0.55*${annuity(a("horizon"))})/${shares}`;
+    value=`${normal}*(1+${adjustment})*(${coreShare}*${annuity(v("coreTerm"))}+${1-coreShare}*${annuity(a("horizon"))})/${shares}`;
   }else{
     const expansion=["0.5","1","1.5"][position]+"*"+a("growth");
     const target=`(${normal}*(1+${adjustment})*(1+${expansion})^5)`;
@@ -1092,7 +1099,7 @@ for(let i=0;i<periods;i++){
   auditCols.push(...comparisonFields.map(([label,width,fmt],j)=>["overlap"+i+"_"+j,"回算"+(i+1)+"｜"+label,width,fmt]));
 }
 const audit=rawSheet('数据核验','同花顺主数据与东方财富交叉核验',[
-  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源在对应行列示。差额以模型采用值减东财。"
+  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源在对应行列示。差额以模型采用值减东财。2026-12-16 快照未随包提供东方财富行情/股息快照，东财列为空时核验摘要标“未做东财核验”；财务三项仍按已归档东财值核对。"
 ],auditCols,stocks.map(s=>{
  const rows=overlapByCode.get(s.code)??[];
  const bpsEq=s.eq!==null&&s.shares>0?s.eq/s.shares:null;

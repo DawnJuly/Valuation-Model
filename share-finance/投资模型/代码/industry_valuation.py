@@ -15,6 +15,21 @@ PROFILES = Path(__file__).resolve().parent.parent / '数据/行业估值方法.j
 YEARS = 5
 
 
+def attach_insurance_ev(data, ev=None):
+    """Attach 2026H1 embedded value (亿元) and per-share EV for life insurers."""
+    if ev is None:
+        ev = json.loads(PROFILES.with_name('保险内含价值-2026H1.json').read_text(encoding='utf-8'))
+    for stock in data['stocks']:
+        row = ev.get(stock['code'])
+        if row and positive(stock['shares']):
+            stock['ev_amount'] = row['amount']
+            stock['ev_per_share'] = row['amount'] / stock['shares']
+        else:
+            stock.pop('ev_amount', None)
+            stock.pop('ev_per_share', None)
+    return ev
+
+
 def run_cases(stock, profile, parameters, asof, conflict_review=False):
     forecast = stock.get('forecast_inputs')
     if forecast:
@@ -43,6 +58,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
     if start is None or not positive(normal) or not positive(stock['shares']) or not (
             0 <= low_growth <= high_growth < low_rate <= high_rate):
         return [None] * 3
+    ri_cases = []
     for position in (-1, 0, 1):
         rate = (high_rate, (low_rate + high_rate) / 2, low_rate)[position + 1]
         terminal_growth = (low_growth, (low_growth + high_growth) / 2, high_growth)[position + 1]
@@ -57,8 +73,9 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
                            for year in range(1, YEARS + 1))
             terminal = (target - rate) * book * ((1 + terminal_growth) / (1 + rate)) ** YEARS / (rate - terminal_growth)
             value = book + explicit + terminal
+            ri_cases.append(max(0, value))
         elif family == 'toll':
-            core_share = model.core_share if model.core_share is not None else .45
+            core_share = profile.get('core_share', model.core_share if model.core_share is not None else .45)
             value = normal * (1 + adjustment) / stock['shares'] * (
                 core_share * annuity(rate, terminal_growth, core_term) +
                 (1 - core_share) * annuity(rate, terminal_growth, profile['horizon']))
@@ -71,6 +88,16 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             value = (explicit + terminal) / stock['shares']
             terminal_shares.append(terminal / (explicit + terminal) if explicit + terminal > 0 else None)
         cases.append(max(0, value))
+    if family == 'roy' and model.sector == '保险' and stock.get('ev_amount') and positive(stock.get('ev_per_share')):
+        target_lo, target_hi = profile.get('target_pev', (.55, .95))
+        target_mid = (target_lo + target_hi) / 2
+        ev_ps = stock['ev_per_share']
+        cases = [max(0, ev_ps * target_lo), max(0, ev_ps * target_mid), max(0, ev_ps * target_hi)]
+        stock['val_ri_lo'], stock['val_ri_hi'] = ri_cases[0], ri_cases[2]
+        # val_start/val_normal 保留 ROE 与 ROE 锚，作为剩余收益交叉与 Excel 公式输入；
+        # P/EV 三情景由本函数返回，写入 val_stress/val_central/val_recovery 与 fair 区间。
+        stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'
+                             f'剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元为交叉，不参与计分')
     if terminal_shares:
         stock['terminal_share_lo'], stock['terminal_share_hi'] = terminal_shares[1:]
     return cases
@@ -100,6 +127,7 @@ def main():
             'signals':{s['code']:s['price_status'] for s in data['stocks']}
         }
     ev = json.loads(PROFILES.with_name('保险内含价值-2026H1.json').read_text(encoding='utf-8'))
+    attach_insurance_ev(data, ev)
     data.update(model_version=VERSION, industry_valuation=profiles, insurance_ev=ev)
     apply_score_rules(data)
     data['special_valuation']=json.loads(PROFILES.with_name('专项估值假设.json').read_text(encoding='utf-8'))

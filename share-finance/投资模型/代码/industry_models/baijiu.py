@@ -1,11 +1,11 @@
-"""白酒：品牌现金流，沿用混合盈利锚。"""
+"""白酒：盈利锚 DCF（未做量价/渠道分部），沿用混合盈利锚。"""
 from .base import IndustryModel
 
 
 class Model(IndustryModel):
     sector = '白酒'
     family = 'growth'
-    method = '品牌现金流（量价与渠道）'
+    method = '盈利锚 DCF（未做量价/渠道分部）'
 
     def group_note(self, ctx, lines, items):
         lines.extend(['', '白酒单独排名，估值参数沿用拆分时的设置。可从报告末尾打开公司财报目录。'])
