@@ -20,7 +20,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import ashare_finance as finance
-from batch_reports import CLOCK, PERIODS, collect_reports, is_pdf, read_companies, save_json
+from batch_reports import CLOCK, PERIODS, collect_reports, is_pdf, read_companies, save_json, update_announcement_index
 from batch_xlsx import publish_workbook
 
 
@@ -236,7 +236,7 @@ def main(argv=None):
             )
             data_status = finance.run(opts, sorted(company.symbol for company in companies), today)
             announcements, errors = pdf.result()
-        save_json(cache / "announcements.json", announcements)
+        update_announcement_index(cache / "announcements.json", announcements)
         if data_status == 1:
             errors.append({"阶段": "财务数据", "错误": "部分同花顺或东方财富请求失败，详见财务采集概况。"})
         workbook_data = create_inputs(companies, years, opts.output, finance_cache, announcements, today)

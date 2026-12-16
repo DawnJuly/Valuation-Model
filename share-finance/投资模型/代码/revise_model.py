@@ -11,6 +11,8 @@ from pathlib import Path
 from statistics import pstdev, mean
 
 from apply_review import earnings_inputs, growth, leader_guard, median, number, read
+from industry_models import for_sector
+from industry_models.common import bank_factor2, insurance_factor2, roe_grade
 from refresh_prices import ago, clip, pct, pos, q, ratio, update_prices_and_scores
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -110,8 +112,7 @@ def finance_history(stock, cache, exceptions, data):
                      valuation_review_url='https://disc.static.szse.cn/disc/disk03/finalpage/2026-10-30/bf5b84a1-29b5-46c2-bf59-c3bc64f307f6.PDF#page=3')
         if pos(stock['adj3annual']):
             stock['anchor_profit']=min(stock['anchor_profit'],stock['adj3annual'])
-    roe_scale = {'银行':.17,'保险':.20}.get(stock['sector'],.22)
-    stock['factor0'] = clip(stock['roe_anchor']/roe_scale*100) if stock['roe_anchor'] is not None else None
+    stock['factor0'] = roe_grade(for_sector(stock['sector']), stock['roe_anchor'])
     observed = [x for x in adjusted[:3] if x is not None]
     if len(observed) >= 2:
         normalized_spread = pstdev(observed)/adj3 if pos(adj3) else 1
@@ -174,7 +175,7 @@ def disclosed_periods(manifest):
     return notices
 
 
-def reprice(data, ths, cache, manifest, market_rows, dividend_events):
+def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserve_history=False):
     target=date.fromisoformat(ths['asof'])
     previous=date.fromisoformat(data['asof'])
     month_distance=(target.year-previous.year)*12+target.month-previous.month
@@ -210,7 +211,7 @@ def reprice(data, ths, cache, manifest, market_rows, dividend_events):
         data['history'].append([stock['code'],stock['name'],ths['asof'],None,None,None,None,'',None,None])
     books={s['code']:(table_cache(cache,s['code'],'benefit'),table_cache(cache,s['code'],'debt')) for s in data['stocks']}
     original_coverage=data.get('history_coverage')
-    refresh_history(data,ths,books,disclosed_periods(manifest))
+    refresh_history(data,ths,books,disclosed_periods(manifest),preserve_history=preserve_history)
     if target==previous and original_coverage and original_coverage.get('usable_months')==len(data['history']):
         data['history_coverage']=original_coverage
     for stock in data['stocks']:
@@ -218,7 +219,7 @@ def reprice(data, ths, cache, manifest, market_rows, dividend_events):
     return update_prices_and_scores(data,ago(target,5).isoformat())
 
 
-def refresh_history(data, source, books, notices):
+def refresh_history(data, source, books, notices, *, preserve_history=False):
     original=data['history']
     legacy={s['code']:s for s in data['stocks']}
     rows_by=defaultdict(list)
@@ -233,11 +234,15 @@ def refresh_history(data, source, books, notices):
         disclosures=sorted((period,stamp) for period,stamp in notices[symbol].items())
         original_rows=rows_by[symbol]
         ths_rows=[]
-        for code,name,day,_,_,em_pe,em_pb,_,_,_ in original_rows:
+        for original_row in original_rows:
+            code,name,day,stored_price,_,_,_,original_provider,_,_ = original_row
+            current=day==data['asof']
+            if preserve_history and not current and pos(stored_price) and '回算' in original_provider:
+                ths_rows.append(original_row)
+                continue
             price=days.get(day.replace('-',''))
             if price is None:
                 continue
-            current=day==data['asof']
             # The same-day securities market and the financial statement have independent dates.
             period,notice=next(((p,n) for p,n in reversed(disclosures) if n<=day), (None,None))
             share=share_count(shares,day)
@@ -246,7 +251,9 @@ def refresh_history(data, source, books, notices):
             capital=price*share
             profit=ttm(pnl,period,'parent_holder_net_profit')
             equity=common_equity(debt,period)
-            ths_rows.append([code,name,day,price,capital,ratio(capital,profit),ratio(capital,equity),'同花顺回算',period,notice])
+            alternate = source.get('price_fallback', {}).get(symbol) if current else None
+            provider = '腾讯收盘／同花顺回算' if alternate or original_provider=='腾讯收盘／同花顺回算' else '同花顺回算'
+            ths_rows.append([code,name,day,price,capital,ratio(capital,profit),ratio(capital,equity),provider,period,notice])
             if current:
                 report=stock['period']
                 report_date=date.fromisoformat(report)
@@ -261,7 +268,9 @@ def refresh_history(data, source, books, notices):
                              pe_static=ratio(capital,field(pnl,prior,'parent_holder_net_profit')),
                              pe_dyn=ratio(capital,(field(pnl,report,'parent_holder_net_profit') or 0)*12/report_date.month),
                              ps=ratio(cap,stock['rev']),pcfo=ratio(cap,stock['cfo']),
-                             valuation_source='同花顺股价/股本/财报回算',dyn_source='同花顺累计归母年化与股本',
+                             valuation_source=('腾讯未复权日线（新浪核对）／同花顺股本与财报回算'
+                                               if alternate else '同花顺股价/股本/财报回算'),
+                             close_url=alternate['source'] if alternate else None,dyn_source='同花顺累计归母年化与股本',
                              pe_calc=ratio(capital,parent_ttm),pb_calc=ratio(price,bps))
         if not ths_rows or ths_rows[-1][2]!=data['asof']:
             raise ValueError(f'{symbol} 缺同花顺期末价格或股本，不能完成同源估值')
@@ -351,7 +360,7 @@ def update_insurance(data, insurance, group_insurance=None):
         point=insurance[stock['code']]
         stock.update(f2_solvency=point['ratio'],f2_solvency_date=point['period'],
                      f2_solvency_entity=point['entity'],f2_solvency_url=point['source'])
-        stock['factor2']=clip((point['ratio']-1)/1.5*100)
+        stock['factor2']=insurance_factor2(for_sector('保险'), point['ratio'])
         if group_insurance:
             group=group_insurance[stock['code']]
             stock.update(f2_group_solvency=group['ratio'],f2_group_entity=group['entity'],
@@ -391,8 +400,7 @@ def revise(data, cache, manifest, ths, exceptions, bank, insurance, group_insura
                      bank_url=disclosure['url'])
         if disclosure['nim'] is not None:
             stock['nim']=disclosure['nim']
-        stock['factor2']=(.4*clip((stock['capital']-.08)/.08*100) + .4*clip((.025-stock['npl'])/.021*100)
-                          + .2*clip((stock['provision']-1.5)/1.5*100))
+        stock['factor2']=bank_factor2(for_sector('银行'), stock['capital'], stock['npl'], stock['provision'])
     refresh_history(data,ths,books,disclosed_periods(manifest))
     leader_sources(data,books,ths)
     cycles(data)

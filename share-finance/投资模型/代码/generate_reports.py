@@ -1,10 +1,12 @@
 from pathlib import Path
 from statistics import median
 from urllib.parse import quote
-import json
 import math
 from datetime import date, timedelta
 from apply_review import scenarios
+from refresh_prices import ago
+from industry_models import for_sector
+from industry_models.base import ReportContext
 
 def industry_quota(count):
     requested=(SELECTION['small_limit'] if count<=SELECTION['small_threshold']
@@ -92,7 +94,8 @@ def emit(target,lines):
     text=text.replace('2016-12-15 至 2026-12-14',(boundary+timedelta(days=1)).isoformat()+' 至 '+stamp.isoformat())
     path.write_text(text,encoding='utf8')
 
-def sector_report(ind):
+def sector_report(ind, ctx):
+    sector_model = for_sector(ind)
     industry=DATA.get('industry_valuation')
     method=industry[ind] if industry else None
     items=group(ind)
@@ -130,28 +133,12 @@ def sector_report(ind):
         table(['公司','压力价 元','中性价 元','修复价 元','含溢价中性价 元','主要范围与缺口'],
               ([small(s),n(s['val_stress']),n(s['val_central']),n(s['val_recovery']),n(s['val_central_final']),s['val_note']]
                for s in items),lines)
-        if ind=='保险':
-            ev=DATA.get('insurance_ev',{})
-            lines.extend(['对照使用同范围上市主体内含价值。人保仅披露寿险和健康险子公司的 EV，集团市值对应的 P/EV 留空。'])
-            table(['公司','内含价值 亿元','P/EV','主体','财报'],
-                  ([small(s),n(ev[s['code']]['amount']),n(s['val_ev_multiple']),ev[s['code']]['scope'],
-                    web(ev[s['code']]['period'],ev[s['code']]['source'])] for s in items if s['code'] in ev),lines)
-    if ind=='食品饮料':
-        lines.extend(['', '本组包含乳品、啤酒、调味品、饮料和肉制品。白酒在独立组内排名。'+local('白酒行业报告',f'../白酒/{TITLE}')])
-    if ind=='白酒':
-        lines.extend(['', '白酒单独排名，估值参数沿用拆分时的设置。可从报告末尾打开公司财报目录。'])
+        sector_model.after_valuation(ctx, lines, items)
+    sector_model.group_note(ctx, lines, items)
     if len(items) > 1:
         lines.extend(['', local('打开 2016–2026 年行业财务对比', '行业财务对比.xlsx')])
-    if not method and ind=='创新药':
-        lines.extend(['', '创新药采用两阶段商业化 PS。预测期以营收增长 h 计算再投资，终值用永续增长 g。临床管线尚未逐项估价，历史 PE/PB 用于对照。 '+web(*DATA['macro_sources'][-2])])
-        if DATA.get('review_policy'):
-            table(['公司','模型终值占比范围','企业估值 元'],
-                  ([small(s),f'{p(s["terminal_share_lo"])} 至 {p(s["terminal_share_hi"])}',interval(s['fair_plo'],s['fair_phi'])]
-                   for s in items),lines)
-    if not method and ind=='医疗研发外包':
-        lines.extend(['','医疗研发外包按混合扣非 PE 估值。与创新药使用不同的折现及增长参数，风险主要来自订单、海外监管和产能利用。'])
-    if not method and ind=='中药':
-        lines.extend(['','中药采用三年与五年每股 FCF 中位数按 70%／30% 混合，再作永续增长折现。历史 PE/PB 用于观察。'])
+    if not method:
+        sector_model.legacy_method(ctx, lines, items)
     if len(items)==1:
         lines.extend(['','归档样本只有一家，行业模型区间等于该公司区间，入选名额为一，仍需达到最低得分。'])
     if DATA.get('audit_revision'):
@@ -210,19 +197,7 @@ def sector_report(ind):
     weak=[s for s in items if s['earnings_ratio'] is not None and s['earnings_ratio'] < .70]
     if weak:
         lines.extend(['TTM 扣非低于五年中位数 70% 的公司为 **'+'、'.join(small(s) for s in weak)+'**。使用混合盈利估值时仍有部分历史盈利权重，应同时对照 TTM 情景。',''])
-    if ind=='银行':
-        lines.append('银行优先看息差、信用风险与资本空间。经营现金流同时受存贷款及金融交易变动影响。')
-        table(['公司','净息差或净利息收益率','核心一级资本充足率','不良贷款率','拨备覆盖率','监管指标公告'],
-              ([small(s),p(s['nim'],2),p(s['capital'],2),p(s['npl'],2),p(s['provision'],1),
-                web('三季报',s['bank_url'])] for s in items),lines)
-    if ind=='保险':
-        lines.append(f'评分采用 {DATA["periods"]["solvency"]} 披露的综合偿付率。上市主体水平另列作比较。')
-        table(['公司','计分主体','综合偿付能力','上市主体参考','财务缓冲分','公告'],
-              ([small(s),s['f2_solvency_entity'],p(s['f2_solvency'],2),p(s.get('f2_group_solvency'),2),
-                n(s['factor2'],1),web('偿付能力原文',s['f2_solvency_url'])] for s in items),lines)
-        table(['公司','综合偿付能力 母公司或单体','寿险子公司偿付能力','财险综合成本率','保险净投资收益率','寿险新业务价值','新业务价值同比'],
-              ([small(s),p(s['pdf_solvency'],2),p(s['life_solvency'],2),p(s['combined'],2),p(s['insurance_return'],2),
-                n(s['pdf_nbv'],1),p(s['pdf_nbv_yoy'])] for s in items),lines)
+    sector_model.quality_note(ctx, lines, items)
     lines.extend(['## 护城河判断与跟踪','',
                   f'{ind}的护城河线索包括{moat}。结合近三年资本回报、现金与金融资本缓冲验证。{risk} '+web(*MOAT),'',
                   f'周期层跟踪{focus}。近期财报景气结合单季扣非同比和累计扣非两年 CAGR。 '+web(*WAVE),''])
@@ -238,10 +213,7 @@ def sector_report(ind):
                   f'**8–10 年 {lb} 分。** {ly}','',f'验证指标包括{watch}。'])
     table(['公司','无形资产','转换成本','网络效应','成本优势','半年','3–5 年','8–10 年','周期综合','主要敞口'],
           ([small(s),*s['moat_scores'],s['cycle_short'],s['cycle_medium'],s['cycle_long'],n(s['factor8'],1),s['cycle_reason']] for s in items),lines)
-    if ind=='油气与石化':
-        lines.extend(['油气供给情景按装运、库存和炼化价差判断，调整半年得分。'])
-        table(['公司','短期基准','供给恢复','供应受扰'],
-              ([small(s),s['cycle_short'],s['cycle_ease'],s['cycle_stress']] for s in items),lines)
+    sector_model.cycle_note(ctx, lines, items)
     lines.extend(['## 企业估值与赛道龙头核验',''])
     table(['公司','赛道','基本面 元','历史参考' if method else '历史校准','年报第一／第二','原前两名TTM','公司溢价','企业估值 元'],
           ([small(s),s['track'],interval(s['fund_lo'],s['fund_hi']),
@@ -252,11 +224,14 @@ def sector_report(ind):
         table(['公司','新版基本面 元' if method else '混合锚基本面 元','旧法 TTM 对照 元' if method else 'TTM 基本面 元','盈利锚复核'],
               ([small(s),interval(s['fund_lo'],s['fund_hi']),interval(s['ttm_fund_lo'],s['ttm_fund_hi']),
                 s['anchor_review']] for s in items),lines)
-    if ind=='白酒' and DATA.get('review_policy'):
-        lines.extend(['五粮液的近 12 个月股息含同一财年的中期和年度派息，持续性需结合盈利和现金覆盖判断。近期景气采用重述后可比单季同比；跨口径 CAGR 留空。',''])
+    sector_model.valuation_detail(ctx, lines, items)
+    fallback = [s for s in items if s.get('close_url')]
+    if fallback:
+        lines.extend(['当日未复权收盘采用腾讯日线及新浪交叉核对值：'+'、'.join(web(s['name'],s['close_url']) for s in fallback)+'。',''])
+    sector_model.closing_note(ctx, lines, items)
     lines.extend(['## 口径与来源','',
       '- 市盈率动以截至三季末累计归母利润年化，TTM 采用滚动四季利润，静态口径采用上一年度财报。历史 PEG 为正的 PE TTM 除以三年扣非 TTM 增速的百分点，要求两期扣非和增长均为正。',
-      '- 历史窗口为 2016-12-15 至 2026-12-14。用同花顺未复权收盘、股本和交易日前已披露财报回算。历史财报可能含后续追溯修订。缺数据的月份留空。',
+      f'- 历史窗口为 {ago(date.fromisoformat(DATA["asof"]),10)+timedelta(days=1)} 至 {DATA["asof"]}。用未复权收盘、同花顺股本和交易日前已披露财报回算。历史财报可能含后续追溯修订。缺数据的月份留空。',
       '- 股息率采用近 12 个月已除息的税前 A 股每股股息。FCF 为经营现金流减购建长期资产现金支出。同比的前期扣非为非正时留空。银行及保险的毛利率与 FCF 不适用。',
       '- 表内「—」表示无法计算、数据未披露或指标不适用。工作簿保留股息率、早期估值重叠核验及三季报原始公告链接。',
       '- 同花顺为财报、行情、股本和分红主源，东方财富作辅助核对。部分监管指标以公司公告为准。 '+' · '.join(web(*item) for item in SOURCES),
@@ -385,6 +360,9 @@ def generate(data, output):
     FACTORS, SECTORS, SELECTION=(data[key] for key in ('factors','sectors','selection'))
     FACTOR_IDS=data['factor_ids']
     DEST=Path(output)
+    ctx = ReportContext(data=data, stocks=STOCKS, factors=FACTORS, factor_ids=FACTOR_IDS,
+                        sectors=SECTORS, selection=SELECTION, n=n, p=p, interval=interval,
+                        web=web, local=local, table=table, small=small, group=group, mid=mid, band=band)
     for sector in SECTORS:
-        sector_report(sector)
+        sector_report(sector, ctx)
     summary()

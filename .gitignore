@@ -23,7 +23,6 @@ desktop.ini
 *.zip
 .cache/
 output*/
-输出/
 
 # 采集缓存只留在本机；重算/重放需要时从本地缓存取或重新采集
 /share-finance/数据/采集缓存/

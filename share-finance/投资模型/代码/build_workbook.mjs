@@ -389,6 +389,19 @@ const vc=[
   ]:[]
  ]:[]
 ];
+const associateCases=["压力","中性","修复"];
+const associateInputs=[
+  ["associateOutput","巨龙矿产铜 万吨","num",0.01,100],
+  ["associateMargin","巨龙每吨对应净利 万元","num",0.01,20],
+  ["associatePayout","巨龙分红率","pct",0,1],
+  ["associateRate","巨龙股权折现率","pct",.001,.5],
+];
+if(data.julong_valuation){
+  vc.push(["associateOwnership","巨龙持股比例",135,"pct"],["associateYears","巨龙折现年数",130,"num"],
+    ["associateReceivable","巨龙应收分红 亿元",152,"money"],
+    ...associateInputs.flatMap(([key,title,fmt])=>associateCases.map((label,i)=>[key+i,title+"·"+label,180,fmt])),
+    ...associateCases.map((label,i)=>["associatePV"+i,"巨龙权益 元／股·"+label,162,"num"]));
+}
 const vk=vc.map(([key])=>key);
 const val=page("企业估值","公司估值与龙头溢价",[
  industry?"压力／中性／修复并列。用完整中性价计分。蓝底可修改估值假设，模型说明列标明业务口径。":
@@ -419,7 +432,13 @@ box(val,8,1,stocks.length,vc.length).values=stocks.map(s=>[
          ...(s.forecast_inputs?.segments_values??[null,null,null])]:[]]:[],
     ...data.conflict_revision?[null,s.forecast_inputs?.cash_balance??null,s.forecast_inputs?.trading_assets??null,
       s.forecast_inputs?.financial_asset_factor??null,s.forecast_inputs?.reserve_ratio??null,null,
-      s.forecast_inputs?.service_sales??null,s.forecast_inputs?.service_margin??null]:[]]:[]
+      s.forecast_inputs?.service_sales??null,s.forecast_inputs?.service_margin??null]:[]]:[],
+  ...data.julong_valuation?(
+    s.forecast_inputs?.associate ? [
+      s.forecast_inputs.associate.ownership,s.forecast_inputs.associate.years,s.forecast_inputs.associate.dividend_receivable,
+      ...s.forecast_inputs.associate.production,...s.forecast_inputs.associate.net_profit_per_ton,
+      ...s.forecast_inputs.associate.payout,...s.forecast_inputs.associate.discount_rate,null,null,null
+    ] : Array(18).fill(null)):[]
 ]);
 display(val,vc,stocks.length);
 if(industry){
@@ -452,6 +471,12 @@ if(industry){
     }
     if(stock.forecast_inputs?.service_sales){
       rule(editable(val,rowsStart+i,1+vk.indexOf("serviceMargin"),1,1),"decimal",0,.65);
+    }
+    if(stock.forecast_inputs?.associate){
+      rule(editable(val,rowsStart+i,1+vk.indexOf("associateYears"),1,1),"whole",1,50);
+      for(const [key,,,floor,ceiling] of associateInputs){
+        rule(editable(val,rowsStart+i,1+vk.indexOf(key+0),1,3),"decimal",floor,ceiling);
+      }
     }
   }
 }
@@ -707,7 +732,12 @@ function scenarioFormula(stock,row,position,terminalOnly=false){
       tests.push("COUNT("+["pipePeak","pipeMix","pipeMargin","pipeCost"].map(v).join(",")+")=4");
     }
     const total=`(${flows.join("+")}+${terminal}+${pipeline})`;
-    value=terminalOnly?`${terminal}/${total}`:`(${total}-${bridge})/${shares}`;
+    let associate="0";
+    if(stock.forecast_inputs.associate){
+      associate=v("associatePV"+position);
+      tests.push("ISNUMBER("+associate+")");
+    }
+    value=terminalOnly?`${terminal}/${total}`:`(${total}-${bridge})/${shares}+${associate}`;
     if(terminalOnly) tests.push(total+">0");
   }else if(method.family==="roy"){
     if(terminalOnly) return '=""';
@@ -781,21 +811,29 @@ for(const [i,s] of stocks.entries()){
   const read=k=>source('财务指标',mk,k,row);
   const bounded=(v, fn)=>'=IF(ISNUMBER('+v+'),MAX(0,MIN(100,'+fn+')),"")';
   const roe=read('roe_anchor'), growth=read('growth3'), yieldRate=read('div_yield');
-  const scale=s.sector==="银行"?0.17:s.sector==="保险"?0.20:0.22;
+  const rules=industry&&industry[s.sector]&&industry[s.sector].score;
+  const scale=rules&&Number.isFinite(rules.roe_cap)?rules.roe_cap:(s.sector==="银行"?0.17:s.sector==="保险"?0.20:0.22);
   box(rank,row,1+rk.indexOf('factor0'),1,1).formulas=[[bounded(roe,roe+'/'+scale+'*100')]];
   box(rank,row,1+rk.indexOf('factor3'),1,2).formulas=[[
     bounded(growth,'('+growth+'+0.15)/0.35*100'),bounded(yieldRate,yieldRate+'/0.08*100')
   ]];
   if(s.sector==="保险"){
     const solvency=read('f2_solvency');
-    box(rank,row,1+rk.indexOf('factor2'),1,1).formulas=[[bounded(solvency,'('+solvency+'-1)/1.5*100')]];
+    const range=rules&&rules.insurance&&rules.insurance.range;
+    const lo=range?range[0]:1, hi=range?range[1]:2.5;
+    box(rank,row,1+rk.indexOf('factor2'),1,1).formulas=[[bounded(solvency,'('+solvency+'-'+lo+')/'+(hi-lo)+'*100')]];
   }
   if(s.sector==="银行"){
     const capital=read('capital'), npl=read('npl'), provision=read('provision');
     const pct=expression=>'MAX(0,MIN(100,'+expression+'))';
-    const a=pct('('+capital+'-0.08)/0.08*100'), b=pct('(0.025-'+npl+')/0.021*100');
-    const grade=policy?'.4*'+a+'+.4*'+b+'+.2*'+pct('('+provision+'-1.5)/1.5*100'):'('+a+'+'+b+')/2';
-    const inputs=policy?[capital,npl,provision]:[capital,npl];
+    const buf=rules&&rules.bank_buffer;
+    const cr=buf?buf.capital:[0.08,0.16], nr=buf?buf.npl:[0.004,0.025], pr=buf?buf.provision:[1.5,3.0];
+    const weights=policy?(buf?buf.weights:[0.4,0.4,0.2]):[0.5,0.5,0];
+    const parts=[pct('('+capital+'-'+cr[0]+')/'+(cr[1]-cr[0])+'*100'),
+                 pct('('+nr[1]+'-'+npl+')/'+(nr[1]-nr[0])+'*100'),
+                 pct('('+provision+'-'+pr[0]+')/'+(pr[1]-pr[0])+'*100')];
+    const grade=weights.map((w,i)=>w?String(w).replace(/^0\./,'.')+'*'+parts[i]:'').filter(Boolean).join('+');
+    const inputs=weights[2]?[capital,npl,provision]:[capital,npl];
     box(rank,row,1+rk.indexOf('factor2'),1,1).formulas=[['=IF(COUNT('+inputs.join(',')+')='+inputs.length+','+grade+',"")']];
   }
 }
@@ -911,6 +949,15 @@ for(const [i,s] of stocks.entries()){
     box(val,row,vk.indexOf("caseLow")+1,1,3).formulas=[[
       scenarioFormula(s,row,0),scenarioFormula(s,row,1),scenarioFormula(s,row,2)
     ]];
+    if(s.forecast_inputs?.associate){
+      const shares=f("shares"), years=c("associateYears"), ownership=c("associateOwnership");
+      box(val,row,1+vk.indexOf("associatePV0"),1,3).formulas=[associateCases.map((_,i)=>{
+        const output=c("associateOutput"+i), margin=c("associateMargin"+i);
+        const payout=c("associatePayout"+i), rate=c("associateRate"+i), receivable=c("associateReceivable");
+        const required=[output,margin,payout,rate,years,ownership,receivable,shares];
+        return `=IFERROR(IF(AND(COUNT(${required.join(",")})=8,${output}>0,${margin}>0,${years}>0,${rate}>0,${payout}>=0,${payout}<=1),(${output}*${margin}*${ownership}*${payout}*(1-(1+${rate})^-${years})/${rate}+${receivable})/${shares},""),"")`;
+      })];
+    }
     if(s.forecast_inputs?.pipeline_peak){
       const centralRate="AVERAGE("+source("行业估值",sk,"rlo",sr)+","+source("行业估值",sk,"rhi",sr)+")";
       box(val,row,vk.indexOf("pipeValue")+1,1,1).formulas=[[
@@ -1026,7 +1073,7 @@ const comparisonFields=[
 ];
 const auditCols=[
  ['sector','行业',109],['code','证券代码',106],['name','公司',110],['check','核验摘要',150],['period','财报期',108],
- ['price','同花顺收盘 元',117,'num'],['em_close','东财收盘 元',108,'num'],['close_gap','收盘差 元',91,'num'],
+ ['price','未复权收盘 元',117,'num'],['em_close','东财收盘 元',108,'num'],['close_gap','收盘差 元',91,'num'],
  ['div_yield','同花顺股息率 TTM',138,'pct'],['em_div_yield','东财快照股息率',132,'pct'],['div_gap','股息率差',100,'pct'],
  ['q3ths','同花顺归母 亿元',133,'money'],['q3em','东财归母 亿元',123,'money'],['q3diff','归母偏差',98,'pct'],
  ['adjths','同花顺扣非 亿元',133,'money'],['adjem','东财扣非 亿元',123,'money'],['adjdiff','扣非偏差',98,'pct'],
@@ -1037,14 +1084,15 @@ const auditCols=[
  ['bps','普通股每股净资产 元',149,'num'],['bps_eq','归母权益／总股本 元',144,'num'],['bps_gap','两种BPS差 元',122,'num'],
  ['fcf','快照FCF 亿元',116,'money'],['fcf_check','经营现金流减资本开支',152,'money'],['fcf_gap','FCF算术差额 亿元',130,'money'],
  ['notice','季报披露日',110],['pdf','季报公告原址',345],['div_source','同花顺分红原址',330],['share_source','同花顺股本原址',330],
- ['overlap_n','归档重叠月数',111,'integer'],['overlap_pe','归档PE误差中位',127,'pct'],['overlap_pb','归档PB误差中位',127,'pct']
+ ['overlap_n','归档重叠月数',111,'integer'],['overlap_pe','归档PE误差中位',127,'pct'],['overlap_pb','归档PB误差中位',127,'pct'],
+ ['valuation_source','收盘与估值口径',245],['close_url','替代收盘来源',338]
 ];
 const fixedAudit=auditCols.length;
 for(let i=0;i<periods;i++){
   auditCols.push(...comparisonFields.map(([label,width,fmt],j)=>["overlap"+i+"_"+j,"回算"+(i+1)+"｜"+label,width,fmt]));
 }
 const audit=rawSheet('数据核验','同花顺主数据与东方财富交叉核验',[
-  "归母、扣非取累计数，资产取季末。差额按同花顺减东财；远端列为旧版同日回算记录。"
+  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源在对应行列示。差额以模型采用值减东财。"
 ],auditCols,stocks.map(s=>{
  const rows=overlapByCode.get(s.code)??[];
  const bpsEq=s.eq!==null&&s.shares>0?s.eq/s.shares:null;

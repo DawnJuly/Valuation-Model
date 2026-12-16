@@ -4,120 +4,15 @@ import argparse
 import json
 from datetime import date
 from pathlib import Path
-from statistics import median
+
+from industry_models import apply_score_rules, for_sector, validate_profiles
+from industry_models.common import annuity, positive
 from valuation_engines import cases_for, prepare
 
 
-VERSION = '2026-12-15.6'
+VERSION = '2026-12-16.2'
 PROFILES = Path(__file__).resolve().parent.parent / '数据/行业估值方法.json'
 YEARS = 5
-
-
-def positive(value):
-    return value is not None and value > 0
-
-
-def mix(*pairs):
-    observed = [(value, weight) for value, weight in pairs if value is not None]
-    return sum(value * weight for value, weight in observed) / sum(weight for _, weight in observed) if observed else None
-
-
-def annual_years(stock, key):
-    years = [row[key] for row in stock['annual_finance'] if row.get(key) is not None]
-    return median(years) if len(years) >= 3 else None
-
-
-def inputs_for(stock, profile, asof, conflict_review=False):
-    family = profile['family']
-    start, normal, limitation = None, None, ''
-    core_term = None
-    if stock['code'] == '002432.SZ':
-        return None, None, None, '待复核金融资产、递延税和有息债务，经营与资产分部估值'
-    if family == 'roy':
-        start = stock['roe']
-        if stock['sector'] == '银行':
-            normal = mix((start, 65), (stock['roe3'], 35))
-            limitation = '普通股净资产；同花顺归母 ROE 为代理，核对优先分派与信用成本'
-            recent=[record['roe'] for record in stock['annual_finance'][:3]]
-            if (conflict_review and len(recent)==3 and all(value is not None for value in recent)
-                    and start is not None and recent[0]<recent[1]<recent[2] and start<recent[1]):
-                normal=mix((start,85),(recent[0],15))
-                limitation='三份年报 ROE 逐年走低且滚动 ROE 仍低于前两年，用滚动 ROE 和最近年报加权'
-        else:
-            normal = stock['roe_anchor']
-            limitation = '剩余收益代理；寿险 P/EV 与 NBV 同口径后交叉核验'
-    else:
-        earnings = stock['adj']
-        recent, midcycle = stock.get('adj3annual'), annual_years(stock, 'adj')
-        cash_midcycle = annual_years(stock, 'fcf')
-        fcf = stock.get('fcf')
-        if stock.get('cash_parent_share') is not None:
-            attribution=stock['cash_parent_share']
-            if fcf is not None:
-                fcf*=attribution
-            if cash_midcycle is not None:
-                cash_midcycle*=attribution
-        conversion = profile['conversion']
-        if family == 'pharma' and not positive(earnings):
-            return None, None, None, '商业化仍未稳定盈利，等待项目级 rNPV 与现金跑道'
-        if family == 'cycle':
-            anchor = mix((midcycle, 70), (recent, 30))
-            if stock['track'] in ('商用车','汽车零部件') and positive(recent) and positive(earnings):
-                anchor = mix((anchor, 65), (min(earnings, recent * 1.5), 35))
-            if positive(anchor):
-                normal = anchor * conversion
-                start = earnings * conversion if earnings is not None else None
-                if positive(fcf) and positive(start):
-                    start = min(start, fcf)
-                elif fcf is not None and fcf < 0:
-                    start = min(start, fcf) if start is not None else fcf
-                if start is not None:
-                    start = max(-2 * normal, min(1.5 * normal, start))
-            limitation = '年报扣非正常化为现金代理；用产品价差、产能及实际现金流更新'
-        elif family == 'cash':
-            normalized_earnings = mix((earnings, 45), (recent, 55))
-            normal = mix((cash_midcycle, 70), (
-                normalized_earnings * conversion if normalized_earnings is not None else None, 30))
-            start = fcf
-            limitation = '经营现金流减资本开支，融资和维持性投资待验证'
-            if stock['sector'] == '电力' and positive(normalized_earnings):
-                earnings_proxy = normalized_earnings * conversion
-                if stock['track'] == '核电运营':
-                    normal = mix((cash_midcycle if positive(cash_midcycle) else None, 45), (earnings_proxy, 55))
-                    start = max(fcf, -2 * normal) if fcf is not None else None
-                    limitation = '核电建设期实际现金流承压；运营利润提供正常化代理，须核对投产与偿债'
-                elif stock['track'] == '火电及综合发电':
-                    normal = mix((cash_midcycle if positive(cash_midcycle) else None, 40), (earnings_proxy, 60))
-                    start = max(fcf, -2 * normal) if fcf is not None else None
-                    limitation = '火电用扣非与可用现金流估计；查煤电价差、利用小时以及环保支出'
-                elif stock['code'] == '600674.SH':
-                    normal = earnings_proxy
-                    start = earnings_proxy * .65
-                    limitation = '参股电站投资收益代理；实际可分配现金由收到股利及债务决定'
-        else:
-            current_cash = earnings * conversion if earnings is not None else None
-            reference_cash = recent * conversion if recent is not None else None
-            normal = mix((current_cash, 65), (reference_cash, 35))
-            start = current_cash
-            if positive(current_cash) and fcf is not None:
-                start = mix((current_cash, 60), (max(-current_cash, min(1.25 * current_cash, fcf)), 40))
-            if positive(earnings) and positive(midcycle) and earnings < .7 * midcycle:
-                normal = min(normal, 1.3 * current_cash)
-            limitation = '持续扣非及现金验证；分部现金流尚未逐项估计'
-            if family == 'pharma':
-                normal = mix((normal, 65), (cash_midcycle, 35))
-                limitation = '已商业化价值代理；待拆授权收入及未上市管线 rNPV'
-            if family == 'toll':
-                expiry = date(2032, 6, 30)
-                core_term = max(0, (expiry - date.fromisoformat(asof)).days / 365.25)
-                limitation = '核心路产公告期限；现金占比45%代理，其他路产期限为情景输入'
-        if not positive(normal):
-            limitation = '当前财务不足以确定持续现金流，待复核资产及负债'
-    return start, normal, core_term, limitation
-
-
-def annuity(rate, growth, years):
-    return (1 - ((1 + growth) / (1 + rate)) ** years) / (rate - growth)
 
 
 def run_cases(stock, profile, parameters, asof, conflict_review=False):
@@ -136,7 +31,8 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
         if stock.get('cash_parent_share') is not None:
             stock['val_note']+='。合并现金项按归母占比估算'
         return cases_for(stock,profile,parameters)
-    start, normal, core_term, note = inputs_for(stock, profile, asof, conflict_review)
+    model = for_sector(stock['sector'])
+    start, normal, core_term, note = model.inputs(stock, profile, asof, conflict_review)
     if stock.get('cash_parent_share') is not None:
         note+='。合并现金项按归母占比估算'
     stock.update(val_start=start, val_normal=normal, val_term=core_term, val_note=note,val_partial=False)
@@ -162,7 +58,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             terminal = (target - rate) * book * ((1 + terminal_growth) / (1 + rate)) ** YEARS / (rate - terminal_growth)
             value = book + explicit + terminal
         elif family == 'toll':
-            core_share = .45
+            core_share = model.core_share if model.core_share is not None else .45
             value = normal * (1 + adjustment) / stock['shares'] * (
                 core_share * annuity(rate, terminal_growth, core_term) +
                 (1 - core_share) * annuity(rate, terminal_growth, profile['horizon']))
@@ -192,10 +88,9 @@ def main():
     if args.output.resolve()==args.snapshot.resolve():
         parser.error('保留输入快照，输出至新文件')
     data = json.loads(args.snapshot.read_text(encoding='utf-8'))
-    assert data.get('review_policy'), '需要 2026-12-14.4 或后续模型'
+    assert data.get('review_policy'), '需要含 review_policy 的模型快照'
     profiles = json.loads(args.profiles.read_text(encoding='utf-8'))
-    if set(profiles) != set(data['sectors']):
-        raise ValueError('行业估值配置须与当前细分行业一一对应')
+    validate_profiles(profiles)
     if data.get('model_version') != VERSION:
         data['prior_audit']={s['code']:{k:s.get(k) for k in ('score','premium','factor2','global_rank','val_central_final','selected','price_status')} for s in data['stocks']}
         data['previous_valuation']={
@@ -206,6 +101,7 @@ def main():
         }
     ev = json.loads(PROFILES.with_name('保险内含价值-2026H1.json').read_text(encoding='utf-8'))
     data.update(model_version=VERSION, industry_valuation=profiles, insurance_ev=ev)
+    apply_score_rules(data)
     data['special_valuation']=json.loads(PROFILES.with_name('专项估值假设.json').read_text(encoding='utf-8'))
     data['conflict_revision']=json.loads(PROFILES.with_name('估值冲突修正.json').read_text(encoding='utf-8'))
     from audit_policy import cash_quality, refresh_leaders

@@ -99,6 +99,14 @@ def save_json(path, data):
         temporary.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
 
 
+def update_announcement_index(path, records):
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
+    by_period = {(row["code"], row["year"], row["period"]): row for row in previous}
+    for row in records:
+        by_period[row["code"], row["year"], row["period"]] = row
+    save_json(path, list(by_period.values()))
+
+
 def is_pdf(path):
     if not path.is_file() or path.stat().st_size < 1000:
         return False
@@ -395,6 +403,6 @@ if __name__ == "__main__":
         read_companies(args.companies), args.output, args.cache / "cninfo", args.start_year, args.end_year,
         datetime.now(CLOCK).date(), args.direct, 1.55, 5, args.reuse_root, args.reuse_index, False,
     )
-    save_json(args.cache / "announcements.json", result)
+    update_announcement_index(args.cache / "announcements.json", result)
     save_json(args.cache / "pdf_errors.json", errors)
     raise SystemExit(bool(errors))

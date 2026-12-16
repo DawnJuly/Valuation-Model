@@ -21,6 +21,7 @@ sys.path.insert(0, str(PACKAGE.parent / "财报采集" / "代码"))
 from batch_finance import node_runtime, run_builder
 from batch_xlsx import atomic_path, publish_workbook, serialize, sheet_tag
 from generate_reports import generate
+from industry_models import apply_score_rules
 from refresh_prices import ago, update_prices_and_scores
 
 WORKBOOK = '投资优先级与估值模型.xlsx'
@@ -121,7 +122,7 @@ def source_links(book):
         ('数据核验', '同花顺分红原址'), ('数据核验', '同花顺股本原址'),
         ('龙头核验', '复核公告'), ('企业估值', '估值复核公告'),
         ('行业估值', '方法来源'), ('公司护城河评分', '年报证据原页'),
-        ('企业估值', '内含价值公告'),
+        ('企业估值', '内含价值公告'), ('数据核验', '替代收盘来源'),
     ):
         ws = book[sheet]
         column = heading(ws).get(label)
@@ -159,6 +160,7 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
     data = json.loads(snapshot_path.read_text(encoding='utf-8'))
     if data.get('review_policy'):
         update_prices_and_scores(data,ago(date.fromisoformat(data['asof']),5).isoformat())
+    apply_score_rules(data)
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='investment-rebuild-') as temp:
         stage = Path(temp)
@@ -199,7 +201,7 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--snapshot', type=Path, default=PACKAGE / '数据/model.json')
-    parser.add_argument('--output', type=Path, default=PACKAGE / '输出')
+    parser.add_argument('--output', type=Path, default=PACKAGE.parents[1])
     parser.add_argument('--node-bin', type=Path)
     parser.add_argument('--node-modules', type=Path)
     args = parser.parse_args()

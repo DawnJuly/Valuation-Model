@@ -7,6 +7,8 @@ from datetime import date
 from pathlib import Path
 from statistics import covariance,variance
 from audit_policy import cash_quality,leader_premium
+from industry_models import for_sector
+from industry_models.base import AuditContext
 from refresh_prices import ago, update_prices_and_scores
 from valuation_engines import prepare
 
@@ -22,7 +24,10 @@ def audit(data,cache):
     for s in stocks:
         assert s['date']==data['asof']
         assert s['period']==data['periods']['ttm']
-        assert s['fair_plo']<=s['val_central_final']<=s['fair_phi']
+        if s.get('val_partial'):
+            assert s['val_central_final'] is None and not s['selected']
+        else:
+            assert s['fair_plo']<=s['val_central_final']<=s['fair_phi']
         assert not s['history_applied']
         assert not s['selected'] or s['eligibility_score']>=data['selection']['min_score']
         dist=data['dividends_ths'][s['code']]
@@ -48,7 +53,9 @@ def audit(data,cache):
         else:
             changes=[(s['name'],round(s['val_central_final'],2),round(p['val_central_final'],2))
                      for s,p in zip(stocks,probe['stocks']) if s['selected']!=p['selected'] or
-                     abs(p['val_central_final']/s['val_central_final']-1)>.05]
+                     (s['val_central_final'] is not None and p['val_central_final'] is not None and
+                      (abs(p['val_central_final']/s['val_central_final']-1)>.05 if s['val_central_final'] else
+                       p['val_central_final']!=0))]
             print('权益占比替代，入选变化或中性价变化超过5%',changes)
             print('入选变化',[s['name'] for s,p in zip(stocks,probe['stocks']) if s['selected']!=p['selected']])
     for sample in (stocks,[s for s in stocks if s['selected']]):
@@ -56,6 +63,10 @@ def audit(data,cache):
         w=data['factors'][data['factor_ids'].index(6)][1]
         v=[s['factor6']*w/s['weight_present'] for s in sample]
         print(len(sample),'家，估值贡献与总分协方差／总分方差',round(covariance(score,v)/variance(score),5))
+    context=AuditContext(data=data,stocks=stocks,cache=cache)
+    for sector in data['sectors']:
+        for_sector(sector).audit(context)
+    print('行业模型复核通过')
     print('逐公司复核通过')
 
 

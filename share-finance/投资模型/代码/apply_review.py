@@ -8,6 +8,8 @@ import statistics
 from datetime import date
 from pathlib import Path
 
+from industry_models import for_sector
+from industry_models.common import insurance_factor2
 from refresh_prices import ago, clip, update_prices_and_scores
 
 PACKAGE = Path(__file__).resolve().parents[1]
@@ -117,7 +119,7 @@ def apply(data, cache, peer_data, solvency):
             point = solvency[stock['code']]
             stock.update(f2_solvency=point['ratio'], f2_solvency_date=point['period'],
                          f2_solvency_entity=point['entity'], f2_solvency_url=point['source'])
-            stock['factor2'] = clip((point['ratio'] - 1) / 1.5 * 100)
+            stock['factor2'] = insurance_factor2(for_sector('保险'), point['ratio'])
     leader_guard(data, peer_data)
     return update_prices_and_scores(data, ago(date.fromisoformat(data['asof']), 5).isoformat())
 
