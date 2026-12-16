@@ -10,7 +10,7 @@ from industry_models.common import annuity, positive
 from valuation_engines import cases_for, prepare
 
 
-VERSION = '2026-12-16.2'
+VERSION = '2026-12-16.3'
 PROFILES = Path(__file__).resolve().parent.parent / '数据/行业估值方法.json'
 YEARS = 5
 

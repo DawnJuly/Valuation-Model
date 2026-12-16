@@ -21,7 +21,7 @@ const quotes = {
   valuation: "https://pages.stern.nyu.edu/~adamodar/pdfiles/blog/BanksInvestments2023.pdf#page=12",
 };
 const wb = Workbook.create();
-const order=["投资优先级","行业排名","权重","行业估值","企业估值","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿"];
+const order=["投资优先级","读表说明","行业排名","权重","行业估值","企业估值","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿"];
 const sheets=new Map(order.map(name=>[name,wb.worksheets.add(name)]));
 const ink = "#17354A", blue = "#1667AE", faint = "#EAF0F4", input = "#E8F3FF";
 const rowsStart = 8;
@@ -126,7 +126,7 @@ const rankingColumns=[
 const summaryCols=rankingColumns.filter(([key])=>!['full_rank','fair_gap','penalty','bonus','coverage'].includes(key));
 const selectedCount=stocks.filter(s=>s.selected).length;
 const top=page("投资优先级","行业均衡研究池 · 未回测",[
-  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。模型 "+data.model_version+"。"
+  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。模型 "+data.model_version+"。空白含义见“读表说明”。"
 ],summaryCols,Math.max(rowsStart,rowsStart+selectedCount-1),{freeze:4});
 sectionBands(top,[["入选结果",6],["企业估值",4],["市场指标",5]]);
 const rankedColumns=new Map(rankingColumns.map(col=>[col[0],col]));
@@ -144,7 +144,7 @@ const sectorViewCols=[
   ...Array.from({length:extras},(_,i)=>['extra'+i,'扩展因子 '+(i+1),120,'wide'])
 ];
 const sectorView=page("行业排名",Object.keys(sectors).length + " 个行业的公司优先级",[
-  "按行业和综合分排列。入选门槛看基础分减风险扣分，十年加分只影响排序。价格中值余量不计分。"
+  "按行业和综合分排列。入选门槛看基础分减风险扣分，十年加分只影响排序。价格中值余量不计分。扩展因子 1–8 在权重为 0 时为空；亏损、上市不足或基期为负时对应指标留空，原因见“读表说明”。"
 ],sectorViewCols,last,{freeze:3});
 sectionBands(sectorView,[["排名与入选",11],["估值与收益",8],["因子得分",factorColumns.length+1],
   ["历史估值样本",11],["扩展因子",extras]]);
@@ -212,8 +212,8 @@ const assumptionsCols=[
 ];
 const sk=assumptionsCols.map(x=>x[0]);
 const assumptions=page("行业估值","行业估值假设与倍数区间",[
-  industry?"FCFF 行业 r 为企业资本成本，其余为股权回报要求。g 为终值增长；金融股的压力与修复为 ROE 百分点。":
-    "r 为要求回报，g 为永续增长。行业区间为公司估值两端的中位数；历史校准要求上市至少五年。"
+  industry?"FCFF 行业 r 为企业资本成本，其余为股权回报要求。g 为终值增长；金融股的压力与修复为 ROE 百分点。空值多为行业专用参数，见“读表说明”。":
+    "r 为要求回报，g 为永续增长。行业区间为公司估值两端的中位数；历史校准要求上市至少五年。空值多为行业专用参数，见“读表说明”。"
 ],assumptionsCols,rowsStart+Object.keys(sectors).length-1,{freeze:1});
 const sectorList=Object.entries(sectors);
 const sectorRows=new Map(sectorList.map(([s],i)=>[s,rowsStart+i]));
@@ -331,7 +331,7 @@ const leaderCols=[
  ["quality_note","利润可比性复核",330],["quality_url","复核公告",330]
 ];
 const leaders=page("龙头核验",reportPeriods.leader_annual.slice(0,4)+" 年扣非净利润与龙头溢价",[
- data.audit_revision?"至少三家可比。年报及原前两名 TTM 均达两倍后，溢价＝2% ×（年报倍数－1），上限 8%。":"至少三家有效同行。年报与同组 TTM 均达到 2 倍，按年报倍数给 2% 起、上限 8% 的溢价。"
+ data.audit_revision?"至少三家可比。年报及原前两名 TTM 均达两倍后，溢价＝2% ×（年报倍数－1），上限 8%。":"至少三家有效同行。年报与同组 TTM 均达到 2 倍，按年报倍数给 2% 起、上限 8% 的溢价。"+"仅需复核口径的赛道填写“利润可比性复核/复核公告”，空白原因见“读表说明”。"
 ],leaderCols,7+Object.keys(data.leaders).length,{freeze:2});
 const trackRows=Object.entries(data.leaders).sort(([a],[b])=>a.localeCompare(b,"zh-CN"));
 const trackIndex=new Map(trackRows.map(([t],i)=>[t,i+8]));
@@ -404,9 +404,9 @@ if(data.julong_valuation){
 }
 const vk=vc.map(([key])=>key);
 const val=page("企业估值","公司估值与龙头溢价",[
- industry?"压力／中性／修复并列。用完整中性价计分。蓝底可修改估值假设，模型说明列标明业务口径。":
- policy?"PE 盈利锚为 TTM／三年／五年 50%／35%／15%。行业历史倍数校准按默认权重最多调整 ±10%。":
- "PE 盈利锚按 TTM／三年／五年 30%／50%／20% 混合。历史参考限基本面同端价格的 60%–140%。"
+ industry?"压力／中性／修复并列。用完整中性价计分。蓝底可修改估值假设，模型说明列标明业务口径。空值多为行业专用参数，见“读表说明”。":
+ policy?"PE 盈利锚为 TTM／三年／五年 50%／35%／15%。行业历史倍数校准按默认权重最多调整 ±10%。空值多为行业专用参数，见“读表说明”。":
+ "PE 盈利锚按 TTM／三年／五年 30%／50%／20% 混合。历史参考限基本面同端价格的 60%–140%。空值多为行业专用参数，见“读表说明”。"
 ],vc,last,{freeze:3});
 if(!industry){
   put(val,6,1,"行业倍数权重");
@@ -537,7 +537,7 @@ const financeExtra=extraLabels.map((name,i)=>['extra'+i,name,121,'wide']);
 const displayMetrics=[...metrics,...financeExtra];
 const mk=metrics.map(x=>x[0]);
 const inputs=page("财务指标","公司行情、财报和历史分位",[
-  "同花顺为主，TTM 截至 "+stocks[0].period+"。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。"
+  "同花顺为主，TTM 截至 "+stocks[0].period+"。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。空白为不适用、亏损或未披露，见“读表说明”。"
 ],displayMetrics,last,{freeze:3});
 sectionBands(inputs,[...financeSections.map(([name,keys])=>[name,keys.length]),["其他财务、行情与历史指标",restMetrics.length],["扩展因子输入",extras]]);
 box(inputs,rowsStart,1,stocks.length,metrics.length).values=stocks.map(s=>{
@@ -1099,7 +1099,7 @@ for(let i=0;i<periods;i++){
   auditCols.push(...comparisonFields.map(([label,width,fmt],j)=>["overlap"+i+"_"+j,"回算"+(i+1)+"｜"+label,width,fmt]));
 }
 const audit=rawSheet('数据核验','同花顺主数据与东方财富交叉核验',[
-  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源在对应行列示。差额以模型采用值减东财。2026-12-16 快照未随包提供东方财富行情/股息快照，东财列为空时核验摘要标“未做东财核验”；缺扣非核对项时并列注明，财务三项仍按已归档东财值核对。"
+  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源在对应行列示。差额以模型采用值减东财。2026-12-16 东方财富行情、TTM 分红与 2026Q3 财务核验已补齐（数据/东财核验-2026-12-16.json）；东财 TTM 分红事件库缺少部分中期或特别分红，000538、603288、002709 的核验摘要会显示“股息率有差异”，模型仍采用同花顺实施分红。缺扣非核对项时并列注明；回算列仅对已归档重叠样本计算。"
 ],auditCols,stocks.map(s=>{
  const rows=overlapByCode.get(s.code)??[];
  const bpsEq=s.eq!==null&&s.shares>0?s.eq/s.shares:null;
@@ -1112,8 +1112,8 @@ const audit=rawSheet('数据核验','同花顺主数据与东方财富交叉核�
  const comparable=[s.q3diff,s.adjdiff,s.assets_diff];
  const missing=comparable.some(v=>v==null);
  const financial=comparable.some(v=>v!=null&&Math.abs(v)>.01);
- checks.check=missing?(noEm?"未做东财核验；缺扣非核对":"缺财务核对字段"):
-  noEm?(financial?"未做东财核验；财务差异超 1%":"未做东财核验；财务三项匹配"):
+ checks.check=missing?(noEm?"东财行情与财务字段缺失":"缺东财财务核对字段"):
+  noEm?(financial?"东财行情缺失；财务差异超 1%":"东财行情缺失；财务三项匹配"):
   closeGap===null||divGap===null?"部分东财字段缺失":
   Math.abs(closeGap)>.01?"收盘价有差异":Math.abs(divGap)>.0001?"股息率有差异":
   financial?"财报差异超 1%":"主要字段匹配";
@@ -1158,6 +1158,45 @@ rawSheet('来源','主要数据源和估值依据',[
  ]:[],
  ...macro_sources
 ]);
+
+const readmeCols=[['table','工作表',120],['area','列／区域',245],['meaning','空白含义',575],['status','状态',110]];
+const readmeRows=[
+ ['投资优先级','全表','只列 '+selectedCount+' 家入选公司；未入选公司见“行业排名”。本表无空白。','完整'],
+ ['行业排名','扩展因子 1–8','权重为 0，未启用；在“权重”表赋权并在“财务指标”填写后参与排名。','设计如此'],
+ ['行业排名','扣分依据','仅触发风险扣分的公司填写；未触发时为空。','设计如此'],
+ ['行业排名','PE TTM、PE/PB 历史分位','亏损无 PE；上市不足 5 年、有效月数不足 24 或当前倍数为负时无历史分位。','客观限制'],
+ ['行业排名','三年扣非增长','基期或本期扣非为负、不可比时留空；当前仅牧原、温氏、百济神州、五粮液缺失，按有效权重 92% 计分，不插补。','方法不适用'],
+ ['企业估值','混合扣非EPS、终值占比、历史参考','银行、保险、创新药、亏损公司或采用 PS/FCF 方法时不适用。','方法不适用'],
+ ['企业估值','行业专用列（路产年限、单笔许可、分部权益、现金桥、EV 等）','仅收费公路、创新药、参股资源、海天／云南白药、保险等特定公司使用。','行业专用'],
+ ['财务指标','银行指标（净息差、核心一级资本、不良、拨备）','仅 12 家银行填写。','行业专用'],
+ ['财务指标','保险指标（偿付能力、综合成本率、新业务价值、净投资收益率）','仅保险填写；部分财险或寿险子公司指标未披露。','行业专用／部分未披露'],
+ ['财务指标','FCF、现金转化、毛利率、PEG 等','金融股不适用；亏损或未披露时留空。','方法不适用／客观缺失'],
+ ['财务指标','扩展因子 1–8','权重为 0 时留空。','设计如此'],
+ ['公司护城河评分','三年现金转化中位数、年报证据原页','部分公司无三年可比现金流，或未纳入年报分项证据；8 家化工已补。','客观缺失／已补'],
+ ['行业估值','显式期增长基准、其他路产年限、股东现金转化假设','仅创新药、收费公路、金融等特定行业使用。','行业专用'],
+ ['龙头核验','利润可比性复核、复核公告','仅需说明口径差异的赛道填写；8 个化工细分赛道已补同行池与两期 TTM 核验。','按需填写'],
+ ['数据核验','回算 1／2','仅对已归档、同口径重叠样本计算；没有归档记录时留空。','设计如此'],
+ ['数据核验','东财列','2026-12-16 东财行情、TTM 分红与 2026Q3 财务已补齐 79 家；3 家股息率差异见下。','已补／有差异'],
+ ['权重','第 35–39 行等分隔行','版式分隔，不是数据。','设计如此'],
+ ['本次补全','8 家化工公司研究','护城河四维、周期短期／长期敞口与年报分项证据已写入；8 个细分赛道补同行池与两期 TTM 核验；4 家化工入选公司分数与名次变化（盐湖、藏格、天赐、云天化）；万华名次后移，另 3 家未入选公司分数变化。','已完成'],
+ ['本次补全','79 家东方财富核验','东财收盘、PE/PB、股本、TTM 股息率、2026Q3 归母／扣非／资产已补齐；8 家化工补东财扣非。','已完成'],
+ ['口径差异','3 家股息率','东财事件库缺少 000538 2026-09-24 10派10.38、603288 2026-02-06 10派3.0、002709 2026-04-29 10派1；核验摘要列“股息率有差异”，模型仍用同花顺实施分红。','保留差异'],
+ ['仍待补','4 家三年扣非增长','牧原、温氏、百济神州、五粮液基期或当期不可比，按有效权重 92% 计分；不插补。','待数据'],
+ ['仍待补','保险部分子公司指标','财险综合成本率、寿险新业务价值／净投资收益率等只有部分公司披露；计分使用寿险经营主体综合偿付率。','待披露'],
+ ['阅读提示','估值状态与“入选”','“高于区间”表示收盘价高于模型估值上限，不等于不能研究；投资优先级是行业均衡研究池，不是低估买入清单。','阅读提示']
+];
+const readme=page("读表说明","空白说明与数据完成度",[
+ "空白分三类：①方法不适用（金融股无 FCF、行业专用列）；②客观缺失或未触发（亏损无 PE、上市不足 5 年无历史分位、未触发风险扣分、权重为 0 的扩展因子）；③未披露或未核验（已尽量补齐并在“数据核验”标注）。",
+ "本次已补：79 家东方财富行情/股息/财务核验；8 家化工公司护城河、周期与年报证据；8 个化工细分赛道同行池与龙头核验。空白原因与本表状态对应如下。"
+],readmeCols,rowsStart+readmeRows.length-1,{});
+box(readme,rowsStart,1,readmeRows.length,readmeCols.length).values=readmeRows;
+box(readme,rowsStart,1,readmeRows.length,readmeCols.length).format.wrapText=true;
+box(readme,rowsStart,1,readmeRows.length,readmeCols.length).format.verticalAlignment="top";
+for(let i=0;i<readmeRows.length;i++){
+ const status=readmeRows[i][3];
+ const color=status==="已完成"?"#E6F4EA":status==="保留差异"||status==="待数据"||status==="待披露"?"#FFF4E5":null;
+ if(color) box(readme,rowsStart+i,4,1,1).format.fill=color;
+}
 
 wb.recalculate();
 const scores=rbox(rank,rowsStart,4,stocks.length,5).values;
@@ -1238,13 +1277,15 @@ if(process.argv.includes('--test-inputs')){
   wb.recalculate();
   const sr=sectorRows.get("食品饮料");
   const initialRate=box(assumptions,sr,3,1,1).values[0][0];
-  const testBound=industry?12:11;
-  const initialVal=box(assumptions,sr,testBound,1,1).values[0][0];
+  const testStock=stocks.find(s=>s.sector==="食品饮料");
+  const testRow=rowsStart+stocks.indexOf(testStock);
+  const testCol=1+vk.indexOf("finalHi");
+  const initialVal=box(val,testRow,testCol,1,1).values[0][0];
   put(assumptions,sr,3,initialRate+0.01);
   const testRatio=.25;
   put(weights,30,2,testRatio);
   wb.recalculate();
-  const changedVal=box(assumptions,sr,testBound,1,1).values[0][0];
+  const changedVal=box(val,testRow,testCol,1,1).values[0][0];
   const counts=Object.keys(sectors).map(s=>stocks.filter(x=>x.sector===s).length);
   const expectedAt=(ratio,cap,threshold,small)=>counts.map(n=>Math.min(n,cap,n<=threshold?small:Math.ceil(n*ratio)));
   const actualQuotas=()=>box(assumptions,rowsStart,9,counts.length,1).values.flat();

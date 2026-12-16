@@ -186,7 +186,7 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
                 final = load_workbook(stream)
                 try:
                     assert final['计算底稿'].sheet_state == 'hidden'
-                    assert len([s for s in final if s.sheet_state == 'visible']) == 12
+                    assert len([s for s in final if s.sheet_state == 'visible']) == 13
                     assert all(final[l['sheet']][l['cell']].hyperlink.target == l['url'] for l in links)
                 finally:
                     final.close()

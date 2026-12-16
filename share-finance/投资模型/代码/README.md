@@ -9,7 +9,7 @@
 1. 采集行情和分红：fetch_ths_inputs.py 输出同花顺输入 JSON。
 2. 重算行情：refresh_prices.py 用一期完整收盘数据重算历史样本、股息、估值、因子和排名；只换价格不改财报期。
 3. 重算估值：industry_valuation.py 读取快照、行业估值方法.json 和同花顺三表缓存，调用行业模块生成三情景估值、估值因子和排名，输出一份新快照。
-4. 生成发布物：rebuild.py 先调用 generate_reports.py 生成 Markdown，再调用 build_workbook.mjs 生成 Excel，并校验快照与 Excel 结果一致，最后写入根目录或 --output 目录。
+4. 生成发布物：rebuild.py 先调用 generate_reports.py 生成 Markdown，再调用 build_workbook.mjs 生成 Excel（14 个工作表，含「读表说明」），并校验快照与 Excel 结果一致，最后写入根目录或 --output 目录。
 5. 独立审核：check_revision.py 和测试目录中的单元测试只读复核，不修改快照和发布物。
 
 ## 入口与共享模块
@@ -21,12 +21,15 @@
 | fetch_ths_inputs.py | 采集同花顺未复权收盘、股本变动、实施分红和外部可比公司扣非，输出行情输入 JSON。支持 --snapshot、--asof、--output、--threads、--direct。 |
 | rebuild.py | 发布入口。读取 model.json，生成 Markdown 和 Excel，校验 Excel 结果与快照一致，检查工作表、超链接和隐藏表，再发布到根目录。支持 --snapshot、--output、--node-bin、--node-modules。 |
 | generate_reports.py | Markdown 报告生成器：投资优先级汇总、21 个行业报告、敏感性情景、估值表、终值占比提示和护城河/周期段落。由 rebuild.py 调用。 |
-| build_workbook.mjs | Node 端 Excel 生成器：13 个工作表、评分与估值公式、数据核验、条件格式、隐藏计算底稿和超链接。由 rebuild.py 调用；--test-inputs 用于检查蓝底参数联动。 |
+| build_workbook.mjs | Node 端 Excel 生成器：14 个工作表（含「读表说明」）、评分与估值公式、数据核验、条件格式、隐藏计算底稿和超链接。由 rebuild.py 调用；--test-inputs 用于检查蓝底参数联动。 |
 | check_revision.py | 只读复核当前快照：全样本、逐公司和行业审核，检查现金口径、除息、日期、入选门槛和龙头溢价。 |
 | audit_policy.py | 审核与龙头规则共享函数：龙头双期核验、现金归属调整、股息覆盖检查。 |
 | valuation_engines.py | 从同花顺缓存生成预测输入：enterprise、owner_cycle、revenue、cash_bridge、assets、pharma_segments、segments_pe；并把行业配置接到企业现金流和剩余收益情景。 |
 | revise_model.py | 旧版 2026-12-14.2 到 2026-12-14.4 的升级入口，现仅保留共享财务函数（audit_policy、forecast、refresh_prices 和化工扩样使用）。对非 .2 快照会拒绝运行。 |
 | apply_review.py | 旧版 2026-12-14.2 评审入口；现仅保留生成报告所需的 scenarios() 和部分共享函数。对非 .2 快照会拒绝运行。 |
+| 数据维护/东财核验补全.py | 2026-12-16.3：回填 79 家东财行情、TTM 分红与 2026Q3 扣非核验，不重建历史样本。详见子目录 README。 |
+| 数据维护/化工龙头核验.py | 2026-12-16.3：按主营产品同行池重算 8 个化工细分赛道的年报/两期 TTM 输入，由 industry_valuation 写入溢价。 |
+| 数据维护/化工护城河与周期研究.py | 2026-12-16.3：回填 8 家化工扩样公司的护城河、周期与年报分项证据，并向证据文件追加 8 条。 |
 | 数据维护/化工扩样.py | 2026-12-15.5 到 2026-12-16.1 的一次性化工扩样重放，不参与日常估值路径，详见子目录 README。 |
 
 注意：revise_model.py 的 VERSION 和 apply_review.py 的 MODEL_VERSION 是旧版字段，不代表当前快照版本；当前版本由 industry_valuation.py 的 VERSION 写入。

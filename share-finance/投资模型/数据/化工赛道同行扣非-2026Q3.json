@@ -1,0 +1,573 @@
+{
+ "source": "东方财富 RPT_F10_FINANCE_GINCOME，2025-09-30/2026-09-30 累计扣非归母",
+ "periods": {
+  "300037": {
+   "2025-09-30": {
+    "SECURITY_CODE": "300037",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 715298901.28,
+    "NOTICE_DATE": "2025-10-29 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "300037",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1542349945.87,
+    "NOTICE_DATE": "2026-10-27 00:00:00"
+   }
+  },
+  "300505": {
+   "2025-09-30": {
+    "SECURITY_CODE": "300505",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 290696096.17,
+    "NOTICE_DATE": "2025-10-21 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "300505",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 160854176.07,
+    "NOTICE_DATE": "2026-10-22 00:00:00"
+   }
+  },
+  "300644": {
+   "2025-09-30": {
+    "SECURITY_CODE": "300644",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 98899906.37,
+    "NOTICE_DATE": "2025-10-28 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "300644",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 23058985.02,
+    "NOTICE_DATE": "2026-10-27 00:00:00"
+   }
+  },
+  "300891": {
+   "2025-09-30": {
+    "SECURITY_CODE": "300891",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": -12980510.1,
+    "NOTICE_DATE": "2025-10-29 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "300891",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1072686.56,
+    "NOTICE_DATE": "2026-10-28 00:00:00"
+   }
+  },
+  "301238": {
+   "2025-09-30": {
+    "SECURITY_CODE": "301238",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 114421437.49,
+    "NOTICE_DATE": "2025-10-31 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "301238",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 105106827.08,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "600096": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600096",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 4622867896.43,
+    "NOTICE_DATE": "2025-10-29 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600096",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 3520386096.38,
+    "NOTICE_DATE": "2026-10-29 00:00:00"
+   }
+  },
+  "600141": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600141",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1244790660.01,
+    "NOTICE_DATE": "2025-10-28 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600141",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1159421094.35,
+    "NOTICE_DATE": "2026-10-31 00:00:00"
+   }
+  },
+  "600143": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600143",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 989326793.75,
+    "NOTICE_DATE": "2025-10-28 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600143",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 753046697.36,
+    "NOTICE_DATE": "2026-10-27 00:00:00"
+   }
+  },
+  "600160": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600160",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 3199130774.76,
+    "NOTICE_DATE": "2025-10-24 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600160",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 3376590860.35,
+    "NOTICE_DATE": "2026-10-24 00:00:00"
+   }
+  },
+  "600378": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600378",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1214363525.87,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600378",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1356953590.52,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "600426": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600426",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 2355842879.89,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600426",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 3160496388.59,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "600623": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600623",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 363794204.96,
+    "NOTICE_DATE": "2025-10-22 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600623",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 584254304.48,
+    "NOTICE_DATE": "2026-10-27 00:00:00"
+   }
+  },
+  "600989": {
+   "2025-09-30": {
+    "SECURITY_CODE": "600989",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 8971538769.47,
+    "NOTICE_DATE": "2025-10-24 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "600989",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 14127666746.15,
+    "NOTICE_DATE": "2026-10-22 00:00:00"
+   }
+  },
+  "603026": {},
+  "603379": {
+   "2025-09-30": {
+    "SECURITY_CODE": "603379",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1579994034.51,
+    "NOTICE_DATE": "2025-10-28 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "603379",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1594793945.95,
+    "NOTICE_DATE": "2026-10-27 00:00:00"
+   }
+  },
+  "605020": {
+   "2025-09-30": {
+    "SECURITY_CODE": "605020",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 456965449.67,
+    "NOTICE_DATE": "2025-10-21 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "605020",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 816575232.86,
+    "NOTICE_DATE": "2026-10-20 00:00:00"
+   }
+  },
+  "688219": {
+   "2025-09-30": {
+    "SECURITY_CODE": "688219",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 146397838.45,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "688219",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 118188476.04,
+    "NOTICE_DATE": "2026-10-31 00:00:00"
+   }
+  },
+  "000792": {
+   "2025-09-30": {
+    "SECURITY_CODE": "000792",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 4658224922.49,
+    "NOTICE_DATE": "2025-10-25 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "000792",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 8774496395.75,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "000893": {
+   "2025-09-30": {
+    "SECURITY_CODE": "000893",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1362482171.15,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "000893",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1942211289.76,
+    "NOTICE_DATE": "2026-10-29 00:00:00"
+   }
+  },
+  "002545": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002545",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 810570036.77,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002545",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1179822751.07,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "000408": {
+   "2025-09-30": {
+    "SECURITY_CODE": "000408",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 2756397456.47,
+    "NOTICE_DATE": "2025-10-17 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "000408",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 6224776870.78,
+    "NOTICE_DATE": "2026-10-17 00:00:00"
+   }
+  },
+  "002709": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002709",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 373173696.92,
+    "NOTICE_DATE": "2025-10-31 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002709",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 3840592228.95,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "002407": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002407",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": -23331670.14,
+    "NOTICE_DATE": "2025-10-23 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002407",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 559660409.04,
+    "NOTICE_DATE": "2026-10-22 00:00:00"
+   }
+  },
+  "002759": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002759",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": -101962362.57,
+    "NOTICE_DATE": "2025-10-29 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002759",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 302940957.54,
+    "NOTICE_DATE": "2026-10-27 00:00:00"
+   }
+  },
+  "002312": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002312",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 443116287.78,
+    "NOTICE_DATE": "2025-10-24 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002312",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 282520924.81,
+    "NOTICE_DATE": "2026-10-28 00:00:00"
+   }
+  },
+  "002895": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002895",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 941554293.2,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002895",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 924897941.69,
+    "NOTICE_DATE": "2026-10-24 00:00:00"
+   }
+  },
+  "000422": {
+   "2025-09-30": {
+    "SECURITY_CODE": "000422",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 516428430.84,
+    "NOTICE_DATE": "2025-10-25 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "000422",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 139882276.31,
+    "NOTICE_DATE": "2026-10-29 00:00:00"
+   }
+  },
+  "000830": {
+   "2025-09-30": {
+    "SECURITY_CODE": "000830",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 924667269.08,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "000830",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1081731958.9,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "002601": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002601",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1618379628.91,
+    "NOTICE_DATE": "2025-10-28 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002601",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 1206328965.2,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "002145": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002145",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 272915573.15,
+    "NOTICE_DATE": "2025-10-28 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002145",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 523437821.16,
+    "NOTICE_DATE": "2026-10-21 00:00:00"
+   }
+  },
+  "002978": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002978",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 642085344.69,
+    "NOTICE_DATE": "2025-10-25 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002978",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 471256776.51,
+    "NOTICE_DATE": "2026-10-24 00:00:00"
+   }
+  },
+  "000545": {
+   "2025-09-30": {
+    "SECURITY_CODE": "000545",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": -234102151.37,
+    "NOTICE_DATE": "2025-10-30 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "000545",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": -30980046.52,
+    "NOTICE_DATE": "2026-10-30 00:00:00"
+   }
+  },
+  "002768": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002768",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 596855558.3,
+    "NOTICE_DATE": "2025-10-29 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002768",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 944883799.16,
+    "NOTICE_DATE": "2026-10-24 00:00:00"
+   }
+  },
+  "002324": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002324",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 322775736.97,
+    "NOTICE_DATE": "2025-10-28 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002324",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 83453871.85,
+    "NOTICE_DATE": "2026-10-29 00:00:00"
+   }
+  },
+  "002838": {
+   "2025-09-30": {
+    "SECURITY_CODE": "002838",
+    "REPORT_DATE": "2025-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 121662912.28,
+    "NOTICE_DATE": "2025-10-24 00:00:00"
+   },
+   "2026-09-30": {
+    "SECURITY_CODE": "002838",
+    "REPORT_DATE": "2026-09-30 00:00:00",
+    "DEDUCT_PARENT_NETPROFIT": 288006594.98,
+    "NOTICE_DATE": "2026-10-27 00:00:00"
+   }
+  }
+ },
+ "tracks": {
+  "盐湖钾肥及锂盐": {
+   "peers": [
+    "000792",
+    "000893",
+    "002545",
+    "000408"
+   ],
+   "quality_note": "2025-12 完成收购五矿盐湖 51% 股权（一里坪），并表贡献与钾锂价格波动需单独观察；同行藏格利润含巨龙铜业权益。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225061823.PDF#page=24"
+  },
+  "盐湖资源及参股铜矿": {
+   "peers": [
+    "000408",
+    "000792",
+    "000893",
+    "002545"
+   ],
+   "quality_note": "2025 年巨龙铜业投资收益 27.82 亿元、占归母 72.23%；铜价与权益法收益主导利润，钾肥/锂盐需分部对照。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-03-14/1225009932.PDF#page=30"
+  },
+  "电解液及电解质": {
+   "peers": [
+    "002709",
+    "300037",
+    "002407",
+    "301238",
+    "002759",
+    "603026"
+   ],
+   "quality_note": "2026 TTM 扣非 48.27 亿元远高于 2025 年报 13.60 亿元；年报口径未达 2 倍，TTM 倍数仅作观察。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225641422.PDF"
+  },
+  "磷肥及磷化工": {
+   "peers": [
+    "600096",
+    "600141",
+    "002312",
+    "002895",
+    "300505",
+    "000422"
+   ],
+   "quality_note": "同行兴发、川发龙蟒、川恒等业务结构差异较大；按主营产品粗分，未做分部扣非调整。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-03-24/1225025863.PDF#page=19"
+  },
+  "制冷剂及氟化工": {
+   "peers": [
+    "600160",
+    "603379",
+    "600378",
+    "605020",
+    "002407"
+   ],
+   "quality_note": "制冷剂配额盈利与含氟聚合物分化；同行三美、昊华、永和业务结构不同，未做分部扣非调整。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-04-23/1225147997.PDF#page=50"
+  },
+  "煤化工及化工新材料": {
+   "peers": [
+    "600426",
+    "000830",
+    "600989",
+    "000422",
+    "600623"
+   ],
+   "quality_note": "宝丰能源以煤制烯烃/焦化为主，华鲁为煤气化平台；按主营产品粗分，未做分部扣非调整。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225051474.PDF#page=10"
+  },
+  "钛白粉及钛产业链": {
+   "peers": [
+    "002601",
+    "002145",
+    "002978",
+    "000545",
+    "300891"
+   ],
+   "quality_note": "钛白粉供给过剩、出口价差波动；同行安宁股份以钛矿为主，业务结构不可比。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-04-28/1225206979.PDF#page=13"
+  },
+  "改性塑料及高分子材料": {
+   "peers": [
+    "600143",
+    "002768",
+    "688219",
+    "002324",
+    "002838",
+    "300644"
+   ],
+   "quality_note": "同行国恩、会通、普利特等改性塑料业务结构差异；金发含绿色石化贸易，扣非可比性有限。",
+   "quality_url": "https://static.cninfo.com.cn/finalpage/2026-04-21/1225132815.PDF#page=21"
+  }
+ }
+}
