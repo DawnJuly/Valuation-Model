@@ -205,9 +205,10 @@ class ReportTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             generate_reports.generate(data, tmp)
             out = Path(tmp) / 'sub-industries'
-            files = sorted(out.glob('*/护城河与估值分析.md'))
-            self.assertEqual(len(files), 21)
-            texts = {f.parent.name: f.read_text('utf8') for f in files}
+            report = (out / '护城河与估值分析.md').read_text('utf8')
+            sections = report.split('<a id="sector-')[1:]
+            texts = dict(part.split('"></a>', 1) for part in sections)
+            self.assertEqual(set(texts), set(SECTORS))
             self.assertIn('内含价值', texts['保险'])
             self.assertIn('P/EV 法', texts['保险'])
             self.assertIn('终值占比', texts['电力'])

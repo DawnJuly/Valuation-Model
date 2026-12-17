@@ -45,7 +45,7 @@ def web(label,target):
     return f'[{label}]({target})'
 
 def local(label,target):
-    return web(label,quote(target,safe='./'))
+    return web(label,quote(target,safe='./#'))
 
 def group(label):
     return sorted((x for x in STOCKS if x['sector']==label),key=lambda x:x['rank'])
@@ -111,8 +111,8 @@ def sector_report(ind, ctx):
     within=sum(s['fair_plo']<=s['price']<=s['fair_phi'] for s in items if s['fair_plo'] is not None)
     above=sum(s['price']>s['fair_phi'] for s in items if s['fair_phi'] is not None)
     current=mid(items,'pb' if typ=='PB' else 'pe')
-    sector_link=local('可调权重与估值 Excel',f'../../{EXCEL}')
-    root_link=local('各行业入选总榜',f'../../{SUMMARY}')
+    sector_link=local('可调权重与估值 Excel',f'../{EXCEL}')
+    root_link=local('各行业入选总榜',f'../{SUMMARY}')
     title='食品饮料（非白酒）' if ind=='食品饮料' else ind
     ratio_rule=(f"关注公司不超过 {SELECTION['small_threshold']} 家，名额最多三家"
                 if len(items)<=SELECTION['small_threshold']
@@ -138,7 +138,7 @@ def sector_report(ind, ctx):
         sector_model.after_valuation(ctx, lines, items)
     sector_model.group_note(ctx, lines, items)
     if len(items) > 1:
-        lines.extend(['', local('打开 2016–2026 年行业财务对比', '行业财务对比.xlsx')])
+        lines.extend(['', local('打开 2016–2026 年行业财务对比', f'{ind}/行业财务对比.xlsx')])
     if not method:
         sector_model.legacy_method(ctx, lines, items)
     if len(items)==1:
@@ -204,7 +204,7 @@ def sector_report(ind, ctx):
                   f'{ind}的护城河线索包括{moat}。结合近三年资本回报、现金与金融资本缓冲验证。{risk} '+web(*MOAT),'',
                   f'周期层跟踪{focus}。近期财报景气结合单季扣非同比和累计扣非两年 CAGR。 '+web(*WAVE),''])
     table(['公司','线索范围','研究假设及需要核对的项目','归档财报'],
-          ([small(s),s['moat_evidence_type'],s['moat'],web('财报公告', s['pdf']) if s.get('pdf') else local('查询采集清单', '../../采集清单.csv')] for s in items),lines)
+          ([small(s),s['moat_evidence_type'],s['moat'],web('财报公告', s['pdf']) if s.get('pdf') else local('查询采集清单', '../采集清单.csv')] for s in items),lines)
     verified=[s['moat_report'] for s in items if s.get('moat_report')]
     if verified:
         table(['公司','年报证据维度','披露事实','判断边界','出处'],
@@ -240,7 +240,7 @@ def sector_report(ind, ctx):
       '- 同花顺为财报、行情、股本和分红主源，东方财富作辅助核对。部分监管指标以公司公告为准。 '+' · '.join(web(*item) for item in SOURCES),
       '- 估值公式、模型权重和入选规则见'+root_link+'。此报告保留默认参数；编辑后查看 Excel 中实时计算的排名。'
     ])
-    emit(SUB_INDUSTRIES / ind / TITLE, lines)
+    return [f'<a id="sector-{ind}"></a>', '', *lines]
 
 def summary():
     industry=DATA.get('industry_valuation')
@@ -282,7 +282,7 @@ def summary():
         hist_count,pe_low,pe_high,pb_low,pb_high,*_=DATA['valuation_history'][k]
         premium='、'.join(f'{s["name"]} {s["premium"]:.2%}' for s in members if s['premium']) or '无'
         picked='、'.join(s['name'] for s in members if s['selected']) or '暂无'
-        rows.append([local(k, (SUB_INDUSTRIES / k / TITLE).as_posix()),f'{len(members)}／{hist_count}'+('*' if hist_count==1 else ''),
+        rows.append([local(k, (SUB_INDUSTRIES / TITLE).as_posix() + '#sector-' + k),f'{len(members)}／{hist_count}'+('*' if hist_count==1 else ''),
          *([industry[k]['method']] if industry else []),
          interval(mid(members,'fair_mlo'),mid(members,'fair_mhi'))+' '+(band(k,members)[2] if industry else typ),
          interval(pe_low,pe_high),interval(pb_low,pb_high),premium,picked])
@@ -378,6 +378,9 @@ def generate(data, output):
     ctx = ReportContext(data=data, stocks=STOCKS, factors=FACTORS, factor_ids=FACTOR_IDS,
                         sectors=SECTORS, selection=SELECTION, n=n, p=p, interval=interval,
                         web=web, local=local, table=table, small=small, group=group, mid=mid, band=band)
+    sections = []
     for sector in SECTORS:
-        sector_report(sector, ctx)
+        sections.extend(sector_report(sector, ctx))
+        sections.append('')
+    emit(SUB_INDUSTRIES / TITLE, sections)
     summary()

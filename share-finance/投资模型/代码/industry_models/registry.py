@@ -1,31 +1,35 @@
-"""Explicit registry of the 21 industry modules."""
-import importlib
-
-from .base import IndustryModel
-
-MODULES = (
-    ('银行', 'banks'), ('保险', 'insurance'), ('电力', 'electric_power'),
-    ('计算机设备', 'computer'), ('高速公路', 'highway'), ('航运', 'shipping'),
-    ('化工', 'chemicals'), ('家电', 'home_appliances'), ('煤炭', 'coal'),
-    ('汽车及零部件', 'autos'), ('食品饮料', 'food_beverage'), ('白酒', 'baijiu'),
-    ('通信', 'telecom'), ('养殖', 'aquaculture'), ('医疗器械', 'medical_devices'),
-    ('油气与石化', 'oil_gas'), ('动力电池', 'batteries'), ('医疗研发外包', 'cro'),
-    ('创新药', 'innovative_drugs'), ('中药', 'tcm'), ('电气设备', 'electrical'),
-)
+"""Industry valuation and audit rules indexed by sector."""
+from .financials import Banks, Insurance
+from .infrastructure import ElectricPower, Highway, Shipping, Telecom
+from .materials import Chemicals, Coal, OilGas
+from .manufacturing import Computer, Autos, Electrical, Batteries, HomeAppliances
+from .consumer import Baijiu, FoodBeverage, Aquaculture
+from .healthcare import Cro, MedicalDevices, InnovativeDrugs, Tcm
 
 
-def _load():
-    result = {}
-    for sector, module in MODULES:
-        item = importlib.import_module(f'industry_models.{module}')
-        model = item.Model()
-        if not isinstance(model, IndustryModel) or model.sector != sector:
-            raise RuntimeError(f'行业模块 {module} 必须注册 {sector}')
-        result[sector] = model
-    return result
-
-
-MODELS = _load()
+MODELS = {model.sector: model for model in (
+    Banks(),
+    Insurance(),
+    ElectricPower(),
+    Computer(),
+    Highway(),
+    Shipping(),
+    Chemicals(),
+    HomeAppliances(),
+    Coal(),
+    Autos(),
+    FoodBeverage(),
+    Baijiu(),
+    Telecom(),
+    Aquaculture(),
+    MedicalDevices(),
+    OilGas(),
+    Batteries(),
+    Cro(),
+    InnovativeDrugs(),
+    Tcm(),
+    Electrical(),
+ )}
 SECTORS = tuple(MODELS)
 
 

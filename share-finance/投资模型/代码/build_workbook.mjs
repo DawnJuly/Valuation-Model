@@ -22,6 +22,7 @@ const quotes = {
 };
 const wb = Workbook.create();
 const order=["投资优先级","行业排名","权重","行业估值","企业估值","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿"];
+if(data.three_year_prices?.length) order.push("三年价格预测");
 const sheets=new Map(order.map(name=>[name,wb.worksheets.add(name)]));
 const ink = "#17354A", blue = "#1667AE", faint = "#EAF0F4", input = "#E8F3FF";
 const rowsStart = 8;
@@ -1090,6 +1091,17 @@ function rawSheet(name,title,notes,cols,records,options={}) {
   box(sheet,rowsStart,1,records.length,cols.length).values=records;
   display(sheet,cols,records.length);
   return sheet;
+}
+if (data.three_year_prices?.length) {
+  rawSheet("三年价格预测", "三年后复权收盘预测（研究）", [
+    "以起点股本和币值展示预测误差。后复权价使用腾讯同一价格序列，复权基数仅供同股跨期比较。",
+    "修正规则使用已经到期的同行历史误差。整体回测未达到十分之一误差目标，本页独立于投资排名。"
+  ], [
+    ["code","证券代码",112], ["name","公司",112], ["track","赛道",133], ["date","预测起点",115],
+    ["spot","起点收盘 元",117,"money"], ["adjusted","起点后复权价",135,"money"],
+    ["target","三年目标 折合起点元",155,"money"], ["hfq","三年目标 后复权价",158,"money"],
+    ["rule","采用方法",120]
+  ], data.three_year_prices, {freeze:3});
 }
 const overlapByCode=new Map();
 for(const row of overlap){

@@ -3,7 +3,7 @@
 The revise path only accepts a 2026-12-14.2 snapshot. Current releases use
 industry_valuation.py for valuation and refresh_prices.py for repricing;
 helper functions here are still imported by audit_policy.py, forecast.py,
-refresh_prices.py and 数据维护/化工扩样.py.
+refresh_prices.py.
 """
 
 import argparse

@@ -1,6 +1,7 @@
 """Rebuild the investment workbook and Markdown reports from a model snapshot."""
 
 import argparse
+import csv
 import json
 import math
 import shutil
@@ -30,12 +31,41 @@ WORKSHEETS = ('投资优先级', '行业排名', '权重', '行业估值', '企�
               '公司周期评分', '公司护城河评分', '龙头核验', '财务指标', '数据核验', '来源', '计算底稿')
 
 
+def forecast_rows(data):
+    path = PACKAGE / '数据/三年价格预测.csv'
+    if not path.exists():
+        return []
+    with path.open(encoding='utf-8-sig') as stream:
+        rows = [r for r in csv.DictReader(stream) if r['起点'] == data['asof']]
+    if not rows:
+        return []
+    stocks = {s['code']: s for s in data['stocks']}
+    if {r['代码'] for r in rows} != set(stocks) or len(rows) != len(stocks):
+        raise ValueError('三年价格预测与估值快照的公司范围不一致')
+    result = []
+    for r in rows:
+        stock = stocks[r['代码']]
+        if stock['track'] != r['赛道'] or not math.isclose(stock['price'], float(r['起点收盘']), abs_tol=.005):
+            raise ValueError(f"三年价格预测与快照不一致 {r['代码']}")
+        result.append([r['代码'], r['公司'], r['赛道'], r['起点'], float(r['起点收盘']),
+                       float(r['起点后复权价']), float(r['三年目标折合起点元']),
+                       float(r['三年目标后复权价']), r['采用方法']])
+    return result
+
+
+def expected_sheets(data):
+    return WORKSHEETS + (('三年价格预测',) if data.get('three_year_prices') else ())
+
+
 def heading(sheet):
     return {cell.value: cell.column for cell in sheet[7] if cell.value}
 
 
 def verify_snapshot(book, snapshot):
-    assert tuple(book.sheetnames) == WORKSHEETS, book.sheetnames
+    assert tuple(book.sheetnames) == expected_sheets(snapshot), book.sheetnames
+    if snapshot.get('three_year_prices'):
+        rows = list(book['三年价格预测'].values)[7:]
+        assert [list(row[1:10]) for row in rows] == snapshot['three_year_prices']
     if snapshot.get('leader_members'):
         leader_sheet = book['龙头核验']
         columns = heading(leader_sheet)
@@ -175,6 +205,7 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
     data = json.loads(snapshot_path.read_text(encoding='utf-8'))
     if data.get('review_policy'):
         update_prices_and_scores(data,ago(date.fromisoformat(data['asof']),5).isoformat())
+    data['three_year_prices'] = forecast_rows(data)
     apply_score_rules(data)
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='investment-rebuild-') as temp:
@@ -201,7 +232,7 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
                 final = load_workbook(stream)
                 try:
                     assert final['计算底稿'].sheet_state == 'hidden'
-                    assert tuple(final.sheetnames) == WORKSHEETS
+                    assert tuple(final.sheetnames) == expected_sheets(data)
                     assert all(s.sheet_state == 'visible' for s in final if s.title != '计算底稿')
                     assert all(final[l['sheet']][l['cell']].hyperlink.target == l['url'] for l in links)
                 finally:
