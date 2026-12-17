@@ -1,0 +1,22 @@
+import csv,json,collections
+base=r"D:/Files/02_Projects/Valuation-Model/"
+rows=list(csv.DictReader(open(base+"share-finance/投资模型/数据/三年价格回测.csv",encoding="utf-8-sig")))
+print("rows",len(rows))
+tday=collections.Counter(r["终点"][8:10] for r in rows); oday=collections.Counter(r["起点"][8:10] for r in rows)
+print("target dom top",tday.most_common(12)); print("origin dom top",oday.most_common(8))
+for r in rows[:5]: print(r["起点"],r["终点"],r["赛道"])
+print("target dom<=5",sum(int(r["终点"][8:10])<=5 for r in rows),"target dom>=25",sum(int(r["终点"][8:10])>=25 for r in rows))
+s=[r for r in rows if r["起点"].startswith("2019-03")]
+print("2019-03 targets sample",[(r["代码"],r["起点"],r["终点"]) for r in s[:10]])
+cross=list(csv.DictReader(open(base+"share-finance/投资模型/数据/两地普通股同日行情.csv",encoding="utf-8-sig")))
+print("cross rows",len(cross),"pairs",len(set((r["A代码"],r["港股代码"]) for r in cross)),"asof rows",sum(r["日期"]=="2026-12-16" for r in cross))
+ast=set(r["A代码"] for r in cross if r["日期"]=="2026-12-16"); print("cross asof missing pairs",40-len(ast))
+m=json.load(open(base+"share-finance/投资模型/数据/model.json",encoding="utf-8"))
+print("model asof",m["asof"],"stocks",len(m["stocks"]),"history",len(m["history"]),"version",m.get("model_version"))
+print("factors",[(f[0],f[1]) for f in m["factors"]],"factor_ids",m.get("factor_ids"))
+print("history providers",collections.Counter(r[7] for r in m["history"]).most_common(10))
+print("history coverage",m.get("history_coverage"))
+print("dates range",min(r[2] for r in m["history"]),max(r[2] for r in m["history"]))
+print("stocks first min",min(s["first"] for s in m["stocks"]),"history_applied",collections.Counter(s.get("history_applied") for s in m["stocks"]))
+print("selected",sum(s.get("selected")=="是" for s in m["stocks"]),"leader count",len(m.get("leaders",{})),"tracks",len({s["track"] for s in m["stocks"]}))
+print("model keys",sorted(m.keys()))

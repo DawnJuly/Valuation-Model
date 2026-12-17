@@ -23,7 +23,7 @@ sys.path.insert(0, str(PACKAGE.parent / "财报采集" / "代码"))
 from batch_finance import node_runtime, run_builder
 from batch_xlsx import atomic_path, publish_workbook, serialize, sheet_tag
 from generate_reports import generate
-from cross_listing import snapshot as cross_listing_snapshot
+from cross_listing import DEFAULT_AH_POLICY, PAIRS, snapshot as cross_listing_snapshot
 from industry_models import apply_score_rules
 from refresh_prices import ago, update_prices_and_scores
 
@@ -33,14 +33,23 @@ WORKSHEETS = ('投资优先级', '行业排名', '权重', '行业估值', '企�
               '公司周期评分', '公司护城河评分', '龙头核验', '财务指标', '数据核验', '来源', '计算底稿')
 
 
+FORECAST_FIELDS = ('代码','公司','赛道','起点','起点收盘','起点后复权价','三年目标折合起点元',
+                   '三年目标后复权价','区间下限','区间上限','目标收益','历史基率','区间下限收益',
+                   '区间上限收益','采用方法','区间来源')
+
+
 def forecast_rows(data):
     path = PACKAGE / '数据/三年价格预测.csv'
     if not path.exists():
-        return []
+        raise FileNotFoundError('缺少 数据/三年价格预测.csv；请先运行 three_year_prices.py')
     with path.open(encoding='utf-8-sig') as stream:
-        rows = [r for r in csv.DictReader(stream) if r['起点'] == data['asof']]
+        reader = csv.DictReader(stream)
+        missing = [name for name in FORECAST_FIELDS if name not in (reader.fieldnames or [])]
+        if missing:
+            raise ValueError(f'三年价格预测列不完整：{missing}')
+        rows = [r for r in reader if r['起点'] == data['asof']]
     if not rows:
-        return []
+        raise ValueError(f"三年价格预测没有起点 {data['asof']} 的记录；请先运行 three_year_prices.py")
     stocks = {s['code']: s for s in data['stocks']}
     if {r['代码'] for r in rows} != set(stocks) or len(rows) != len(stocks):
         raise ValueError('三年价格预测与估值快照的公司范围不一致')
@@ -49,10 +58,31 @@ def forecast_rows(data):
         stock = stocks[r['代码']]
         if stock['track'] != r['赛道'] or not math.isclose(stock['price'], float(r['起点收盘']), abs_tol=.005):
             raise ValueError(f"三年价格预测与快照不一致 {r['代码']}")
-        result.append([r['代码'], r['公司'], r['赛道'], r['起点'], float(r['起点收盘']),
-                       float(r['起点后复权价']), float(r['三年目标折合起点元']),
-                       float(r['三年目标后复权价']), r['采用方法']])
+        values = [float(r[name]) for name in ('起点后复权价','三年目标折合起点元','三年目标后复权价',
+                                              '区间下限','区间上限','目标收益','历史基率',
+                                              '区间下限收益','区间上限收益')]
+        adj, target, hfq, low, high, target_ret, up_prob, low_ret, high_ret = values
+        if not (low <= target <= high and math.isclose(target, stock['price'], abs_tol=.005)):
+            raise ValueError(f"三年价格预测区间或目标价异常 {r['代码']}")
+        if not (0 <= up_prob <= 1 and math.isclose(target_ret, target / stock['price'] - 1, abs_tol=1e-6)):
+            raise ValueError(f"三年价格预测收益口径异常 {r['代码']}")
+        if not (math.isclose(low_ret, low / stock['price'] - 1, abs_tol=1e-4)
+                and math.isclose(high_ret, high / stock['price'] - 1, abs_tol=1e-4)):
+            raise ValueError(f"三年价格预测区间收益口径异常 {r['代码']}")
+        if r['采用方法'] != '零漂移+历史区间' or r['区间来源'] not in ('赛道','全样本','默认'):
+            raise ValueError(f"三年价格预测方法或区间来源异常 {r['代码']}: {r['采用方法']}/{r['区间来源']}")
+        result.append([r['代码'], r['公司'], r['赛道'], r['起点'], float(r['起点收盘']), adj,
+                       target, hfq, low, high, target_ret, up_prob, low_ret, high_ret,
+                       r['采用方法'], r['区间来源']])
     return result
+
+
+def same_value(actual, expected, tol=1e-9):
+    if expected is None:
+        return actual in (None, '')
+    if isinstance(expected, str):
+        return actual == expected
+    return isinstance(actual, (int, float)) and math.isclose(actual, expected, abs_tol=tol)
 
 
 def expected_sheets(data):
@@ -68,10 +98,20 @@ def verify_snapshot(book, snapshot):
     assert tuple(book.sheetnames) == expected_sheets(snapshot), book.sheetnames
     for row, expected in zip(list(book['两地定价'].values)[7:] if snapshot.get('cross_listing') else [],
                              snapshot.get('cross_listing', []), strict=True):
-        assert row[1] == expected[0] and math.isclose(row[10], expected[9], abs_tol=1e-10) and row[14] == expected[13]
+        assert len(expected) == 16 and row[1] == expected[0], (row[1], expected[0])
+        assert same_value(row[10], expected[9]), (row[10], expected[9])
+        assert same_value(row[11], expected[10]), (row[11], expected[10])
+        assert row[12] == expected[11], (row[12], expected[11])
+        assert same_value(row[13], expected[12]), (row[13], expected[12])
+        assert row[14] == expected[13] and row[15] == expected[14], (row[14:16], expected[13:15])
+        assert same_value(row[16], expected[15]), (row[16], expected[15])
     if snapshot.get('three_year_prices'):
         rows = list(book['三年价格预测'].values)[7:]
-        assert [list(row[1:10]) for row in rows] == snapshot['three_year_prices']
+        assert len(rows) == len(snapshot['three_year_prices'])
+        for row, expected in zip(rows, snapshot['three_year_prices'], strict=True):
+            assert len(expected) == 16 and len(row) >= 17, (len(row), len(expected))
+            for actual, value in zip(row[1:17], expected):
+                assert same_value(actual, value), (row[1], actual, value)
     if snapshot.get('leader_members'):
         leader_sheet = book['龙头核验']
         columns = heading(leader_sheet)
@@ -228,12 +268,19 @@ def archive_layout(linked, final, filters, hidden):
             output.writestr(item, changes[item.filename] if item.filename in changes else source.read(item.filename))
 
 
-def build(snapshot_path, output, node_bin=None, node_modules=None):
+def build(snapshot_path, output, node_bin=None, node_modules=None, write_snapshot=False):
     data = json.loads(snapshot_path.read_text(encoding='utf-8'))
+    data.setdefault('ah_policy', DEFAULT_AH_POLICY)
     if data.get('review_policy'):
         update_prices_and_scores(data,ago(date.fromisoformat(data['asof']),5).isoformat())
     data['three_year_prices'] = forecast_rows(data)
     data['cross_listing'] = cross_listing_snapshot(data)
+    if data['ah_policy'].get('enabled', True):
+        expected_pairs = {s['code'] for s in data['stocks'] if s['code'][:6] in PAIRS}
+        actual_pairs = {row[0] for row in data['cross_listing']}
+        if len(data['cross_listing']) != len(expected_pairs) or actual_pairs != expected_pairs:
+            raise ValueError(f"A/H 行情未覆盖全部 {len(expected_pairs)} 对，或未更新到 {data['asof']}；"
+                             "请先运行 cross_listing.py --fetch")
     apply_score_rules(data)
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='investment-rebuild-') as temp:
@@ -277,6 +324,10 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
             target.parent.mkdir(parents=True, exist_ok=True)
             with atomic_path(target) as candidate:
                 shutil.copyfile(report, candidate)
+    if write_snapshot:
+        published={k:v for k,v in data.items() if k not in ('cross_listing','three_year_prices')}
+        with atomic_path(snapshot_path) as candidate:
+            candidate.write_text(json.dumps(published,ensure_ascii=False,allow_nan=False),encoding='utf-8')
     print(f"已生成 {len(data['stocks'])} 家公司、{selected} 家入选的工作簿及行业报告。输出目录 {output}")
 
 
@@ -286,8 +337,9 @@ def main():
     parser.add_argument('--output', type=Path, default=PACKAGE.parents[1])
     parser.add_argument('--node-bin', type=Path)
     parser.add_argument('--node-modules', type=Path)
+    parser.add_argument('--write-snapshot', action='store_true', help='将刷新后的持久化快照写回 --snapshot 文件（不含临时行情与三年预测）')
     args = parser.parse_args()
-    build(args.snapshot.resolve(), args.output.resolve(), args.node_bin, args.node_modules)
+    build(args.snapshot.resolve(), args.output.resolve(), args.node_bin, args.node_modules, args.write_snapshot)
 
 
 if __name__ == '__main__':

@@ -134,7 +134,7 @@ const rankingColumns=[
 const summaryCols=rankingColumns.filter(([key])=>!['full_rank','fair_gap','penalty','bonus','coverage'].includes(key));
 const selectedCount=stocks.filter(s=>s.selected).length;
 const top=page("投资优先级","行业均衡研究池 · 未回测",[
-  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。模型 "+data.model_version+"。"
+  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。模型 "+data.model_version+"。A/H 折价仅对同时低于中性价的公司加 +1/+2 分，不改入选门槛。"
 ],summaryCols,Math.max(rowsStart,rowsStart+selectedCount-1),{freeze:4});
 sectionBands(top,[["入选结果",6],["企业估值",4],["市场指标",5]]);
 const rankedColumns=new Map(rankingColumns.map(col=>[col[0],col]));
@@ -152,7 +152,7 @@ const sectorViewCols=[
   ...Array.from({length:extras},(_,i)=>['extra'+i,'扩展因子 '+(i+1),120,'wide'])
 ];
 const sectorView=page("行业排名",Object.keys(sectors).length + " 个行业的公司优先级",[
-  "按行业和综合分排列。入选门槛看基础分减风险扣分，十年加分只影响排序。价格中值余量不计分。扩展因子 1–8 默认权重为 0、数值为空，对应列已隐藏；在「权重」表填入非零权重后启用，取消隐藏可查看。亏损、上市不足或基期为负时对应指标留空。"
+  "按行业和综合分排列。入选门槛看基础分减风险扣分，十年加分与 A/H 相对价值加分只影响排序。价格中值余量不计分。扩展因子 1–8 默认权重为 0、数值为空，对应列已隐藏；在「权重」表填入非零权重后启用，取消隐藏可查看。亏损、上市不足或基期为负时对应指标留空。"
 ],sectorViewCols,last,{freeze:3});
 sectionBands(sectorView,[["排名与入选",11],["估值与收益",8],["因子得分",factorColumns.length+1],
   ["历史估值样本",11],["扩展因子",extras]]);
@@ -190,7 +190,7 @@ selectionInputs.setNumberFormat(format.integer);
 rule(selectionInputs,"whole",1,stocks.length);
 put(weights,34,1,"总榜最低得分");
 put(weights,34,2,selection.min_score);
-put(weights,34,3,"按风险调整后、十年加分前的未四舍五入基础分比较，并执行行业名额。");
+put(weights,34,3,"按风险调整后、十年加分与 A/H 加分前的未四舍五入基础分比较，并执行行业名额。");
 rule(editable(weights,34,2,1,1),"decimal",0,100);
 box(weights,34,2,1,1).setNumberFormat(format.num);
 box(weights,40,1,4,3).values=[
@@ -598,7 +598,7 @@ const rankCols=[
 const historyKeys=['first','histn','pe_n','pb_n','pe25','pe75','pb25','pb75','early_n'];
 rankCols.push(...historyKeys.map(k=>metrics.find(m=>m[0]===k)));
 rankCols.push(['price_status','估值状态',98],['full_rank','全样本名次',100,'integer'],['selection_reason','名额核对',113],
-  ['score_base','基础分',82,'num'],['bonus','十年加分',82,'num'],['penalty','风险扣分',82,'num'],['risk_note','扣分依据',230]);
+  ['score_base','基础分',82,'num'],['bonus','十年加分',82,'num'],['penalty','风险扣分',82,'num'],['risk_note','扣分依据',230],['ah_bonus','A/H相对价值加分',120,'num']);
 const rk=rankCols.map(x=>x[0]);
 const rank=page("计算底稿","公司评分及历史估值来源",[
  "这一页保留公式及月度数据，供行业排名、行业估值与投资优先级引用。"
@@ -822,7 +822,7 @@ for(const [i,s] of stocks.entries()){
   scoreBaseFx.push(['=IFERROR(SUM('+points+')/SUM('+eligible+'),"")']);
   fx.push([
     '=IF(ISNUMBER('+a('score')+'),1+COUNTIF('+srange+',">"&'+a('score')+')+COUNTIFS('+srange+','+a('score')+','+scode+',"<"&'+a('code')+'),"")',
-    '=IF(ISNUMBER('+a('score_base')+'),MAX(0,MIN(100,'+a('score_base')+'+'+a('bonus')+'-'+a('penalty')+')),"")',
+    '=IF(ISNUMBER('+a('score_base')+'),MAX(0,MIN(100,'+a('score_base')+'+'+a('bonus')+'-'+a('penalty')+'+'+a('ah_bonus')+')),"")',
     '=IF('+total+'>0,SUM('+eligible+')/'+total+',"")',
     '=IF(AND(ISNUMBER('+a('rank')+'),'+a('rank')+'<='+on+','+qualified+">='权重'!$C$34"+
       (industry?",ISNUMBER("+source("企业估值",vk,"central",row)+")":"")+'),"是","")',
@@ -939,6 +939,17 @@ box(rank,rowsStart,1+rk.indexOf("bonus"),stocks.length,3).formulas=stocks.map((_
       '=IF('+correct+',"已核实会计差错更正","")&IF(AND('+correct+','+drop+'),"；","")&IF('+drop+', "扣非骤降 "&'+v('worst_period')+',"")'
   ];
 });
+{
+  const crossCount=data.cross_listing?.length??0;
+  const cross=quote("两地定价");
+  const ahBonus=stocks.map((s,i)=>{
+    if(!crossCount) return [0];
+    const row=rowsStart+i, lastCross=rowsStart+crossCount-1;
+    const code=rcell('code',row);
+    return ['=IFERROR(INDEX('+cross+'$'+col(16)+'$'+rowsStart+':$'+col(16)+'$'+lastCross+',MATCH('+code+','+cross+'$'+col(1)+'$'+rowsStart+':$'+col(1)+'$'+lastCross+',0)),0)'];
+  });
+  box(rank,rowsStart,1+rk.indexOf("ah_bonus"),stocks.length,1).formulas=ahBonus;
+}
 
 for (const [j,[sector]] of sectorList.entries()) {
   const row=rowsStart+j;
@@ -1095,25 +1106,29 @@ function rawSheet(name,title,notes,cols,records,options={}) {
 }
 if (data.three_year_prices?.length) {
   rawSheet("三年价格预测", "三年后复权收盘预测（研究）", [
-    "以起点股本和币值展示预测误差。后复权价使用腾讯同一价格序列，复权基数仅供同股跨期比较。",
-    "修正规则使用已经到期的同行历史误差。整体回测未达到十分之一误差目标，本页独立于投资排名。"
+    "点预测为起点价零漂移；区间为起点价×exp(历史10%–90%对数收益)，只用到期早于起点的样本，同赛道不足30笔回退全样本或默认区间。",
+    "三年10倍（+900%）在样本中属极端尾部，不是可预测中枢；整体回测未达十分之一误差目标，本页独立于投资排名。"
   ], [
     ["code","证券代码",112], ["name","公司",112], ["track","赛道",133], ["date","预测起点",115],
     ["spot","起点收盘 元",117,"money"], ["adjusted","起点后复权价",135,"money"],
     ["target","三年目标 折合起点元",155,"money"], ["hfq","三年目标 后复权价",158,"money"],
-    ["rule","采用方法",120]
+    ["low","区间下限 元",130,"money"], ["high","区间上限 元",130,"money"],
+    ["target_ret","目标收益",105,"pct"], ["up_prob","历史基率",100,"pct"],
+    ["low_ret","区间下限收益",118,"pct"], ["high_ret","区间上限收益",118,"pct"],
+    ["rule","采用方法",100], ["source","区间来源",100]
   ], data.three_year_prices, {freeze:3});
 }
 const overlapByCode=new Map();
 if(data.cross_listing?.length){
   rawSheet("两地定价","同一发行人普通股的跨市场价格",[
     "折溢价＝A股收盘÷（港股收盘×当日每港元人民币参考汇率）−1。负值表示A股折价。价格均未复权，两地收盘时间不同。",
-    "中性价取基本面模型、未加龙头溢价。近三年分位仅使用此前同日可配对的月末，至少12笔。此项供研究复核，额外分为0。"
+    "中性价取含龙头溢价的中性价。仅当折价≥3%且A股收盘低于中性价时加 +1/+2 分（上限 +2），不改55分门槛与入选资格；A/H折价只预测相对收敛，不保证A股绝对收益。"
   ],[
     ["a","A股代码",110],["name","公司",105],["hk","港股代码",90],["hkName","港股简称",135],["date","交易日期",110],
     ["aClose","A股收盘 元",110,"money"],["hkClose","港股收盘 港元",120,"money"],["fx","人民币/港元",125],
     ["converted","港股折合人民币",140,"money"],["spread","A股折溢价",110,"pct2"],["central","中性价 元",110,"money"],
-    ["count","近三年观测月数",130,"integer"],["pct","自身历史分位",125,"pct"],["review","研究提示",175]
+    ["count","近三年观测月数",130,"integer"],["pct","自身历史分位",125,"pct"],["review","研究提示",175],
+    ["tier","A/H档位",100],["bonus","相对价值加分",110,"num"]
   ],data.cross_listing,{freeze:2});
 }
 for(const row of overlap){
@@ -1235,7 +1250,7 @@ if(process.argv.includes('--test-inputs')){
   const value=rbox(rank,rowsStart+changed,5,1,1).values[0][0];
   const observed=box(top,8,3,1,1).values[0][0];
   const base=stocks[changed];
-  const expected=Math.min(100,Math.max(0,(base.score_base*base.weight_present+20000)/(base.weight_present+200)+base.bonus-base.penalty));
+  const expected=Math.min(100,Math.max(0,(base.score_base*base.weight_present+20000)/(base.weight_present+200)+base.bonus-base.penalty+(base.ah_bonus??0)));
   if(Math.abs(value-expected)>1e-8||observed!==code) throw new Error("Extra factor verification failed "+JSON.stringify({value,code,observed}));
   put(weights,extraStart,2,0);
   put(weights,extraStart,1,extraLabels[0]);

@@ -1,6 +1,8 @@
+from collections import Counter, defaultdict
 from pathlib import Path
-from statistics import median
+from statistics import mean, median
 from urllib.parse import quote
+import csv
 import math
 from datetime import date, timedelta
 from apply_review import scenarios
@@ -137,8 +139,6 @@ def sector_report(ind, ctx):
             lines.extend(['', f'高情景终值占比超过 75% 的公司：{"、".join(high_terminal)}。终值对永续增长率与折现率高度敏感，应结合 r/g 敏感性复核；该比例不参与计分。',''])
         sector_model.after_valuation(ctx, lines, items)
     sector_model.group_note(ctx, lines, items)
-    if len(items) > 1:
-        lines.extend(['', local('打开 2016–2026 年行业财务对比', f'{ind}/行业财务对比.xlsx')])
     if not method:
         sector_model.legacy_method(ctx, lines, items)
     if len(items)==1:
@@ -242,6 +242,81 @@ def sector_report(ind, ctx):
     ])
     return [f'<a id="sector-{ind}"></a>', '', *lines]
 
+LEGACY_FORECAST={'all':37.11,'recent':41.68}
+RESEARCH = Path('share-finance/投资模型/研究')
+
+def forecast_oracle(rows, key):
+    groups=defaultdict(list)
+    for row in rows:
+        groups[key(row)].append(float(row['实际折合起点元'])/float(row['起点价'])-1)
+    medians={k:median(v) for k,v in groups.items()}
+    return mean(abs(float(row['起点价'])*(1+medians[key(row)])-float(row['实际折合起点元'])) for row in rows)
+
+def forecast_stats(rows):
+    return {'n':len(rows),
+            'mae':mean(abs(float(row['起点价'])-float(row['实际折合起点元'])) for row in rows),
+            'coverage':mean(row['区间覆盖']=='是' for row in rows),
+            'width':mean((float(row['区间上限'])-float(row['区间下限']))/float(row['起点价']) for row in rows),
+            'oracle_track':forecast_oracle(rows,lambda row:(row['赛道'],row['起点'])),
+            'oracle_stock':forecast_oracle(rows,lambda row:row['代码'])}
+
+def ah_section():
+    rows=DATA.get('cross_listing') or []
+    if not rows:
+        return []
+    by_code={s['code']:s for s in STOCKS}
+    tiers=Counter(row[14] for row in rows)
+    order=[k for k in ('深度折价','折价','平价区间','A股溢价') if tiers[k]]+sorted(k for k in tiers if k not in ('深度折价','折价','平价区间','A股溢价'))
+    counts='、'.join(f'{k} {tiers[k]} 对' for k in order)
+    bonuses=[]
+    for row in rows:
+        if row[15]:
+            stock=by_code.get(row[0])
+            bonuses.append(f'{stock["name"] if stock else row[1]} +{row[15]:.0f}')
+    shown=[row for row in rows if row[9]<=-0.03 or row[15]>0]
+    lines=['## A/H 折价与相对价值加分','',
+        '同一发行人的 A/H 价差只用于判断 A 股相对 H 股的收敛，不构成 A 股绝对收益信号。2022–2025 年样本中，折价组（≤−3%）的 A 股三年后复权总收益均值 31.75%，低于非折价组 38.86%；24 个月为 21.77% 对 26.93%，12 个月为 5.69% 对 11.75%。同口径 A 价对 H 价三年为 +13.19 个百分点、22/26 笔为正；期间 H 价 −5.71%、A 价 +7.48%，收敛主要来自 H 股跑输。因此不对折价整体加分。','',
+        f'当前 {len(rows)} 对：{counts}。仅当折价≤−3% 且 A 股收盘低于含龙头溢价的中性价时，按幅度给排序加 1 分（−5%＜折价≤−3%）或 2 分（≤−5%），上限 2 分；不加进入选资格，也不改变 55 分门槛。A 股已高于中性价时不加分。当前加分：'+('、'.join(bonuses) if bonuses else '无')+'。','']
+    if shown:
+        table(['公司','A股收盘 元','H股收盘 港元','H股折合人民币 元','A/H 折价','三年分位','含溢价中性价 元','收盘低于中性价','档位','排序加分'],
+              ([small(by_code[row[0]]) if row[0] in by_code else row[1],n(row[5]),n(row[6]),n(row[8]),p(row[9],2),
+                p(row[12]) if row[12] is not None else '—',n(row[10]),
+                '是' if row[10] is not None and row[5]<row[10] else '否',row[14],
+                f'+{row[15]:.0f}' if row[15] else '—'] for row in shown),lines)
+    lines.extend(['同业超额并不稳健：季度折价组相对同赛道同起点对照平均 +4.26 个百分点，但中位 −7.03、胜率 40%；剔除 2016–17 年后为 −8.93 个百分点。已到期 26 笔折价中 4 笔未跑赢，全部来自招商银行。港股收盘与汇率晚于 A 股收盘，只用于收盘后研究。详见 '+local('A/H 折价研究',(RESEARCH/'A-H折价研究.md').as_posix())+'。',''])
+    return lines
+
+def forecast_section():
+    path=Path(__file__).resolve().parents[1]/'数据/三年价格回测.csv'
+    live=DATA.get('three_year_prices') or []
+    if not path.exists() or not live:
+        return []
+    with path.open(encoding='utf-8-sig') as stream:
+        rows=list(csv.DictReader(stream))
+    if not rows:
+        return []
+    recent=[row for row in rows if int(row['终点'][:4])>=int(DATA['asof'][:4])-1]
+    all_stats=forecast_stats(rows)
+    recent_stats=forecast_stats(recent)
+    low=mean(row[12] for row in live)
+    high=mean(row[13] for row in live)
+    base=[row[11] for row in live if row[11] is not None]
+    sources=Counter(row[15] for row in live)
+    returns=sorted(float(row['实际折合起点元'])/float(row['起点价'])-1 for row in rows)
+    p99=returns[int(.99*(len(returns)-1))]
+    year=int(DATA['asof'][:4])
+    lines=['## 三年后复权价格预测与区间','',
+        f'**10 倍误差改善（MAE 降至约 {all_stats["mae"]/10:.2f} 元）没有实现，也不应作为承诺。** 现行点预测为起点价（零漂移），区间取起点价乘全样本历史对数收益的 10%–90% 分位。3 年 10 倍（+900%）位于样本极端尾部：样本内 99% 分位约 {1+p99:.1f} 倍、最大约 {1+returns[-1]:.1f} 倍，三年收益分布明显右偏。','',
+        f'全窗口 {all_stats["n"]} 个公司季的零漂移 MAE 为 {n(all_stats["mae"])} 元，旧“倍数回归+赛道漂移”模型为 {n(LEGACY_FORECAST["all"])} 元。即使事后知道每个“赛道×起点”的实际中位收益（完美预知未来，仅作下界），MAE 仍为 {n(all_stats["oracle_track"])} 元；逐股 oracle 为 {n(all_stats["oracle_stock"])} 元。最近两个到期年（{year-1}–{year}）零漂移 MAE {n(recent_stats["mae"])} 元、旧模型 {n(LEGACY_FORECAST["recent"])} 元、oracle {n(recent_stats["oracle_track"])} 元。把 MAE 降到当前十分之一需要平均误差约为起点价的 4%–5%，低于 A 股三年持有的正常波动，历史证据不支持。','',
+        f'区间覆盖率：全窗口 {p(all_stats["coverage"])}（名义 80%）、最近两个到期年 {p(recent_stats["coverage"])}；平均宽度分别为起点价的 {p(all_stats["width"])} 与 {p(recent_stats["width"])}。小赛道分层区间在白酒、国有银行等样本上覆盖仅约 32%–37%，故合并为全样本区间（至少 30 笔到期样本；不足用默认 −55%/+65%）。','',
+        f'当前 {len(live)} 家：目标收益 0.0%，区间平均为起点价 {p(low)} 至 {p(high)}，历史基率均值 {p(mean(base)) if base else "—"}，区间来源 '+ '、'.join(f'{k} {v}' for k,v in sources.most_common()) + '。历史基率是扩张窗口内已到期样本的正收益占比，仅作参考，不是概率模型（Brier 不优于常数基率，不用于加权）。','']
+    table(['范围','公司季','零漂移 MAE','目标 MAE（1/10）','旧模型 MAE','赛道×起点 oracle','逐股 oracle','区间覆盖率','平均宽度'],
+          ([label,s['n'],n(s['mae']),n(s['mae']/10),n(old),n(s['oracle_track']),n(s['oracle_stock']),p(s['coverage']),p(s['width'])]
+           for label,s,old in (('全部',all_stats,LEGACY_FORECAST['all']),
+                               (f'到期于 {year-1}–{year}',recent_stats,LEGACY_FORECAST['recent']))),lines)
+    lines.extend(['A/H 折价不调整点预测与区间；它只用于相对价值复核。当前预测明细见 '+local('三年价格预测', 'share-finance/投资模型/数据/三年价格预测.csv')+'，逐笔回放见 '+local('三年价格回测', 'share-finance/投资模型/数据/三年价格回测.csv')+'，方法、oracle 与误差拆解见 '+local('三年预测检验', 'share-finance/投资模型/说明/三年预测检验.md')+'。',''])
+    return lines
+
 def summary():
     industry=DATA.get('industry_valuation')
     chosen=sorted([s for s in STOCKS if s['selected']],key=lambda s:s['global_rank'])
@@ -271,6 +346,8 @@ def summary():
           ([label,len(result),sum(x['price_status']=='高于区间' for x in result),
             len({s['code'] for s in result} ^ baseline),'、'.join(s['name'] for s in result[:3])]
            for label,result in scenarios(DATA)),lines)
+    lines.extend(ah_section())
+    lines.extend(forecast_section())
     lines.extend([f'## {len(SECTORS)} 个行业估值与入选','',
       ('压力、中性、修复三种情景按行业估值。行业倍数由各公司估值区间折算后取中位数。历史汇总只纳入能验证上市满五年的公司。'
        if industry else '基本面估值按行业用 PB、归一化扣非 PE、两阶段商业化 PS 或 P/FCF。行业区间取公司倍数上下端的中位数。历史 PE TTM 和 PB 仅纳入能验证上市满 5 年的公司。星号表示只有一家合格公司，历史区间仅展示。'),''])

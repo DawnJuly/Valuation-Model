@@ -3,6 +3,7 @@ import argparse
 import json
 import math
 from audit_policy import dividend_check,refresh_leaders
+from cross_listing import DEFAULT_AH_POLICY, bonus as ah_bonus, current_spreads, tier as ah_tier
 from industry_valuation import run_cases
 from valuation_engines import nonoperating_per_share
 import statistics
@@ -144,6 +145,8 @@ def update_prices_and_scores(d, eligibility_date):
     policy=d.get('review_policy')
     industry=d.get('industry_valuation')
     total_weight=sum(factor[1] for factor in d['factors'])
+    ah_policy=d.get('ah_policy') or DEFAULT_AH_POLICY
+    ah_spreads=current_spreads(d) if ah_policy.get('enabled',True) else {}
     for stock in d['stocks']:
         groups[stock['sector']].append(stock)
     for group, ss in groups.items():
@@ -213,6 +216,11 @@ def update_prices_and_scores(d, eligibility_date):
         s['fair_phi']=max(0,s['fund_hi']+max(0,s['fund_hi']-assets)*s['premium'])
         s['val_central_final']=max(0,central+max(0,central-assets)*s['premium'])
         mid_ratio=ratio(s['val_central_final'],s['price'])
+      s['ah_spread']=ah_spreads.get(s['code'])
+      s['ah_tier']=ah_tier(s['ah_spread']) if s['ah_spread'] is not None else None
+      s['ah_below_central']=bool(s.get('val_central_final') is not None and pos(s['price'])
+                                 and s['price']<s['val_central_final'])
+      s['ah_bonus']=ah_bonus(s['ah_spread'],s['ah_below_central'],ah_policy)
       s['factor6']=(50+50*math.tanh(math.log(mid_ratio)/policy['valuation_scale']) if policy else
                     clip(100*(mid_ratio-.5))) if pos(mid_ratio) else None
       if industry and s['factor6'] is None:
@@ -240,9 +248,9 @@ def update_prices_and_scores(d, eligibility_date):
         s['penalty']=correction
         if s['worst_drop'] is not None and s['worst_drop']<=risk['earnings_cutoff']:
          s['penalty']+=risk['earnings_penalty']
-       s['score']=clip(base_score+s['bonus']-s['penalty'])
+       s['score']=clip(base_score+s['bonus']-s['penalty']+s['ah_bonus'])
       else:
-       s['score']=base_score
+       s['score']=clip(base_score+s['ah_bonus'])
       s['weight_coverage']=s['weight_present']/total_weight
     return model_ranks(d)
 

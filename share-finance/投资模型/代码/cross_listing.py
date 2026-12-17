@@ -1,4 +1,12 @@
-"""Compare same-issuer, one-for-one ordinary shares in RMB at local closes."""
+"""Compare same-issuer, one-for-one ordinary shares in RMB at local closes.
+
+A/H discount is a relative-value signal, not an absolute-return signal: in the
+2022-2025 sample the discounted group did not beat the non-discounted group in
+A-share total return, and the convergence was driven by H underperformance.
+The policy below therefore grants a small ranking bonus only when the A share
+is both discounted (<= -3%) and below its own model central value; it never
+changes eligibility or the 55-point gate. See 说明/模型说明.md "A/H 折价".
+"""
 import argparse
 import csv
 import json
@@ -7,8 +15,6 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 from statistics import mean
-
-import requests
 
 
 DATA = Path(__file__).resolve().parents[1] / '数据'
@@ -26,9 +32,18 @@ PAIRS = dict(item.split('/') for item in """
 600036/03968 601288/01288 601328/03328 601398/01398 601658/01658 601939/00939
 601988/03988 601998/00998 600600/00168 603288/03288 605499/09980 600377/00177
 """.split())
+DEFAULT_AH_POLICY = {
+    'enabled': True,
+    'discount': -0.03,
+    'deep': -0.05,
+    'discount_bonus': 1.0,
+    'deep_bonus': 2.0,
+    'require_below_central': True,
+}
 
 
 def request(url, params=None):
+    import requests
     with requests.Session() as session:
         session.trust_env = False
         response = session.get(url, params=params, timeout=25)
@@ -36,11 +51,42 @@ def request(url, params=None):
         return response.json()
 
 
+def pct(value):
+    return f'{value:+.1%}'
+
+
+def tier(spread):
+    if spread <= -0.05:
+        return '深度折价'
+    if spread <= -0.03:
+        return '折价'
+    if spread <= 0.03:
+        return '平价区间'
+    return 'A股溢价'
+
+
+def bonus(spread, below_central=False, policy=None):
+    """Conditional relative-value bonus; never more than +2 and never negative."""
+    policy = DEFAULT_AH_POLICY if policy is None else policy
+    if not policy.get('enabled', True) or spread is None:
+        return 0.0
+    if policy.get('require_below_central', True) and not below_central:
+        return 0.0
+    if spread <= policy.get('deep', -0.05):
+        return float(policy.get('deep_bonus', 2.0))
+    if spread <= policy.get('discount', -0.03):
+        return float(policy.get('discount_bonus', 1.0))
+    return 0.0
+
+
 def collect(model):
     asof = model['asof']
     end = date.fromisoformat(asof).replace(day=1) - timedelta(days=1)
     fx = request(f'{FX}/2016-01-01..{asof}', {'base': 'HKD', 'symbols': 'CNY'})['rates']
     domestic = {(r[0], r[2]): r[3] for r in model['history']}
+    expected = {s['code'] for s in model['stocks'] if s['code'][:6] in PAIRS}
+    if len(expected) != len(PAIRS):
+        raise ValueError(f'两地配对缺少研究池公司：预期 {len(PAIRS)} 对，实际 {len(expected)} 对')
     def one(stock):
         code = stock['code']
         symbol = 'hk' + PAIRS[code[:6]]
@@ -57,8 +103,12 @@ def collect(model):
     with ThreadPoolExecutor(max_workers=5) as pool:
         groups = list(pool.map(one, [s for s in model['stocks'] if s['code'][:6] in PAIRS]))
     # Keep the previous complete snapshot if a provider changes its schema.
-    if not groups or any(not group for group in groups):
-        raise ValueError('行情表不完整')
+    if len(groups) != len(expected) or any(not group for group in groups):
+        raise ValueError('行情表不完整：存在空配对')
+    if any(not any(row[4] == asof for row in group) for group in groups):
+        raise ValueError(f'行情表不完整：并非每对都有 {asof} 收盘')
+    if any(len({row[4] for row in group}) != len(group) for group in groups):
+        raise ValueError('行情表存在重复日期')
     tmp = FILE.with_suffix('.tmp')
     with tmp.open('w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
@@ -75,6 +125,20 @@ def observations():
             yield r, a, h, fx, a / (h * fx) - 1
 
 
+def current_spreads(model):
+    """Latest A/H spread by A code for the model asof, from the local CSV."""
+    if not FILE.exists():
+        return {}
+    result = {}
+    with FILE.open(encoding='utf-8-sig') as f:
+        for r in csv.DictReader(f):
+            if r['日期'] != model['asof']:
+                continue
+            a, h, fx = (float(r[k]) for k in ('A股元','港股港元','元每港元'))
+            result[r['A代码']] = a / (h * fx) - 1
+    return result
+
+
 def snapshot(model):
     stocks = {s['code']: s for s in model['stocks']}
     result = []
@@ -88,17 +152,21 @@ def snapshot(model):
         stock = stocks[r['A代码']]
         if abs(stock['price'] - a) > .005:
             raise ValueError(f"{stock['code']} A股收盘与快照冲突")
-        center = stock.get('val_central') if not stock.get('val_partial') else None
+        center = stock.get('val_central_final') if not stock.get('val_partial') else None
         result.append([stock['code'],stock['name'],r['港股代码'],r['港股简称'],r['日期'],
                        a,h,fx,h*fx,spread,center])
     for row in result:
         past = history[row[0]]
         percentile = mean((1 if s < row[9] else .5 if s == row[9] else 0) for s in past) if len(past)>=12 else None
-        flag = 'A股平价或溢价'
-        if row[9] < 0:
-            flag = ('折价，基本面待核验' if row[10] is None else
-                    '折价且低于中性价' if row[5] < row[10] else '折价但已达中性价')
-        row.extend([len(past), percentile, flag])
+        center = row[10]
+        below = center is not None and row[5] < center
+        flag = 'A股溢价'
+        if row[9] <= -0.03:
+            flag = ('折价，基本面待核验' if center is None else
+                    '折价且低于中性价' if below else '折价但已达中性价')
+        elif row[9] <= 0.03:
+            flag = 'A股平价区间'
+        row.extend([len(past), percentile, flag, tier(row[9]), bonus(row[9], below)])
     return sorted(result, key=lambda row: row[9])
 
 
@@ -133,7 +201,8 @@ if __name__ == '__main__':
     if args.fetch:
         collect(model)
     rows = snapshot(model)
-    print(model['asof'],len(rows),'对，其中折价',sum(r[9]<0 for r in rows))
-    for r in rows[:6]:
-        print(r[1], r[5:9], f'{r[9]:.2%}',r[10])
+    print(model['asof'],len(rows),'对，其中折价(<=-3%)',sum(r[9]<=-0.03 for r in rows),
+          '深度折价(<=-5%)',sum(r[9]<=-0.05 for r in rows))
+    for r in rows[:8]:
+        print(r[1], f'{r[9]:+.2%}', r[14] if len(r)>14 else '', r[10], r[15] if len(r)>15 else '', r[16] if len(r)>16 else '')
     history_check()
