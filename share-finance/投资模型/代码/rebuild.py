@@ -6,6 +6,7 @@ import json
 import math
 import shutil
 import sys
+from copy import deepcopy
 from pathlib import Path
 from datetime import date
 from tempfile import TemporaryDirectory
@@ -22,6 +23,7 @@ sys.path.insert(0, str(PACKAGE.parent / "财报采集" / "代码"))
 from batch_finance import node_runtime, run_builder
 from batch_xlsx import atomic_path, publish_workbook, serialize, sheet_tag
 from generate_reports import generate
+from cross_listing import snapshot as cross_listing_snapshot
 from industry_models import apply_score_rules
 from refresh_prices import ago, update_prices_and_scores
 
@@ -54,7 +56,8 @@ def forecast_rows(data):
 
 
 def expected_sheets(data):
-    return WORKSHEETS + (('三年价格预测',) if data.get('three_year_prices') else ())
+    return (WORKSHEETS + (('三年价格预测',) if data.get('three_year_prices') else ())
+            + (('两地定价',) if data.get('cross_listing') else ()))
 
 
 def heading(sheet):
@@ -63,6 +66,9 @@ def heading(sheet):
 
 def verify_snapshot(book, snapshot):
     assert tuple(book.sheetnames) == expected_sheets(snapshot), book.sheetnames
+    for row, expected in zip(list(book['两地定价'].values)[7:] if snapshot.get('cross_listing') else [],
+                             snapshot.get('cross_listing', []), strict=True):
+        assert row[1] == expected[0] and math.isclose(row[10], expected[9], abs_tol=1e-10) and row[14] == expected[13]
     if snapshot.get('three_year_prices'):
         rows = list(book['三年价格预测'].values)[7:]
         assert [list(row[1:10]) for row in rows] == snapshot['three_year_prices']
@@ -180,7 +186,7 @@ def source_links(book):
     return links
 
 
-def archive_layout(linked, final, filters):
+def archive_layout(linked, final, filters, hidden):
     with ZipFile(linked) as source, ZipFile(final, 'w') as output:
         changes = {}
         workbook = etree.fromstring(source.read('xl/workbook.xml'))
@@ -188,14 +194,35 @@ def archive_layout(linked, final, filters):
             if sheet.get('name') == '计算底稿':
                 sheet.set('state', 'hidden')
         changes['xl/workbook.xml'] = serialize(workbook)
-        for index, ref in filters.items():
+        names = [sheet.get('name') for sheet in workbook.find(sheet_tag('sheets'))]
+        for index, title in enumerate(names, 1):
+            ref = filters.get(index)
+            folded = set(hidden.get(title, []))
+            if not (ref or folded):
+                continue
             name = f'xl/worksheets/sheet{index}.xml'
             sheet = etree.fromstring(source.read(name))
-            element = sheet.find(sheet_tag('autoFilter'))
-            if element is None:
-                element = etree.Element(sheet_tag('autoFilter'))
-                sheet.insert(list(sheet).index(sheet.find(sheet_tag('sheetData'))) + 1, element)
-            element.set('ref', ref)
+            if ref:
+                element = sheet.find(sheet_tag('autoFilter'))
+                if element is None:
+                    element = etree.Element(sheet_tag('autoFilter'))
+                    sheet.insert(list(sheet).index(sheet.find(sheet_tag('sheetData'))) + 1, element)
+                element.set('ref', ref)
+            if folded:
+                columns = sheet.find(sheet_tag('cols'))
+                for spec in list(columns):
+                    first, last = int(spec.get('min')), int(spec.get('max'))
+                    if not any(first <= i <= last for i in folded):
+                        continue
+                    for i in range(first, last + 1):
+                        entry = deepcopy(spec)
+                        entry.set('min', str(i))
+                        entry.set('max', str(i))
+                        if i in folded:
+                            entry.set('hidden', '1')
+                            entry.set('outlineLevel', '1')
+                        spec.addprevious(entry)
+                    columns.remove(spec)
             changes[name] = serialize(sheet)
         for item in source.infolist():
             output.writestr(item, changes[item.filename] if item.filename in changes else source.read(item.filename))
@@ -206,6 +233,7 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
     if data.get('review_policy'):
         update_prices_and_scores(data,ago(date.fromisoformat(data['asof']),5).isoformat())
     data['three_year_prices'] = forecast_rows(data)
+    data['cross_listing'] = cross_listing_snapshot(data)
     apply_score_rules(data)
     output.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(prefix='investment-rebuild-') as temp:
@@ -217,7 +245,11 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
         run_builder(CODE / 'build_workbook.mjs', *node_runtime(node_bin, node_modules), stage, raw)
         book = load_workbook(raw, data_only=True)
         selected = verify_snapshot(book, data)
-        links = source_links(book)
+        layout = json.loads((stage / 'compact-layout.json').read_text(encoding='utf8'))
+        for name, cells in layout.get('notes', {}).items():
+            assert book[name][cells[0]].value == '专项备注', (name, cells[0])
+            assert all(book[name][cell].value not in (None, '') for cell in cells[1:]), (name, cells)
+        links = source_links(book) + layout['links']
         filters = {
             i: f'B7:{get_column_letter(book[name].max_column)}{book[name].max_row}'
             for i, name in enumerate(book.sheetnames, 1)
@@ -227,13 +259,16 @@ def build(snapshot_path, output, node_bin=None, node_modules=None):
         linked = stage / 'linked.xlsx'
         publish_workbook(raw, linked, links)
         with atomic_path(output / WORKBOOK) as candidate:
-            archive_layout(linked, candidate, filters)
+            archive_layout(linked, candidate, filters, layout['hidden'])
             with candidate.open('rb') as stream:
                 final = load_workbook(stream)
                 try:
                     assert final['计算底稿'].sheet_state == 'hidden'
                     assert tuple(final.sheetnames) == expected_sheets(data)
                     assert all(s.sheet_state == 'visible' for s in final if s.title != '计算底稿')
+                    for name, columns in layout['hidden'].items():
+                        for column in columns:
+                            assert final[name].column_dimensions[get_column_letter(column)].hidden, (name, column)
                     assert all(final[l['sheet']][l['cell']].hyperlink.target == l['url'] for l in links)
                 finally:
                     final.close()

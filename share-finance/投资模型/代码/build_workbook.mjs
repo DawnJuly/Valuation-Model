@@ -23,6 +23,7 @@ const quotes = {
 const wb = Workbook.create();
 const order=["投资优先级","行业排名","权重","行业估值","企业估值","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿"];
 if(data.three_year_prices?.length) order.push("三年价格预测");
+if(data.cross_listing?.length) order.push("两地定价");
 const sheets=new Map(order.map(name=>[name,wb.worksheets.add(name)]));
 const ink = "#17354A", blue = "#1667AE", faint = "#EAF0F4", input = "#E8F3FF";
 const rowsStart = 8;
@@ -151,7 +152,7 @@ const sectorViewCols=[
   ...Array.from({length:extras},(_,i)=>['extra'+i,'扩展因子 '+(i+1),120,'wide'])
 ];
 const sectorView=page("行业排名",Object.keys(sectors).length + " 个行业的公司优先级",[
-  "按行业和综合分排列。入选门槛看基础分减风险扣分，十年加分只影响排序。价格中值余量不计分。扩展因子 1–8 在权重为 0 时为空；亏损、上市不足或基期为负时对应指标留空。"
+  "按行业和综合分排列。入选门槛看基础分减风险扣分，十年加分只影响排序。价格中值余量不计分。扩展因子 1–8 默认权重为 0、数值为空，对应列已隐藏；在「权重」表填入非零权重后启用，取消隐藏可查看。亏损、上市不足或基期为负时对应指标留空。"
 ],sectorViewCols,last,{freeze:3});
 sectionBands(sectorView,[["排名与入选",11],["估值与收益",8],["因子得分",factorColumns.length+1],
   ["历史估值样本",11],["扩展因子",extras]]);
@@ -219,8 +220,8 @@ const assumptionsCols=[
 ];
 const sk=assumptionsCols.map(x=>x[0]);
 const assumptions=page("行业估值","行业估值假设与倍数区间",[
-  industry?"FCFF 行业 r 为企业资本成本，其余为股权回报要求。g 为终值增长；金融股的压力与修复为 ROE 百分点。空值多为行业专用参数。":
-    "r 为要求回报，g 为永续增长。行业区间为公司估值两端的中位数；历史校准要求上市至少五年。空值多为行业专用参数。"
+  industry?"FCFF 行业 r 为企业资本成本，其余为股权回报要求。g 为终值增长；金融股的压力与修复为 ROE 百分点。仅个别公司使用的参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。":
+    "r 为要求回报，g 为永续增长。行业区间为公司估值两端的中位数；历史校准要求上市至少五年。仅个别公司使用的参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。"
 ],assumptionsCols,rowsStart+Object.keys(sectors).length-1,{freeze:1});
 const sectorList=Object.entries(sectors);
 const sectorRows=new Map(sectorList.map(([s],i)=>[s,rowsStart+i]));
@@ -431,9 +432,9 @@ if(data.julong_valuation){
 }
 const vk=vc.map(([key])=>key);
 const val=page("企业估值","公司估值与龙头溢价",[
- industry?"压力／中性／修复并列。用完整中性价计分。蓝底可修改估值假设，模型说明列标明业务口径。空值多为行业专用参数。":
- policy?"PE 盈利锚为 TTM／三年／五年 50%／35%／15%。行业历史倍数校准按默认权重最多调整 ±10%。空值多为行业专用参数。":
- "PE 盈利锚按 TTM／三年／五年 30%／50%／20% 混合。历史参考限基本面同端价格的 60%–140%。空值多为行业专用参数。"
+ industry?"压力／中性／修复并列。用完整中性价计分。蓝底可修改估值假设，模型说明列标明业务口径。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。":
+ policy?"PE 盈利锚为 TTM／三年／五年 50%／35%／15%。行业历史倍数校准按默认权重最多调整 ±10%。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。":
+ "PE 盈利锚按 TTM／三年／五年 30%／50%／20% 混合。历史参考限基本面同端价格的 60%–140%。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。"
 ],vc,last,{freeze:3});
 if(!industry){
   put(val,6,1,"行业倍数权重");
@@ -564,7 +565,7 @@ const financeExtra=extraLabels.map((name,i)=>['extra'+i,name,121,'wide']);
 const displayMetrics=[...metrics,...financeExtra];
 const mk=metrics.map(x=>x[0]);
 const inputs=page("财务指标","公司行情、财报和历史分位",[
-  "同花顺为主，TTM 截至 "+stocks[0].period+"。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。空白为不适用、亏损或未披露。"
+  "同花顺为主，TTM 截至 "+stocks[0].period+"。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。仅少数公司使用的行业专用参数（保险偿付能力、新业务价值、会计更正等）已隐藏，并在行末「专项备注」按公司汇总；扩展因子 1–8 默认权重 0、数值为空，对应列已隐藏；取消隐藏可查看和编辑原列。空白为不适用、亏损或未披露。"
 ],displayMetrics,last,{freeze:3});
 sectionBands(inputs,[...financeSections.map(([name,keys])=>[name,keys.length]),["其他财务、行情与历史指标",restMetrics.length],["扩展因子输入",extras]]);
 box(inputs,rowsStart,1,stocks.length,metrics.length).values=stocks.map(s=>{
@@ -1104,6 +1105,17 @@ if (data.three_year_prices?.length) {
   ], data.three_year_prices, {freeze:3});
 }
 const overlapByCode=new Map();
+if(data.cross_listing?.length){
+  rawSheet("两地定价","同一发行人普通股的跨市场价格",[
+    "折溢价＝A股收盘÷（港股收盘×当日每港元人民币参考汇率）−1。负值表示A股折价。价格均未复权，两地收盘时间不同。",
+    "中性价取基本面模型、未加龙头溢价。近三年分位仅使用此前同日可配对的月末，至少12笔。此项供研究复核，额外分为0。"
+  ],[
+    ["a","A股代码",110],["name","公司",105],["hk","港股代码",90],["hkName","港股简称",135],["date","交易日期",110],
+    ["aClose","A股收盘 元",110,"money"],["hkClose","港股收盘 港元",120,"money"],["fx","人民币/港元",125],
+    ["converted","港股折合人民币",140,"money"],["spread","A股折溢价",110,"pct2"],["central","中性价 元",110,"money"],
+    ["count","近三年观测月数",130,"integer"],["pct","自身历史分位",125,"pct"],["review","研究提示",175]
+  ],data.cross_listing,{freeze:2});
+}
 for(const row of overlap){
  const a=overlapByCode.get(row[0])??[];
  a.push(row);
@@ -1319,6 +1331,85 @@ if(process.argv.includes('--test-inputs')){
   put(weights,34,2,selection.min_score);
   wb.recalculate();
 }
+// Keep the addresses of editable assumptions stable. The publisher groups their
+// columns and the visible notes recalculate from the original cells.
+const compactLayout={hidden:{},links:[],notes:{}};
+function compactParameters(sheet, columns, rowCount) {
+  if(rowCount<=5) return;
+  const records=box(sheet,rowsStart,1,rowCount,columns.length).values;
+  const present=v=>v!==null && v!==undefined && v!=="";
+  const sparse=[];
+  columns.forEach((spec,i)=>{
+    if(records.filter(row=>present(row[i])).length<=5) sparse.push(i);
+  });
+  if(!sparse.length) return;
+  compactLayout.hidden[sheet.name]=sparse.map(i=>i+2);
+  if(!records.some(row=>sparse.some(i=>present(row[i])))) return;
+  const noteColumn=columns.length+1;
+  const header=box(sheet,7,noteColumn,1,1);
+  header.values=[["专项备注"]];
+  header.format.columnWidthPx=520;
+  header.format.fill=faint;
+  header.format.font={name:"Microsoft YaHei",size:10,color:ink,bold:true};
+  header.format.horizontalAlignment="center";
+  const noteCells=[];
+  records.forEach((row,offset)=>{
+    const fields=sparse.filter(i=>present(row[i]));
+    if(!fields.length) return;
+    const r=rowsStart+offset;
+    const lines=[];
+    let link;
+    for(let pos=0;pos<fields.length;pos++){
+      const i=fields[pos];
+      const [,label,,fmt]=columns[i];
+      const ref=col(i+1)+r;
+      const mask=fmt?.startsWith('pct')?'0.00%':fmt==='integer'?'0':'#,##0.00';
+      const numberText=(address,valueMask)=>/(年限|年数)$/.test(label)
+        ? 'IF('+address+'="","—",IF(MOD('+address+',1)=0,TEXT('+address+',"0"),TEXT('+address+',"0.00")))'
+        : 'IF('+address+'="","—",TEXT('+address+',"'+valueMask+'"))';
+      let formula;
+      let length;
+      const base=label.split('·')[0];
+      if(label===base+'·压力' && columns[fields[pos+1]]?.[1]===base+'·中性' &&
+          columns[fields[pos+2]]?.[1]===base+'·修复'){
+        const values=fields.slice(pos,pos+3).map(j=>{
+          const address=col(j+1)+r;
+          return numberText(address,mask);
+        });
+        formula='"'+base+'（压力 / 中性 / 修复） "&'+values.join('&" / "&');
+        length=base.length+27;
+        pos+=2;
+      }else if(typeof row[i]==="string" && /^https?:\/\//.test(row[i]) && !link){
+        link=row[i];
+        formula='"'+label+'（点击备注打开）"';
+        length=label.length+8;
+      }else{
+        const value=typeof row[i]==="number" ? numberText(ref,mask) : ref;
+        formula='IF('+ref+'="","","'+label.replaceAll('"','""')+' "&'+value+')';
+        length=label.length+(typeof row[i]==="string"?String(row[i]).length:10);
+      }
+      const line=lines.at(-1);
+      if(line && line.length+length+2<=34){
+        line.formulas.push(formula);
+        line.length+=length+2;
+      }else lines.push({formulas:[formula],length});
+    }
+    const target=box(sheet,r,noteColumn,1,1);
+    target.formulas=[['='+lines.map(line=>line.formulas.join('&"； "&')).join('&CHAR(10)&')]];
+    target.format.font={name:"Microsoft YaHei",size:10,color:link?blue:ink};
+    target.format.wrapText=true;
+    target.format.verticalAlignment="center";
+    target.format.rowHeight=Math.min(405,Math.max(24,lines.reduce((n,line)=>n+Math.ceil(line.length/34),0)*16+6));
+    if(link) compactLayout.links.push({sheet:sheet.name,cell:col(noteColumn)+r,url:link});
+    noteCells.push(col(noteColumn)+r);
+  });
+  compactLayout.notes[sheet.name]=[col(noteColumn)+'7',...noteCells];
+}
+compactParameters(val,vc,stocks.length);
+compactParameters(inputs,displayMetrics,stocks.length);
+compactParameters(sectorView,sectorViewCols,stocks.length);
+compactParameters(assumptions,assumptionsCols,Object.keys(sectors).length);
+await fs.writeFile(path.join(stage,"compact-layout.json"),JSON.stringify(compactLayout));
 const result=await SpreadsheetFile.exportXlsx(wb);
 await result.save(output);
 if(process.argv.includes('--render')){
