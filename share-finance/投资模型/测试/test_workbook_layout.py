@@ -51,6 +51,12 @@ class WorkbookLayoutTest(unittest.TestCase):
                     self.assertNotIn(sheet.cell(row, note_column).value, (None, ''),
                                      (name, row))
 
+    def test_sheet_order_follows_reading_flow(self):
+        expected = ['投资优先级', '行业排名', '行业估值', '企业估值', '三年价格预测', '两地定价',
+                    '权重', '行业周期展望', '公司周期评分', '公司护城河评分', '龙头核验',
+                    '财务指标', '数据核验', '来源', '计算底稿']
+        self.assertEqual(self.book.sheetnames, expected)
+
     def test_extension_factor_columns_are_hidden(self):
         for name in ('行业排名', '财务指标'):
             sheet = self.book[name]

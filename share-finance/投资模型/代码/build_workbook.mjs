@@ -21,9 +21,10 @@ const quotes = {
   valuation: "https://pages.stern.nyu.edu/~adamodar/pdfiles/blog/BanksInvestments2023.pdf#page=12",
 };
 const wb = Workbook.create();
-const order=["投资优先级","行业排名","权重","行业估值","企业估值","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿"];
+const order=["投资优先级","行业排名","行业估值","企业估值"];
 if(data.three_year_prices?.length) order.push("三年价格预测");
 if(data.cross_listing?.length) order.push("两地定价");
+order.push("权重","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿");
 const sheets=new Map(order.map(name=>[name,wb.worksheets.add(name)]));
 const ink = "#17354A", blue = "#1667AE", faint = "#EAF0F4", input = "#E8F3FF";
 const rowsStart = 8;

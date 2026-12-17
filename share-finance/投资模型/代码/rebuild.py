@@ -29,8 +29,9 @@ from refresh_prices import ago, update_prices_and_scores
 
 WORKBOOK = '投资优先级与估值模型.xlsx'
 AUDIT_SHEETS = {'投资优先级', '行业排名', '数据核验', '财务指标', '龙头核验'}
-WORKSHEETS = ('投资优先级', '行业排名', '权重', '行业估值', '企业估值', '行业周期展望',
-              '公司周期评分', '公司护城河评分', '龙头核验', '财务指标', '数据核验', '来源', '计算底稿')
+BASE_SHEETS = ('投资优先级', '行业排名', '行业估值', '企业估值')
+TAIL_SHEETS = ('权重', '行业周期展望', '公司周期评分', '公司护城河评分', '龙头核验',
+               '财务指标', '数据核验', '来源', '计算底稿')
 
 
 FORECAST_FIELDS = ('代码','公司','赛道','起点','起点收盘','起点后复权价','三年目标折合起点元',
@@ -86,8 +87,9 @@ def same_value(actual, expected, tol=1e-9):
 
 
 def expected_sheets(data):
-    return (WORKSHEETS + (('三年价格预测',) if data.get('three_year_prices') else ())
-            + (('两地定价',) if data.get('cross_listing') else ()))
+    middle = (('三年价格预测',) if data.get('three_year_prices') else ())
+    middle += (('两地定价',) if data.get('cross_listing') else ())
+    return BASE_SHEETS + middle + TAIL_SHEETS
 
 
 def heading(sheet):
