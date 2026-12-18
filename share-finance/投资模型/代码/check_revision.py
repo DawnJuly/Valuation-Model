@@ -49,7 +49,14 @@ def audit(data,cache):
         if not use_book:
             for s,p in zip(stocks,probe['stocks']):
                 for k in ('score','premium','factor2','val_central_final','selected','rank','price_status'):
-                    assert s[k]==p[k],(s['code'],k)
+                    # 重算会再走一遍正常化加权，浮点末位可能差 1 ulp；数值字段按容差比较，
+                    # 入选、名次、状态保持严格相等。
+                    if k in ('selected','rank','price_status'):
+                        assert s[k]==p[k],(s['code'],k)
+                    elif s[k] is None or p[k] is None:
+                        assert s[k] is None and p[k] is None,(s['code'],k)
+                    else:
+                        assert math.isclose(s[k],p[k],rel_tol=1e-9,abs_tol=1e-7),(s['code'],k,s[k],p[k])
         else:
             changes=[(s['name'],round(s['val_central_final'],2),round(p['val_central_final'],2))
                      for s,p in zip(stocks,probe['stocks']) if s['selected']!=p['selected'] or

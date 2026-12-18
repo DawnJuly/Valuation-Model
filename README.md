@@ -29,4 +29,4 @@ python -B -m unittest discover -s "share-finance/财报采集/测试"
 
 `rebuild.py` 默认只写输出目录；`--write-snapshot` 会把去掉瞬态键后的快照写回 `数据/model.json`。`three_year_prices.py` 与 `cross_listing.py` 在无缓存时也可只读复算（A/H 需已存两地行情；`--fetch` 需网络）。重建工作簿需要 Node.js 和 `@oai/artifact-tool`，可用 `--node-bin` 和 `--node-modules` 指定安装位置。`rebuild.py` 从快照发布 Excel、总榜与行业报告；`three_year_prices.py` 生成回测/预测 CSV 与 `说明/三年预测检验.md`；`industry_valuation.py` 从财务输入重算估值。
 
-本次重构移除了旧“倍数回归 + 赛道漂移”预测、`leader_tracks.py`、`fetch_ths_inputs.py`、两个数据维护脚本、两份旧同行池 JSON 及 16 份行业财务对比表；理由与证据见[研究档案](share-finance/投资模型/研究/README.md)和[代码审计](share-finance/投资模型/研究/代码审计.md)。经核验的估值快照、研究输入与本地财报归档保留；行业财务对比表仍保存在本地 `财报归档`，可按需用 `batch_workbooks.mjs` 重新生成。
+本次重构移除了旧“倍数回归 + 赛道漂移”预测及其 10x 实验报告、实验脚本与旧预测附件（`研究/scripts/forecast/`、`研究/scripts/research/`、`研究/数据/forecast_predictions.csv`，仅保存在 git 历史）、`leader_tracks.py`、`fetch_ths_inputs.py`、两个数据维护脚本、两份旧同行池 JSON 及 16 份行业财务对比表；理由与证据见[研究档案](share-finance/投资模型/研究/README.md)和[代码审计](share-finance/投资模型/研究/代码审计.md)。经核验的估值快照、研究输入（A/H 行情与评分附件等）与本地财报归档保留；行业财务对比表仍保存在本地 `财报归档`，可按需用 `batch_workbooks.mjs` 重新生成。

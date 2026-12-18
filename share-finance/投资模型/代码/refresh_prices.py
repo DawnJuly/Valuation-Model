@@ -92,11 +92,7 @@ def model_ranks(d):
         groups[stock['sector']].append(stock)
     for industry in groups.values():
         quota = industry_quota(len(industry), d['selection'])
-        for rank, stock in enumerate(industry, 1):
-            stock['rank'] = rank
-            qualification = stock.get('eligibility_score', stock['score'])
-            priced = not d.get('industry_valuation') or stock.get('val_central_final') is not None
-            stock['selected'] = priced and rank <= quota and qualification >= d['selection']['min_score']
+        for stock in industry:
             stock.pop('global_rank', None)
             stock.pop('price_rank', None)
             lo, hi, price = stock['fair_plo'], stock['fair_phi'], stock['price']
@@ -108,6 +104,14 @@ def model_ranks(d):
                 stock['valuation_conflict'] = multiple_conflict(stock['price_status'],stock['pe_pos'],stock['pb_pos'],
                                                                 central is not None and price<central)
             stock['fair_gap'] = ratio((lo + hi) / 2, price) - 1 if lo is not None and hi is not None and pos(price) else None
+        valueless = lambda s: s['price_status'] == '估值缺失' or bool(s.get('val_partial'))
+        priced = [s for s in industry if not valueless(s)]
+        unpriced = [s for s in industry if valueless(s)]
+        for rank, stock in enumerate(priced + unpriced, 1):
+            stock['rank'] = rank
+            qualification = stock.get('eligibility_score', stock['score'])
+            stock['selected'] = (not valueless(stock) and rank <= quota
+                                 and qualification >= d['selection']['min_score'])
     ordered = sorted(d['stocks'], key=order)
     for i, stock in enumerate(ordered, 1):
         stock['full_rank'] = i
@@ -310,7 +314,7 @@ def refresh(d, market_rows, dividend_events):
       s[metric+'_n']=sum(pos(n) for n in values)
      perc=[s[k+'_pos'] for k in ('pe','pb') if s[k+'_n']>=24 and s[k+'_pos'] is not None]
      s['factor5']=100*(1-statistics.mean(perc)) if perc and s['first']<=eligibility_date else None
-     s['factor4']=clip(100*s['div_yield']/.07)
+     s['factor4']=clip(100*s['div_yield']/.08)
     return update_prices_and_scores(d, eligibility_date)
 
 

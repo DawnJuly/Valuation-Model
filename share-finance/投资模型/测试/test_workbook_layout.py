@@ -63,17 +63,29 @@ class WorkbookLayoutTest(unittest.TestCase):
                     '财务指标', '数据核验', '来源', '计算底稿']
         self.assertEqual(self.book.sheetnames, expected)
 
-    def test_market_margin_brackets_observed_price_at_note_precision(self):
+    def _market_margin_rows(self):
         data = json.loads((PACKAGE / '数据/model.json').read_text('utf8'))
         sheet = self.book['企业估值']
         notes = next(c.column for c in sheet[7] if c.value == '专项备注')
+        rows = []
         for i, stock in enumerate(data['stocks'], 8):
             forecast = stock.get('forecast_inputs') or {}
             if forecast.get('method') != 'enterprise':
                 continue
-            match = re.search(r'现价隐含正常营业利润率 (-?[\d.]+)%', sheet.cell(i, notes).value or '')
+            rows.append((stock, forecast, sheet.cell(i, notes).value or ''))
+        return data, rows
+
+    def test_market_margin_brackets_observed_price_at_note_precision(self):
+        data, rows = self._market_margin_rows()
+        for stock, forecast, note in rows:
+            match = re.search(r'现价隐含正常营业利润率 (-?[\d.]+)%', note)
             self.assertIsNotNone(match, stock['code'])
             margin = float(match.group(1)) / 100
+            # A non-positive implied margin is flagged and cannot be bracketed:
+            # cases_for treats anchor<=0 as unavailable.
+            if margin <= 0:
+                self.assertIn('不可实现', note, stock['code'])
+                continue
             # Rounding to two percentage decimals yields half a basis point either side.
             prices = []
             for bound in (margin - .00005001, margin + .00005001):
@@ -82,6 +94,60 @@ class WorkbookLayoutTest(unittest.TestCase):
                                         data['sectors'][stock['sector']])[1])
             self.assertLessEqual(prices[0], stock['price'], stock['code'])
             self.assertGreaterEqual(prices[1], stock['price'], stock['code'])
+
+    def test_market_margin_feasibility_labels_and_associate_scope(self):
+        _data, rows = self._market_margin_rows()
+        flagged_high, flagged_far, associated = [], [], []
+        for stock, forecast, note in rows:
+            code = stock['code']
+            match = re.search(r'现价隐含正常营业利润率 (-?[\d.]+)%', note)
+            self.assertIsNotNone(match, code)
+            margin = float(match.group(1)) / 100
+            anchor = forecast['anchor']
+            self.assertIn('未加龙头溢价', note, code)
+            self.assertIn('当前正常利润率', note, code)
+            if forecast.get('associate'):
+                associated.append(code)
+                self.assertIn('含联营权益', note, code)
+                self.assertIn('其他非经营资产仅计超额现金', note, code)
+            else:
+                self.assertNotIn('含联营权益', note, code)
+                self.assertIn('非经营资产仅计超额现金', note, code)
+            if margin >= 1:
+                flagged_high.append(code)
+                self.assertIn('超出可解释范围', note, code)
+                self.assertIn('>100%', note, code)
+                self.assertIn('经营资产不足以支撑现价', note, code)
+            elif margin >= 2 * anchor and margin - anchor >= .1:
+                flagged_far.append(code)
+                self.assertIn('超出正常可实现范围', note, code)
+                self.assertIn('经营资产不足以支撑现价', note, code)
+            else:
+                self.assertNotIn('超出', note, code)
+                self.assertNotIn('不可实现', note, code)
+            if stock.get('premium', 0) > 0:
+                self.assertIn(f"本行溢价 {stock['premium']:.2%} 未计入", note, code)
+            else:
+                self.assertNotIn('本行溢价', note, code)
+        # The current snapshot exercises both infeasible bands and the associate note.
+        self.assertEqual(flagged_high, ['000408.SZ'])
+        self.assertEqual(flagged_far, ['600160.SH', '601088.SH'])
+        self.assertEqual(associated, ['000408.SZ'])
+
+    def test_market_margin_normal_row_and_associate_value(self):
+        _data, rows = self._market_margin_rows()
+        notes = {stock['code']: (stock, forecast, note) for stock, forecast, note in rows}
+        stock, forecast, note = notes['600309.SH']
+        self.assertTrue(note.startswith('现价隐含正常营业利润率 16.37%'), note)
+        self.assertNotIn('超出', note)
+        self.assertIn('当前正常利润率 11.63%', note)
+        self.assertNotIn('本行溢价', note)
+        self.assertNotIn('含联营权益', note)
+        # 藏格: >100% band, associate equity and premium-free wording all appear.
+        stock, forecast, note = notes['000408.SZ']
+        self.assertIn('现价隐含正常营业利润率 168.32%', note)
+        self.assertIn('含联营权益 19.42 元/股', note)
+        self.assertIn('超出可解释范围', note)
 
     def test_extension_factor_columns_are_hidden(self):
         for name in ('行业排名', '财务指标'):

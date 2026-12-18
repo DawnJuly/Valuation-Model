@@ -10,7 +10,7 @@ from industry_models.common import annuity, positive
 from valuation_engines import cases_for, prepare
 
 
-VERSION = '2026-12-16.3'
+VERSION = '2026-12-18.1'
 PROFILES = Path(__file__).resolve().parent.parent / '数据/行业估值方法.json'
 YEARS = 5
 
@@ -45,7 +45,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
                      valuation_review_url=forecast.get('source',stock.get('valuation_review_url')))
         if stock.get('cash_parent_share') is not None:
             stock['val_note']+='。合并现金项按归母占比估算'
-        return cases_for(stock,profile,parameters)
+        return review_flags(stock, cases_for(stock,profile,parameters))
     model = for_sector(stock['sector'])
     start, normal, core_term, note = model.inputs(stock, profile, asof, conflict_review)
     if stock.get('cash_parent_share') is not None:
@@ -68,10 +68,17 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             if not positive(book):
                 return [None] * 3
             target = max(0, normal + adjustment)
+            # 账面价值按可持续留存增长，而非外生永续增长率：B_t = B_0*(1+b)^t。
+            # 银行/保险 ROE 高于 r 且派息率约三成时，若只按 g=2% 增长账面，
+            # 会系统性低估留存复利（剩余收益的价值驱动被漏掉）。
+            payout = stock.get('payout_proxy')
+            retention = 0 if payout is None else max(0, min(1, 1 - payout))
+            book_growth = max(terminal_growth, min(.20, target * retention))
             explicit = sum((start + (target - start) * year / YEARS - rate) * book
-                           * (1 + terminal_growth) ** (year - 1) / (1 + rate) ** year
+                           * (1 + book_growth) ** (year - 1) / (1 + rate) ** year
                            for year in range(1, YEARS + 1))
-            terminal = (target - rate) * book * ((1 + terminal_growth) / (1 + rate)) ** YEARS / (rate - terminal_growth)
+            book_end = book * (1 + book_growth) ** YEARS
+            terminal = (target - rate) * book_end / (rate - terminal_growth) / (1 + rate) ** YEARS
             value = book + explicit + terminal
             ri_cases.append(max(0, value))
         elif family == 'toll':
@@ -100,6 +107,42 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
                              f'剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元为交叉，不参与计分')
     if terminal_shares:
         stock['terminal_share_lo'], stock['terminal_share_hi'] = terminal_shares[1:]
+    return review_flags(stock, cases)
+
+
+def review_flags(stock, cases):
+    """Flag valuation disagreement too large to treat a point estimate as usable.
+
+    - equity value <= 0: the FCFF/RI bridge wipes out equity; this is not an
+      intrinsic value of zero, it means the capital structure/forecast inputs
+      make the model non-binding.
+    - price >= 2x the most optimistic model case: even the recovery scenario is
+      less than half the market price. That is a disagreement about the business
+      or the model, not a "50% overvalued" signal; a 0-100 valuation factor would
+      read it as "extremely overvalued" with false precision.
+    In both cases mark the name as review-only (val_partial=True, so it is not
+    priced or selected) and leave factor6 at neutral 50 via refresh_prices.
+    """
+    if not cases or any(value is None for value in cases):
+        return cases
+    price = stock.get('price')
+    top = max(cases)
+    central = cases[1]
+    if central <= 0 or (positive(price) and price >= 2 * top):
+        stock['valuation_review_hold'] = True
+        stock['val_partial'] = True
+        ratio = price / top if positive(top) and positive(price) else None
+        reason = ('模型股权价值≤0（高杠杆/资本开支或利润率假设使企业价值不足以覆盖净负债）'
+                  if central <= 0 else f'市价为模型最乐观情景上限的 {ratio:.1f} 倍')
+        stock['val_note'] = (stock.get('val_note', '') + '。' if stock.get('val_note') else '') + (
+            f'估值待复核：{reason}，估值分歧过大；按不可估值处理，估值因子中性计 50，不参与入选。')
+    elif positive(price) and positive(central) and price >= 1.5 * central:
+        # 未达到“不可估值”，但现价已明显高于中性估值：保留低估值分，
+        # 同时提示这是估值分歧而非精确的“高估 x%”。
+        stock['valuation_disagreement'] = True
+        stock['val_note'] = (stock.get('val_note', '') + '。' if stock.get('val_note') else '') + (
+            f'提示：现价为中性估值的 {price / central:.1f} 倍，估值分歧较大；'
+            '低估值分主要反映分歧，请结合正常化区间与情景假设判断。')
     return cases
 
 

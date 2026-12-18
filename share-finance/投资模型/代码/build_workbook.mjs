@@ -774,7 +774,19 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       tests.push(v("price")+">0",v("forecastReturn")+">MAX("+h+","+growth+")",
         v("forecastTax")+">=0",v("forecastTax")+"<1");
       const implied=`(${v("price")}-(${intercept}))/((${atOne})-(${intercept}))`;
-      return `=IFERROR(IF(AND(${tests.join(",")}),"现价隐含正常营业利润率 "&TEXT(${implied},"0.00%"),"反推条件不足"),"反推条件不足")`;
+      // Feasibility labels. A margin above 100% (or far above both the current
+      // normal margin and 2x it) means the operating assets cannot justify the
+      // price under the model; a zero/negative result means even a zero margin
+      // already covers the price. Rounding at 4 decimals keeps the displayed
+      // "100.00%" / "0.00%" consistent with its label.
+      const shown=`ROUND(${implied},4)`;
+      const label=`IF(${shown}>=1,"超出可解释范围：>100%，经营资产不足以支撑现价；",IF(${shown}<=0,"不可实现：零利润率下估值已不低于现价；",IF(AND(${shown}>=2*${normal},${shown}-${normal}>=0.1),"超出正常可实现范围：为当前正常利润率的 "&TEXT(${implied}/${normal},"0.0")&" 倍，经营资产不足以支撑现价；",IF(${shown}<0.02,"极低：市场隐含盈利能力接近盈亏平衡；",""))))`;
+      const premium=v("premium");
+      const premiumNote=`IF(ISNUMBER(${premium}),IF(${premium}>0,"；本行溢价 "&TEXT(${premium},"0.00%")&" 未计入",""),"")`;
+      const nonOperating=stock.forecast_inputs.associate
+        ? `"；含联营权益 "&TEXT(${v("associatePV1")},"0.00")&" 元/股，其他非经营资产仅计超额现金"`
+        : `"；非经营资产仅计超额现金，其余未计"`;
+      return `=IFERROR(IF(AND(${tests.join(",")}),"现价隐含正常营业利润率 "&TEXT(${implied},"0.00%")&"（"&${label}&"未加龙头溢价"&${premiumNote}&"；当前正常利润率 "&TEXT(${normal},"0.00%")&${nonOperating}&"）","反推条件不足"),"反推条件不足")`;
     }
     if(terminalOnly) tests.push(total+">0");
   }else if(method.family==="roy"){
@@ -785,9 +797,15 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       value=`${ev}*${target}/${shares}`;
     }else{
       const book=f("bps"), target="MAX(0,"+normal+"+"+adjustment+")";
+      const payout=f("payout_proxy");
+      // Book value compounds at sustainable retained growth, matching
+      // industry_valuation.py: b = max(g, min(20%, target ROE x retention)).
+      // Missing payout is treated as full distribution (b = g), not zero payout.
+      const retention="IF(ISNUMBER("+payout+"),MAX(0,MIN(1,1-"+payout+")),0)";
+      const bookGrowth="MAX("+growth+",MIN(0.2,"+target+"*"+retention+"))";
       tests.push(book+">0");
-      const excess=[1,2,3,4,5].map(t=>`(${initial}+(${target}-${initial})*${t}/5-${rate})*(1+${growth})^${t-1}/(1+${rate})^${t}`);
-      const terminal=`(${target}-${rate})*((1+${growth})/(1+${rate}))^5/(${rate}-${growth})`;
+      const excess=[1,2,3,4,5].map(t=>`(${initial}+(${target}-${initial})*${t}/5-${rate})*(1+${bookGrowth})^${t-1}/(1+${rate})^${t}`);
+      const terminal=`(${target}-${rate})*(1+${bookGrowth})^5/(${rate}-${growth})/(1+${rate})^5`;
       value=`${book}*(1+${excess.join("+")}+${terminal})`;
     }
   }else if(method.family==="toll"){
@@ -819,6 +837,17 @@ for(const [i,s] of stocks.entries()){
   const sr=sectorRows.get(s.sector);
   const srange=rcell('score',sectorStart)+":"+rcell('score',sectorStart+sectorLen-1);
   const scode=rcell('code',sectorStart)+":"+rcell('code',sectorStart+sectorLen-1);
+  // 估值缺失（估值待复核/不可估值）的公司排在行业名次末位，不占行业名额。
+  const sstatus=rcell('price_status',sectorStart)+":"+rcell('price_status',sectorStart+sectorLen-1);
+  const higher='COUNTIF('+srange+',">"&'+a('score')+')-COUNTIFS('+sstatus+',"估值缺失",'+srange+',">"&'+a('score')+')';
+  const tie='COUNTIFS('+srange+','+a('score')+','+scode+',"<"&'+a('code')+')-COUNTIFS('+sstatus+',"估值缺失",'+srange+','+a('score')+','+scode+',"<"&'+a('code')+')';
+  const pricedCount='('+sectorLen+'-COUNTIF('+sstatus+',"估值缺失"))';
+  // 估值缺失公司排在全部可估值公司之后；它们之间按得分与代码排序，
+  // 不能把“可估值但得分更高”的家数再加一次（否则会超出行业公司数）。
+  const vhigher='COUNTIFS('+sstatus+',"估值缺失",'+srange+',">"&'+a('score')+')';
+  const vtie='COUNTIFS('+sstatus+',"估值缺失",'+srange+','+a('score')+','+scode+',"<"&'+a('code')+')';
+  const rankFormula='=IF(ISNUMBER('+a('score')+'),IF('+a('price_status')+'="估值缺失",'
+    +pricedCount+'+1+'+vhigher+'+'+vtie+',1+'+higher+'+'+tie+'),"")';
   const terms=factorKeys.map((k,j)=>({v:a(k),w:"'权重'!$C$"+(8+j)}));
   const eligible=terms.map(({v,w})=>"IF(ISNUMBER("+v+"),"+w+",0)").join(",");
   const points=terms.map(({v,w})=>"IF(ISNUMBER("+v+"),"+v+"*"+w+",0)").join(",");
@@ -831,7 +860,7 @@ for(const [i,s] of stocks.entries()){
   const qualified=policy?'MAX(0,'+a('score_base')+'-'+a('penalty')+')':a('score');
   scoreBaseFx.push(['=IFERROR(SUM('+points+')/SUM('+eligible+'),"")']);
   fx.push([
-    '=IF(ISNUMBER('+a('score')+'),1+COUNTIF('+srange+',">"&'+a('score')+')+COUNTIFS('+srange+','+a('score')+','+scode+',"<"&'+a('code')+'),"")',
+    rankFormula,
     '=IF(ISNUMBER('+a('score_base')+'),MAX(0,MIN(100,'+a('score_base')+'+'+a('bonus')+'-'+a('penalty')+'+'+a('ah_bonus')+')),"")',
     '=IF('+total+'>0,SUM('+eligible+')/'+total+',"")',
     '=IF(AND(ISNUMBER('+a('rank')+'),'+a('rank')+'<='+on+','+qualified+">='权重'!$C$34"+
@@ -1384,7 +1413,7 @@ function compactParameters(sheet, columns, rowCount) {
     const r=rowsStart+offset;
     const lines=[];
     if(sheet===val && industry && stocks[offset].forecast_inputs?.method==="enterprise"){
-      lines.push({formulas:[scenarioFormula(stocks[offset],r,1,false,true).slice(1)],length:32});
+      lines.push({formulas:[scenarioFormula(stocks[offset],r,1,false,true).slice(1)],length:110});
     }
     if(!fields.length && !lines.length) return;
     let link;

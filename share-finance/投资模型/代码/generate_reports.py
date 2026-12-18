@@ -130,10 +130,18 @@ def sector_report(ind, ctx):
             '历史 PE/PB 用于观察交易倍数。市场 PE TTM 使用归母利润，模型 PE 使用混合扣非，比较现价时以各公司的价格区间为准。')]
     if method:
         lines.extend(['',f'**{method["method"]}。** 主要检验{method["drivers"]}。 '+web(method['source_name'],method['source']),
-                      '', '每家列出压力、中性与修复三种情景。中性价用于估值评分。部分估值单独展示，完整价格和总榜资格须等待关键缺口补齐。'])
+                      '', '每家列出压力、中性与修复三种情景；含龙头溢价的中性价用于估值评分。若模型股权价值≤0，或 A 股收盘价达到最乐观情景上限的 2 倍以上，视为估值分歧过大，标为「估值待复核」（val_partial）：列于行业名次末位、不占名额、不参与入选，估值分按 50 分中性占位、输出区间与含溢价中性价留空，表中原始三情景价仅供复核。现价为中性价 1.5 倍以上但未触发前项的，保留低估值分并提示估值分歧。仅被设置估值分上限（valuation_review_hold，未触发前项）的公司仍正常参与行业排名与入选。'])
+        held=[s for s in items if s.get('val_partial') or s['price_status']=='估值缺失']
         table(['公司','压力价 元','中性价 元','修复价 元','含溢价中性价 元','终值占比','主要范围与缺口'],
-              ([small(s),n(s['val_stress']),n(s['val_central']),n(s['val_recovery']),n(s['val_central_final']),share_range(s),s['val_note']]
+              ([small(s),n(s['val_stress']),n(s['val_central']),n(s['val_recovery']),'—' if (s.get('val_partial') or s['price_status']=='估值缺失') else n(s['val_central_final']),share_range(s),s['val_note']]
                for s in items),lines)
+        if held:
+            lines.extend(['', f'本期估值待复核：{"、".join(small(s) for s in held)}。这些公司列于行业名次末位、不占名额、不参与入选，估值分 f6 按 50 分计，输出区间与含溢价中性价留空，表中压力／中性／修复价为原始情景，仅供复核。'])
+        disagree=[s for s in items if s.get('valuation_disagreement')]
+        if disagree:
+            lines.extend(['', f'估值分歧提示：{"、".join(small(s) for s in disagree)} 现价达到中性价 1.5 倍以上但未触发待复核条件，保留低估值分，请结合正常化区间与情景假设判断。'])
+        if ind=='银行':
+            lines.extend(['', '银行账面净资产按留存收益复利增长：B_t＝B_0×(1+b)^t，b＝min(20%，常态 ROE×留存率) 且不低于 g，留存率＝1−派息率（派息率缺失时 b＝g）。'])
         high_terminal=[s['name'] for s in items if s.get('terminal_share_hi') is not None and s['terminal_share_hi']>.75]
         if high_terminal:
             lines.extend(['', f'高情景终值占比超过 75% 的公司：{"、".join(high_terminal)}。终值对永续增长率与折现率高度敏感，应结合 r/g 敏感性复核；该比例不参与计分。',''])
@@ -157,7 +165,13 @@ def sector_report(ind, ctx):
     lines.extend(['','## 行业内优先级'])
     table(['行业名次','全样本名次','公司','分数','十年加分','风险扣分','入选','收盘','模型倍数','企业估值区间','估值状态','中值余量'],
         ([s['rank'],s['full_rank'],small(s),n(s['score'],2),n(s['bonus'],2),n(s['penalty'],2),'是' if s['selected'] else '—',n(s['price']),
-          interval(s['fair_mlo'],s['fair_mhi']),interval(s['fair_plo'],s['fair_phi']),s['price_status'],p(s['fair_gap'])] for s in items),lines)
+          interval(s['fair_mlo'],s['fair_mhi']),'—' if s.get('valuation_review_hold') else interval(s['fair_plo'],s['fair_phi']),
+          '估值待复核' if (s.get('val_partial') or s['price_status']=='估值缺失') else s['price_status'],'—' if (s.get('val_partial') or s['price_status']=='估值缺失') else p(s['fair_gap'])] for s in items),lines)
+    held=[s for s in items if s.get('val_partial') or s['price_status']=='估值缺失']
+    rule='估值待复核（val_partial）或价格状态为「估值缺失」的公司列于行业名次末位、不占名额、不参与入选，估值分 f6 按 50 分计；其输出区间与含溢价中性价留空，表中原始压力／中性／修复价为原始情景，仅供复核。'
+    if held:
+        rule += '本期：' + '、'.join(small(s) for s in held) + '。'
+    lines.extend(['', rule])
     for s in items:
         if not s['selected'] and s['score']>=minimum>s['eligibility_score']:
             lines.append(f'{s["name"]}综合分 {n(s["score"])}，扣除风险后、十年加分前为 {n(s["eligibility_score"])}，未达到 {minimum} 分门槛。')
@@ -242,23 +256,22 @@ def sector_report(ind, ctx):
     ])
     return [f'<a id="sector-{ind}"></a>', '', *lines]
 
-LEGACY_FORECAST={'all':37.11,'recent':41.68}
+OLD_MODEL_MAE={'all':(37.11,308.73),'recent':(41.68,342.24)}
 RESEARCH = Path('share-finance/投资模型/研究')
 
-def forecast_oracle(rows, key):
-    groups=defaultdict(list)
-    for row in rows:
-        groups[key(row)].append(float(row['实际折合起点元'])/float(row['起点价'])-1)
-    medians={k:median(v) for k,v in groups.items()}
-    return mean(abs(float(row['起点价'])*(1+medians[key(row)])-float(row['实际折合起点元'])) for row in rows)
+def _quantile(values, p):
+    ordered=sorted(values)
+    index=(len(ordered)-1)*p
+    low=int(math.floor(index)); high=int(math.ceil(index))
+    return ordered[low]+(ordered[high]-ordered[low])*(index-low)
 
 def forecast_stats(rows):
     return {'n':len(rows),
             'mae':mean(abs(float(row['起点价'])-float(row['实际折合起点元'])) for row in rows),
+            'hfq':mean(abs(float(row['后复权实际价'])-float(row['起点后复权价'])) for row in rows),
             'coverage':mean(row['区间覆盖']=='是' for row in rows),
             'width':mean((float(row['区间上限'])-float(row['区间下限']))/float(row['起点价']) for row in rows),
-            'oracle_track':forecast_oracle(rows,lambda row:(row['赛道'],row['起点'])),
-            'oracle_stock':forecast_oracle(rows,lambda row:row['代码'])}
+            'fit':sum(row.get('赛道拟合')=='是' for row in rows)}
 
 def ah_section():
     rows=DATA.get('cross_listing') or []
@@ -295,7 +308,8 @@ def forecast_section():
         rows=list(csv.DictReader(stream))
     if not rows:
         return []
-    recent=[row for row in rows if int(row['终点'][:4])>=int(DATA['asof'][:4])-1]
+    year=int(DATA['asof'][:4])
+    recent=[row for row in rows if int(row['终点'][:4])>=year-1]
     all_stats=forecast_stats(rows)
     recent_stats=forecast_stats(recent)
     low=mean(row[12] for row in live)
@@ -303,18 +317,26 @@ def forecast_section():
     base=[row[11] for row in live if row[11] is not None]
     sources=Counter(row[15] for row in live)
     returns=sorted(float(row['实际折合起点元'])/float(row['起点价'])-1 for row in rows)
-    p99=returns[int(.99*(len(returns)-1))]
-    year=int(DATA['asof'][:4])
+    q10,q50,q90,q99=_quantile(returns,.1),_quantile(returns,.5),_quantile(returns,.9),_quantile(returns,.99)
+    by_track=defaultdict(list)
+    for row in rows:
+        by_track[row['赛道']].append(row['区间覆盖']=='是')
+    covs=sorted((sum(v)/len(v), k) for k,v in by_track.items())
+    low_txt='、'.join(f'{k} {c:.0%}' for c,k in covs[:4])
+    full_n=sum(1 for c,_ in covs if c==1.0)
+    fit_n=all_stats['fit']
+    old_all,old_recent=OLD_MODEL_MAE['all'],OLD_MODEL_MAE['recent']
     lines=['## 三年后复权价格预测与区间','',
-        f'**10 倍误差改善（MAE 降至约 {all_stats["mae"]/10:.2f} 元）没有实现，也不应作为承诺。** 现行点预测为起点价（零漂移），区间取起点价乘全样本历史对数收益的 10%–90% 分位。3 年 10 倍（+900%）位于样本极端尾部：样本内 99% 分位约 {1+p99:.1f} 倍、最大约 {1+returns[-1]:.1f} 倍，三年收益分布明显右偏。','',
-        f'全窗口 {all_stats["n"]} 个公司季的零漂移 MAE 为 {n(all_stats["mae"])} 元，旧“倍数回归+赛道漂移”模型为 {n(LEGACY_FORECAST["all"])} 元。即使事后知道每个“赛道×起点”的实际中位收益（完美预知未来，仅作下界），MAE 仍为 {n(all_stats["oracle_track"])} 元；逐股 oracle 为 {n(all_stats["oracle_stock"])} 元。最近两个到期年（{year-1}–{year}）零漂移 MAE {n(recent_stats["mae"])} 元、旧模型 {n(LEGACY_FORECAST["recent"])} 元、oracle {n(recent_stats["oracle_track"])} 元。把 MAE 降到当前十分之一需要平均误差约为起点价的 4%–5%，低于 A 股三年持有的正常波动，历史证据不支持。','',
-        f'区间覆盖率：全窗口 {p(all_stats["coverage"])}（名义 80%）、最近两个到期年 {p(recent_stats["coverage"])}；平均宽度分别为起点价的 {p(all_stats["width"])} 与 {p(recent_stats["width"])}。小赛道分层区间在白酒、国有银行等样本上覆盖仅约 32%–37%，故合并为全样本区间（至少 30 笔到期样本；不足用默认 −55%/+65%）。','',
+        f'**10 倍误差改善（起点元 MAE 降至 {all_stats["mae"]/10:.2f} 元、后复权 MAE 降至 {all_stats["hfq"]/10:.2f} 元）没有实现，也不应作为承诺。** 现行点预测为起点价（零漂移），区间取起点价乘全样本历史对数收益的 10%–90% 分位；最近两个到期年（{year-1}–{year}）的十分之一目标为起点元 {recent_stats["mae"]/10:.2f} 元、后复权 {recent_stats["hfq"]/10:.2f} 元，同样未达。3 年 10 倍（+900%）位于样本极端尾部：三年实际涨跌幅 10%–90% 分位 {q10:.1%}~{q90:.1%}、中位 {q50:.1%}，99% 分位 {q99:.1%}（约 {1+q99:.1f} 倍）、最大 {returns[-1]:.1%}（约 {1+returns[-1]:.1f} 倍）。','',
+        f'全窗口 {all_stats["n"]} 个公司季：零漂移后复权 MAE {n(all_stats["hfq"])} 元、起点元 MAE {n(all_stats["mae"])} 元；旧“倍数回归+赛道漂移”模型后复权 {n(old_all[1])} 元、起点元 {n(old_all[0])} 元，均差于零漂移。最近两个到期年 {recent_stats["n"]} 个公司季：零漂移 {n(recent_stats["hfq"])} 元／{n(recent_stats["mae"])} 元，旧模型 {n(old_recent[1])} 元／{n(old_recent[0])} 元。旧模型与旧版报告的 oracle 对照已撤下：oracle 直接用未来已实现收益构造、定义不可复现，不再作为下界或对照列；旧模型不更新、不发布。','',
+        f'两个候选也差于零漂移：盈利收益率候选后复权 MAE {n(mean(float(r["候选后复权绝对误差"]) for r in rows))} 元（最近两个到期年 {n(mean(float(r["候选后复权绝对误差"]) for r in recent))} 元），赛道加权中位数候选 {n(mean(float(r["赛道候选后复权误差"]) for r in rows))} 元（{n(mean(float(r["赛道候选后复权误差"]) for r in recent))} 元）。赛道历史倍数拟合覆盖 {fit_n}/{all_stats["n"]} 个公司季（{fit_n/all_stats["n"]:.1%}），其余回退 1.0（零漂移）。当前发布的点预测仍为零漂移。','',
+        f'区间覆盖率：全窗口 {p(all_stats["coverage"])}（名义 80%）、最近两个到期年 {p(recent_stats["coverage"])}；平均宽度分别为起点价的 {p(all_stats["width"])} 与 {p(recent_stats["width"])}。分赛道覆盖率差异大（最低为 {low_txt}，{full_n} 个赛道为 100%），早期样本不足 30 笔时回退默认区间，故统一采用全样本区间（至少 30 笔到期样本；不足用默认 −55%/+65%）。','',
         f'当前 {len(live)} 家：目标收益 0.0%，区间平均为起点价 {p(low)} 至 {p(high)}，历史基率均值 {p(mean(base)) if base else "—"}，区间来源 '+ '、'.join(f'{k} {v}' for k,v in sources.most_common()) + '。历史基率是扩张窗口内已到期样本的正收益占比，仅作参考，不是概率模型（Brier 不优于常数基率，不用于加权）。','']
-    table(['范围','公司季','零漂移 MAE','目标 MAE（1/10）','旧模型 MAE','赛道×起点 oracle','逐股 oracle','区间覆盖率','平均宽度'],
-          ([label,s['n'],n(s['mae']),n(s['mae']/10),n(old),n(s['oracle_track']),n(s['oracle_stock']),p(s['coverage']),p(s['width'])]
-           for label,s,old in (('全部',all_stats,LEGACY_FORECAST['all']),
-                               (f'到期于 {year-1}–{year}',recent_stats,LEGACY_FORECAST['recent']))),lines)
-    lines.extend(['A/H 折价不调整点预测与区间；它只用于相对价值复核。当前预测明细见 '+local('三年价格预测', 'share-finance/投资模型/数据/三年价格预测.csv')+'，逐笔回放见 '+local('三年价格回测', 'share-finance/投资模型/数据/三年价格回测.csv')+'，方法、oracle 与误差拆解见 '+local('三年预测检验', 'share-finance/投资模型/说明/三年预测检验.md')+'。',''])
+    table(['范围','公司季','零漂移后复权 MAE','十分之一目标（后复权）','零漂移起点元 MAE','旧模型 后复权 MAE','旧模型 起点元 MAE','区间覆盖率','平均宽度'],
+          ([label,s['n'],n(s['hfq']),n(s['hfq']/10),n(s['mae']),n(old[1]),n(old[0]),p(s['coverage']),p(s['width'])]
+           for label,s,old in (('全部',all_stats,old_all),
+                               (f'到期于 {year-1}–{year}',recent_stats,old_recent))),lines)
+    lines.extend(['A/H 折价不调整点预测与区间；它只用于相对价值复核。10 倍目标的否证依据、旧 oracle 撤下说明与逐赛道误差见 '+local('三年预测检验', 'share-finance/投资模型/说明/三年预测检验.md')+'；当前预测明细见 '+local('三年价格预测', 'share-finance/投资模型/数据/三年价格预测.csv')+'，逐笔回放见 '+local('三年价格回测', 'share-finance/投资模型/数据/三年价格回测.csv')+'（含第 24 列“赛道拟合”）。',''])
     return lines
 
 def summary():
@@ -327,7 +349,7 @@ def summary():
     overlap_pb=median(abs(x[7]) for x in diffs if x[7] is not None)
     lines=['# A 股行业均衡研究池（未回测）','',
            f'**模型 {DATA["model_version"]} · {len(SECTORS)} 个行业 · {len(STOCKS)} 家公司 · {len(chosen)} 家入选**','',
-           f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。风险调整后基础分至少 {SELECTION["min_score"]} 分，十年加分用于排序。同分按代码。','',
+           f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。风险调整后基础分至少 {SELECTION["min_score"]} 分，十年加分与 A/H 相对价值加分用于排序。同分按代码。','',
            local('可编辑的投资优先级与估值模型 Excel',EXCEL),'',
            '## 行业均衡研究池','',
            f'默认参数下的前三名为 **{"、".join(small(x) for x in chosen[:3])}**。研究池中 **{above} 家高于各自估值上限**。行业配额和分数决定研究顺序，价格位置单列供定价判断。价格区间单位为元。']
@@ -384,7 +406,7 @@ def summary():
            for sector in SECTORS for sb,mb,lb,sy,my,ly,watch in [DATA['outlook'][sector]]),lines)
     lines.extend(['## 模型与可编辑参数','',
        '用巴菲特关于持久资本回报的思路，把财务结果作为护城河的可量化代理。行业报告还列出了需要用公告核验的品牌、渠道、成本、转换壁垒或特许经营假设。'+web(*MOAT),'',
-       '基础分为有效因子加权平均。扣非降幅从 40% 起计风险分，70% 达最高 4 分；近三份年报时效系数为 1、0.75、0.5，TTM 为 1。基期至少 1 亿元。重大会计差错和盈利压力取较重项。十年最多加 2 分，入选门槛在加分前判断。'])
+       '基础分为有效因子加权平均。扣非降幅从 40% 起计风险分，70% 达最高 4 分；近三份年报时效系数为 1、0.75、0.5，TTM 为 1。基期至少 1 亿元。重大会计差错和盈利压力取较重项。十年最多加 2 分；A/H 相对价值加分另按折价与中性价条件给 0–2 分，仅用于排序。十年加分与 A/H 加分都不进入选门槛，入选门槛在加分前判断。'])
     table(['因子','默认权重','计分规则'],([f[0],f'{f[1]}%',f[2]] for f in FACTORS),lines)
     lines.extend([
       '1. 在 Excel「权重」修改蓝底权重，填写非负整数。C30–C33 可调整入选比例、行业上限、小样本行业门槛和小样本入选名额。C34 可调整总榜最低得分。',
@@ -423,20 +445,32 @@ def summary():
       '- 同花顺提供财报、未复权收盘、股本及分红。东方财富用来交叉核对三季报、行情、估值和股息率。 '+' · '.join(web(*item) for item in SOURCES),'',
       '「行业排名」每家公司一行，列示行业次序、分项得分及历史估值摘要。「数据核验」每家公司一行，含财报交叉校验及该公司的全部同日回算记录。十年历史月度数据保存在隐藏的「计算底稿」。仅少数公司使用的行业专用参数默认隐藏，并在「行业估值」「企业估值」「财务指标」行末的「专项备注」按公司汇总；「行业排名」和「财务指标」的扩展因子 1–8 默认权重为 0，对应列一并隐藏。取消隐藏可查看和编辑原列。'
     ])
+    hold=[s for s in STOCKS if s.get('val_partial') or s['price_status']=='估值缺失']
+    disagree=[s for s in STOCKS if s.get('valuation_disagreement')]
+    review_notes=[]
+    if hold:
+        review_notes += ['本期估值待复核：'+'、'.join(small(s) for s in hold)+'（列于行业名次末位、不占名额、不参与入选，估值分 f6 按 50 分计，输出区间与含溢价中性价留空；原始压力／中性／修复情景仅供复核）。','']
+    if disagree:
+        review_notes += ['本期估值分歧提示：'+'、'.join(small(s) for s in disagree)+'（现价达到中性价 1.5 倍以上但未触发待复核；保留低估值分，请结合正常化区间与情景假设判断）。','']
     if industry:
         first=lines.index('## 合理估值公式')
         last=lines.index('## 周期情景')
         lines[first:last]=[
             '## 估值情景与评分','',
-            '银行按五年剩余收益加终值估计，使用普通股净资产与 ROE。保险主估值采用内含价值乘目标 P/EV，剩余收益作交叉核对。','',
-            ('重资产周期企业用当前经营规模与可比经营利润率估计企业 FCFF，再扣净融资负债和少数股东权益。整车与养殖用跨周期扣非净利率。科技制造按八年收入与现金利润率估值。收费公路使用有限期折现。'
-             if DATA.get('forecast_revision') else '一般企业以当期与正常现金流为锚，按行业路径过渡五年。周期企业以多年度扣非和实际现金流水平校正，收费公路使用有限期折现。'),'',
-            '压力取高要求回报、低永续增长和较低现金流。修复采用另一端。含龙头溢价的中性价决定估值分。历史 PE/PB 保留为参照。','',
-            ('恒瑞与百济采用商业化 DCF 加管线组合 rNPV，九安采用金融资产调整净值加医疗主营，特变采用分部股权估值。专项参数由公告锚定、以可编辑情景表达。'
-             if DATA.get('special_valuation') else
-             '恒瑞仅列已上市产品和已知授权的部分价值，百济需逐项核对管线 rNPV，九安需核对金融资产及负债。缺少完整估值的公司保留行业评分，暂不参加总榜。'
-             if DATA.get('forecast_revision') else '百济神州需逐项核对管线 rNPV，九安医疗需核对金融资产及负债。缺少可信估值的公司保留行业评分，暂不参加总榜。'),'',
-            '龙头溢价要求至少三家可比同行、同花顺候选数据齐备且利润口径通过复核。年报及 TTM 对标最强同行均达两倍，溢价为 2% ×（年报倍数－1），最高 8%。','',
+            '每家企业用压力、中性、修复三种情景，价格区间取三种情景价格的最小与最大值。要求股权回报率为 r、终值增长率为 g；中性参数取 r、g 中点，压力情景取更高 r、更低 g 和较弱经营假设，修复情景取更低 r、更高 g 和改善后的经营假设。','',
+            '- 银行：股权价值＝当前普通股净资产＋五年超额回报现值＋终值现值，超额回报为期初净资产 ×（ROE − r）；三份年报 ROE 逐年走低且滚动 ROE 仍低于前两年时，常态 ROE 按 85% 滚动与 15% 最新年报加权；账面净资产按留存收益复利增长：B_t＝B_0×(1+b)^t，b＝min(20%，常态 ROE×留存率) 且不低于 g，留存率＝1−派息率（派息率缺失时 b＝g）。'+web(*PB),
+            '- 保险：以 2026 半年报内含价值（EV）× 目标 P/EV 0.55／0.75／0.95 倍作为压力／中性／修复三情景；剩余收益（ROE 与 ROE 锚）作交叉核对，不参与计分；ROE 锚为 TTM 与 2024 年起可比年报各半，最高为正 TTM ROE 的 1.10 倍。',
+            '- 化工、煤炭、航运、上游油气：以正常化营业利润率与当前业务规模估计企业 FCFF，按股权与债务以上的企业折现率折现，再扣净融资负债与少数股东权益；万华另用半年报产品毛利校验。',
+            '- 整车、养殖、综合炼化：起始实际现金率向“正常扣非率 × 现金转化率”过渡；商用车与零部件的常态率额外参考最近三年。',
+            '- 计算机设备、动力电池、器械、研发外包、电气设备：显式期八年，收入增长与现金利润率分开预测，后四年降低收入增速。',
+            '- 高速公路：核心路产按公告收费期至 2032-06-30 折现，其余路产按收入加权剩余期约 12 年；现金流为滚动经营现金流减维持性资本开支 12 亿元。',
+            '- 创新药：已商业化现金与未上市管线分开，未上市组合按阶段成功率、峰值销售、有限销售期及增量研发支出估 rNPV（恒瑞、百济）。',
+            '- 专项估值：九安为调整后的金融资产净值加医疗主营经营现值（金融资产分设折价，扣有息负债、递延税与少数权益）；特变电工按输变电、煤炭与煤电、新能源、黄金分部远期归母利润乘各自情景倍数后折现；藏格矿业为钾锂经营 FCFF 加巨龙铜业联营权益的有限期分红现值；海天、云南白药为经营现金流现值加调整后的超额流动资产（现金桥）；联影医疗的设备与装机后服务分开估计；其余行业按经营特征确定现金流起点、正常流量与前五年增长率。','',
+            '压力情景取高要求回报、低永续增长和较低现金流；修复情景采用另一端。含龙头溢价的中性价决定估值分；估值分＝50＋50×tanh〔ln（含核验溢价中性价／收盘）÷0.7〕。','',
+            '估值待复核：若模型股权价值≤0，或 A 股收盘价达到最乐观情景上限的 2 倍以上，视为估值分歧过大，标为「估值待复核」（val_partial）——列于行业名次末位、不占名额、不参与入选，估值分按 50 分中性占位、输出区间与含溢价中性价留空；原始压力／中性／修复情景与主要缺口保留供复核。现价为中性价 1.5 倍以上但未触发前项的，保留低估值分并提示估值分歧。仅被设置估值分上限（valuation_review_hold，未触发前项）的公司仍正常参与行业排名与入选。','',
+            *review_notes,
+            '历史校准只用于 PB/PE 口径、上市满五年且行业历史倍数样本不少于 2 个的公司：行业历史端点中位数按默认 25% 权重、以基本面同端价格的 60%–140% 为限混合；PS、FCF 与专项估值不混用历史倍数。历史分位、TTM 检查列与历史倍数冲突列保留为参照。','',
+            '龙头溢价：同一主营赛道至少三家有效可比公司，2025 年报归母扣非第一名为正数第二名的两倍时初步给 2%，按未舍入倍数每多 1 倍增加 2 个百分点，最高 8%；原前两名的 TTM 扣非再次满足正数与两倍差距后才计入估值，暂缓项见「龙头核验」。','',
         ]
     emit(Path(SUMMARY),lines)
 

@@ -149,6 +149,74 @@ class ForecastTest(unittest.TestCase):
         self.assertIn('核电', registry.for_sector('电力').inputs(
             by_code['003816.SZ'], profiles['电力'], data['asof'], False)[3])
 
+    def test_enterprise_normalization_is_bounded_and_documented(self):
+        data = load()
+        valuation_engines.prepare(data, CACHE)
+        by_code = {s['code']: s for s in data['stocks']}
+        for code in ('600160.SH', '600096.SH', '002601.SZ', '601088.SH'):
+            forecast = by_code[code]['forecast_inputs']
+            self.assertEqual(forecast['method'], 'enterprise', code)
+            self.assertIn('正常区间', forecast['note'])
+            self.assertEqual(len(forecast['normal_range']), 2, code)
+            five, ten, current = forecast['normal_five'], forecast['normal_ten'], forecast['normal_current']
+            expected = (.70 * five + .15 * ten + .15 * current if .6 * five <= current <= 1.6 * five
+                        else .80 * five + .20 * ten)
+            self.assertAlmostEqual(forecast['anchor'], expected, places=9, msg=code)
+        # 巨化当前 TTM 经营利润率约 20.6%，在 5 年正常区间之上：当前值不进入中枢。
+        giant = by_code['600160.SH']['forecast_inputs']
+        self.assertGreater(giant['normal_current'], 1.6 * giant['normal_five'])
+        self.assertAlmostEqual(giant['anchor'], .80 * giant['normal_five'] + .20 * giant['normal_ten'], places=9)
+
+    def test_ri_book_grows_with_retained_earnings(self):
+        data = load()
+        profiles = json.loads(PROFILES.read_text('utf8'))
+        stock = next(s for s in data['stocks'] if s['code'] == '600036.SH')
+        sector = stock['sector']
+        # 招行 ROE 高于折现率：留存越多，剩余收益价值越高。
+        low_payout = copy.deepcopy(stock)
+        low_payout['payout_proxy'] = 0.0
+        high_payout = copy.deepcopy(stock)
+        high_payout['payout_proxy'] = 0.9
+        base = copy.deepcopy(stock)
+        base_cases = industry_valuation.run_cases(base, profiles[sector], data['sectors'][sector],
+                                                  data['asof'], True)
+        rich = industry_valuation.run_cases(low_payout, profiles[sector], data['sectors'][sector],
+                                            data['asof'], True)
+        thin = industry_valuation.run_cases(high_payout, profiles[sector], data['sectors'][sector],
+                                            data['asof'], True)
+        self.assertGreater(rich[1], base_cases[1])
+        self.assertGreater(base_cases[1], thin[1])
+        self.assertAlmostEqual(base_cases[1], 54.80547534765835, delta=0.02)
+        # 兴业 ROE 低于折现率：留存反而毁灭价值，账面增长应压低估值。
+        low_roe = next(s for s in data['stocks'] if s['code'] == '601166.SH')
+        keep = copy.deepcopy(low_roe)
+        keep['payout_proxy'] = 0.0
+        pay = copy.deepcopy(low_roe)
+        pay['payout_proxy'] = 0.9
+        keep_cases = industry_valuation.run_cases(keep, profiles[low_roe['sector']],
+                                                  data['sectors'][low_roe['sector']], data['asof'], True)
+        pay_cases = industry_valuation.run_cases(pay, profiles[low_roe['sector']],
+                                                 data['sectors'][low_roe['sector']], data['asof'], True)
+        self.assertLess(keep_cases[1], pay_cases[1])
+
+    def test_extreme_disagreement_is_marked_review_only(self):
+        data = load()
+        profiles = json.loads(PROFILES.read_text('utf8'))
+        by_code = {s['code']: s for s in data['stocks']}
+        for code in ('600160.SH', '600143.SH', '300759.SZ', '600025.SH'):
+            stock = copy.deepcopy(by_code[code])
+            cases = industry_valuation.run_cases(stock, profiles[stock['sector']],
+                                                 data['sectors'][stock['sector']], data['asof'], True)
+            self.assertTrue(all(v is not None for v in cases), code)
+            self.assertTrue(stock.get('valuation_review_hold'), code)
+            self.assertTrue(stock.get('val_partial'), code)
+            self.assertIn('估值待复核', stock['val_note'], code)
+        for code in ('600096.SH', '600276.SH', '000538.SZ', '600377.SH'):
+            stock = copy.deepcopy(by_code[code])
+            industry_valuation.run_cases(stock, profiles[stock['sector']],
+                                         data['sectors'][stock['sector']], data['asof'], True)
+            self.assertFalse(stock.get('valuation_review_hold'), code)
+
     def test_cases_match_snapshot_for_representative_companies(self):
         data = load()
         by_code = {s['code']: s for s in data['stocks']}

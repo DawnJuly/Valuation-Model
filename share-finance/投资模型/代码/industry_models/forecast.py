@@ -69,15 +69,29 @@ def enterprise(env, adjust=None):
     equity = env.cash_or_debt('parent_holder_equity_total')
     minority = max(0, env.cash_or_debt('holder_equity_total') - equity) if env.cash_or_debt('holder_equity_total') else max(
         0, env.cash_or_debt('assets_total') - env.cash_or_debt('total_debt') - equity)
-    margin = env.center(1, 5)
+    five = env.center(1, 5)
     long = env.center(1, 10)
-    if margin is not None and long is not None:
-        margin = .8 * margin + .2 * long
-    note = '以现有收入规模和历史经营利润率估计周期中枢；企业价值扣净融资负债及少数股东权益'
+    current = env.ebit_margin
+    margin = five
+    range_note = ''
+    if five is not None and long is not None:
+        # 当前利润率落在 5 年正常区间 [0.6x, 1.6x] 内时，给当前 15% 权重吸收结构性变化；
+        # 超出区间视为周期峰值/谷值，不让当期污染中枢（仍用 5y/10y 的 80/20）。
+        if current is not None and .6 * five <= current <= 1.6 * five:
+            margin = .70 * five + .15 * long + .15 * current
+        else:
+            margin = .80 * five + .20 * long
+        low, high = min(five, long), max(five, long)
+        shown = '—' if current is None else f'{current:.1%}'
+        range_note = (f'；当前 TTM 经营利润率 {shown}，5 年中位 {five:.1%}、10 年中位 {long:.1%}，'
+                      f'正常区间 {low:.1%}–{high:.1%}，锚 {margin:.1%}')
+    note = '以现有收入规模和历史经营利润率估计周期中枢；企业价值扣净融资负债及少数股东权益' + range_note
     source = None
     if adjust is not None:
         margin, note, source = adjust(margin, env.ebit_margin, env.revenue)
     forecast = {'revenue': env.revenue, 'method': 'enterprise', 'begin': env.ebit_margin, 'anchor': margin,
+                'normal_five': five, 'normal_ten': long, 'normal_current': current,
+                'normal_range': [min(five, long), max(five, long)] if five is not None and long is not None else None,
                 'bridge': current_loan - surplus + minority,
                 'secondary': bounded(env.revenue * (margin or 0) * .75 / max(1, equity + current_loan - surplus + minority), .065, .28),
                 'tax': .25, 'note': note}
