@@ -149,6 +149,27 @@ class WorkbookLayoutTest(unittest.TestCase):
         self.assertIn('含联营权益 19.42 元/股', note)
         self.assertIn('超出可解释范围', note)
 
+    def test_formula_length_within_excel_limit(self):
+        # Excel rejects workbooks containing a formula longer than 8,192
+        # characters; the published file must stay comfortably below the cap.
+        book = load_workbook(WORKBOOK, data_only=False, read_only=True)
+        over, longest = [], 0
+        for sheet in book.worksheets:
+            for row in sheet.iter_rows():
+                for cell in row:
+                    value = cell.value
+                    if isinstance(value, str) and value.startswith('='):
+                        length = len(value) - 1
+                        longest = max(longest, length)
+                        if length > 8192:
+                            over.append((sheet.title, cell.coordinate, length))
+        book.close()
+        self.assertEqual(over, [])
+        self.assertLess(longest, 8192)
+        headers = [cell.value for cell in self.book['计算底稿'][7]]
+        self.assertIn('现价隐含正常营业利润率（辅助）', headers)
+        self.assertIn('反向估值可行性（辅助）', headers)
+
     def test_extension_factor_columns_are_hidden(self):
         for name in ('行业排名', '财务指标'):
             sheet = self.book[name]

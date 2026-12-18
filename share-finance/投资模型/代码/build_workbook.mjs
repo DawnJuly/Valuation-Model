@@ -599,7 +599,8 @@ const rankCols=[
 const historyKeys=['first','histn','pe_n','pb_n','pe25','pe75','pb25','pb75','early_n'];
 rankCols.push(...historyKeys.map(k=>metrics.find(m=>m[0]===k)));
 rankCols.push(['price_status','估值状态',98],['full_rank','全样本名次',100,'integer'],['selection_reason','名额核对',113],
-  ['score_base','基础分',82,'num'],['bonus','十年加分',82,'num'],['penalty','风险扣分',82,'num'],['risk_note','扣分依据',230],['ah_bonus','A/H相对价值加分',120,'num']);
+  ['score_base','基础分',82,'num'],['bonus','十年加分',82,'num'],['penalty','风险扣分',82,'num'],['risk_note','扣分依据',230],['ah_bonus','A/H相对价值加分',120,'num'],
+  ['rev_margin','现价隐含正常营业利润率（辅助）',120,'pct2'],['rev_label','反向估值可行性（辅助）',160]);
 const rk=rankCols.map(x=>x[0]);
 const rank=page("计算底稿","公司评分及历史估值来源",[
  "这一页保留公式及月度数据，供行业排名、行业估值与投资优先级引用。"
@@ -774,19 +775,33 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       tests.push(v("price")+">0",v("forecastReturn")+">MAX("+h+","+growth+")",
         v("forecastTax")+">=0",v("forecastTax")+"<1");
       const implied=`(${v("price")}-(${intercept}))/((${atOne})-(${intercept}))`;
+      // Keep the reverse margin and its feasibility label in helper cells on the
+      // hidden calculation sheet. Excel caps formulas at 8,192 characters; the
+      // DCF is affine in the mature margin, so repeating it inside one note
+      // formula (several times for the label checks) would exceed that limit.
+      const hm=source("计算底稿",rk,"rev_margin",row), hl=source("计算底稿",rk,"rev_label",row);
+      // v() returns bare 企业估值 cells for use on the valuation sheet. The helper
+      // cells live on 计算底稿, so qualify every bare reference before writing them.
+      const qualify=s=>{
+        const tokens=vk.map(k=>cell(vk,k,row)).sort((a,b)=>b.length-a.length);
+        return s.replace(new RegExp("(^|[^A-Za-z0-9_!'])("+tokens.join("|")+")(?![0-9A-Za-z_])","g"),"$1'企业估值'!$2");
+      };
       // Feasibility labels. A margin above 100% (or far above both the current
       // normal margin and 2x it) means the operating assets cannot justify the
       // price under the model; a zero/negative result means even a zero margin
       // already covers the price. Rounding at 4 decimals keeps the displayed
       // "100.00%" / "0.00%" consistent with its label.
-      const shown=`ROUND(${implied},4)`;
-      const label=`IF(${shown}>=1,"超出可解释范围：>100%，经营资产不足以支撑现价；",IF(${shown}<=0,"不可实现：零利润率下估值已不低于现价；",IF(AND(${shown}>=2*${normal},${shown}-${normal}>=0.1),"超出正常可实现范围：为当前正常利润率的 "&TEXT(${implied}/${normal},"0.0")&" 倍，经营资产不足以支撑现价；",IF(${shown}<0.02,"极低：市场隐含盈利能力接近盈亏平衡；",""))))`;
+      const shown=`ROUND(${hm},4)`;
+      const label=`IF(${shown}>=1,"超出可解释范围：>100%，经营资产不足以支撑现价；",IF(${shown}<=0,"不可实现：零利润率下估值已不低于现价；",IF(AND(${shown}>=2*${normal},${shown}-${normal}>=0.1),"超出正常可实现范围：为当前正常利润率的 "&TEXT(${hm}/${normal},"0.0")&" 倍，经营资产不足以支撑现价；",IF(${shown}<0.02,"极低：市场隐含盈利能力接近盈亏平衡；",""))))`;
       const premium=v("premium");
       const premiumNote=`IF(ISNUMBER(${premium}),IF(${premium}>0,"；本行溢价 "&TEXT(${premium},"0.00%")&" 未计入",""),"")`;
       const nonOperating=stock.forecast_inputs.associate
         ? `"；含联营权益 "&TEXT(${v("associatePV1")},"0.00")&" 元/股，其他非经营资产仅计超额现金"`
         : `"；非经营资产仅计超额现金，其余未计"`;
-      return `=IFERROR(IF(AND(${tests.join(",")}),"现价隐含正常营业利润率 "&TEXT(${implied},"0.00%")&"（"&${label}&"未加龙头溢价"&${premiumNote}&"；当前正常利润率 "&TEXT(${normal},"0.00%")&${nonOperating}&"）","反推条件不足"),"反推条件不足")`;
+      const marginFormula=`=IFERROR(IF(AND(${qualify(tests.join(","))}),${qualify(implied)},""),"")`;
+      const labelFormula=`=IFERROR(IF(ISNUMBER(${hm}),${qualify(label)},""),"")`;
+      const noteFormula=`=IFERROR(IF(ISNUMBER(${hm}),"现价隐含正常营业利润率 "&TEXT(${hm},"0.00%")&"（"&${hl}&"未加龙头溢价"&${premiumNote}&"；当前正常利润率 "&TEXT(${normal},"0.00%")&${nonOperating}&"）","反推条件不足"),"反推条件不足")`;
+      return {margin:marginFormula,label:labelFormula,note:noteFormula};
     }
     if(terminalOnly) tests.push(total+">0");
   }else if(method.family==="roy"){
@@ -1413,7 +1428,11 @@ function compactParameters(sheet, columns, rowCount) {
     const r=rowsStart+offset;
     const lines=[];
     if(sheet===val && industry && stocks[offset].forecast_inputs?.method==="enterprise"){
-      lines.push({formulas:[scenarioFormula(stocks[offset],r,1,false,true).slice(1)],length:110});
+      const rev=scenarioFormula(stocks[offset],r,1,false,true);
+      if(rev && typeof rev==="object"){
+        box(rank,r,1+rk.indexOf('rev_margin'),1,2).formulas=[[rev.margin,rev.label]];
+        lines.push({formulas:[rev.note.slice(1)],length:110});
+      }else lines.push({formulas:[rev.slice(1)],length:110});
     }
     if(!fields.length && !lines.length) return;
     let link;
