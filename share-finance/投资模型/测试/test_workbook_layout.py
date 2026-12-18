@@ -1,3 +1,6 @@
+import json
+import re
+import sys
 import unittest
 from pathlib import Path
 
@@ -6,6 +9,9 @@ from openpyxl.utils import get_column_letter
 
 REPO = Path(__file__).resolve().parents[3]
 WORKBOOK = REPO / '投资优先级与估值模型.xlsx'
+PACKAGE = REPO / 'share-finance/投资模型'
+sys.path.insert(0, str(PACKAGE / '代码'))
+from valuation_engines import cases_for
 COMPACTED = ('行业排名', '行业估值', '企业估值', '财务指标')
 NOTED = ('行业估值', '企业估值', '财务指标')
 
@@ -56,6 +62,26 @@ class WorkbookLayoutTest(unittest.TestCase):
                     '权重', '行业周期展望', '公司周期评分', '公司护城河评分', '龙头核验',
                     '财务指标', '数据核验', '来源', '计算底稿']
         self.assertEqual(self.book.sheetnames, expected)
+
+    def test_market_margin_brackets_observed_price_at_note_precision(self):
+        data = json.loads((PACKAGE / '数据/model.json').read_text('utf8'))
+        sheet = self.book['企业估值']
+        notes = next(c.column for c in sheet[7] if c.value == '专项备注')
+        for i, stock in enumerate(data['stocks'], 8):
+            forecast = stock.get('forecast_inputs') or {}
+            if forecast.get('method') != 'enterprise':
+                continue
+            match = re.search(r'现价隐含正常营业利润率 (-?[\d.]+)%', sheet.cell(i, notes).value or '')
+            self.assertIsNotNone(match, stock['code'])
+            margin = float(match.group(1)) / 100
+            # Rounding to two percentage decimals yields half a basis point either side.
+            prices = []
+            for bound in (margin - .00005001, margin + .00005001):
+                stock['forecast_inputs'] = dict(forecast, anchor=bound)
+                prices.append(cases_for(stock, data['industry_valuation'][stock['sector']],
+                                        data['sectors'][stock['sector']])[1])
+            self.assertLessEqual(prices[0], stock['price'], stock['code'])
+            self.assertGreaterEqual(prices[1], stock['price'], stock['code'])
 
     def test_extension_factor_columns_are_hidden(self):
         for name in ('行业排名', '财务指标'):

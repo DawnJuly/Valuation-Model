@@ -8,7 +8,7 @@
 | 投资排名与估值 | [总榜](投资优先级汇总.md) · [行业分析](sub-industries/护城河与估值分析.md) |
 | 三年价格预测：口径、回测与误差边界 | [三年预测检验](share-finance/投资模型/说明/三年预测检验.md) |
 | 逐笔回放、当前预测与行情 | [回测](share-finance/投资模型/数据/三年价格回测.csv) · [预测](share-finance/投资模型/数据/三年价格预测.csv) · [后复权收盘](share-finance/投资模型/数据/腾讯后复权月收盘.csv) |
-| A/H 与三年预测研究 | [A/H 折价研究](share-finance/投资模型/研究/A-H折价研究.md) · [三年预测实验](share-finance/投资模型/研究/三年预测实验.md) · [研究档案](share-finance/投资模型/研究/README.md) |
+| A/H 与三年预测研究 | [A/H 折价研究](share-finance/投资模型/研究/A-H折价研究.md) · [预测检验及39个赛道研报](share-finance/投资模型/说明/三年预测检验.md) · [研究档案](share-finance/投资模型/研究/README.md) |
 | 模型定义 | [模型说明](share-finance/投资模型/说明/模型说明.md) · [数据字典](share-finance/投资模型/说明/数据字典.md) |
 | 采集与归档 | [归档目录](财报归档/README.md) · [公告清单](采集清单.csv) · [采集程序](share-finance/财报采集/代码/) |
 

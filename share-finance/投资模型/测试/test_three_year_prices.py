@@ -4,8 +4,8 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / '代码'))
-from three_year_prices import (DEFAULT_Q10, DEFAULT_Q90, band, evaluate, month, oracle,
-                               quantile)
+from three_year_prices import (DEFAULT_Q10, DEFAULT_Q90, band, evaluate, month, earnings_yield,
+                               quantile, track_multiple)
 
 
 def quarter_ends(start_year, end_year):
@@ -21,6 +21,15 @@ def case(logret, target_m, track='样本'):
 
 
 class ThreeYearTest(unittest.TestCase):
+    def test_hfq_loss_weights_high_price_origins(self):
+        rows = [
+            {'code':'A','target':'2021-12-31','adjusted':10,'actual_hfq':30},
+            {'code':'B','target':'2022-12-30','adjusted':10,'actual_hfq':20},
+            {'code':'A','target':'2023-12-29','adjusted':40,'actual_hfq':32},
+        ]
+        self.assertEqual(track_multiple(rows[:2]), 1)
+        self.assertAlmostEqual(track_multiple(rows), .8)
+
     def test_quantile_linear_interpolation(self):
         self.assertAlmostEqual(quantile([0, 10], .1), 1.0)
         self.assertAlmostEqual(quantile([1, 2, 3, 4], .5), 2.5)
@@ -89,15 +98,18 @@ class ThreeYearTest(unittest.TestCase):
         self.assertAlmostEqual(live[12], 1.05 ** 12 - 1, places=6)  # 区间收益为简单收益
         self.assertEqual(live[14:], ['零漂移+历史区间', '全样本'])
 
-    def test_oracle_uses_group_median_return(self):
-        raw = [
-            {'track': 'A', 'origin': '2020-03-31', 'code': 'X', 'spot': 10.0, 'realized': 12.0, 'ret': 0.2},
-            {'track': 'A', 'origin': '2020-03-31', 'code': 'Y', 'spot': 20.0, 'realized': 24.0, 'ret': 0.2},
-            {'track': 'B', 'origin': '2020-06-30', 'code': 'X', 'spot': 10.0, 'realized': 8.0, 'ret': -0.2},
-        ]
-        by_track_origin, by_stock = oracle(raw)
-        self.assertAlmostEqual(by_track_origin, 0.0)
-        self.assertAlmostEqual(by_stock, 4 / 3)  # X 的两个起点收益相反，逐股中位收益为 0，误差 2+2 元
+    def test_candidate_uses_only_disclosed_months_and_correct_price_units(self):
+        def row(day, pe, notice):
+            return ['TEST', '样本', day, 10, None, pe, None, None, None, notice]
+        history = [row(f'2019-{m:02}-28', 20, '2018-10-30') for m in range(1, 13)]
+        history += [row('2020-01-30', 2, '2020-04-30'), row('2020-06-30', 1, '2019-12-30')]
+        self.assertEqual(earnings_yield(history, '2020-03-31'), (.05, 12))
+        self.assertEqual(earnings_yield(history[1:], '2020-03-31'), (None, 11))
+        quotes = {'TEST': {'2019-12-28': 100, '2022-12-30': 130}}
+        data = {'history':history,'asof':'2023-01-31','stocks':[{'code':'TEST','track':'样本'}]}
+        _, cases, _ = evaluate(data, quotes)
+        self.assertAlmostEqual(cases[0][18], 115)
+        self.assertAlmostEqual(cases[0][19], 15)
 
 
 if __name__ == '__main__':

@@ -668,7 +668,7 @@ function pipelinePV(stock,v,rate,position){
   const costs=`(.5/(1+${rate})+.3/(1+${rate})^2+.2/(1+${rate})^3)`;
   return `(${v("pipePeak")}*${[.55,1,1.5][position]}*${v("pipeMargin")}*${probability}*(${factors})-${v("pipeCost")}*${costs})`;
 }
-function scenarioFormula(stock,row,position,terminalOnly=false){
+function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=false){
   if(stock.val_start===null||stock.val_normal===null) return '=""';
   const method=industry[stock.sector], sr=sectorRows.get(stock.sector);
   const a=k=>source("行业估值",sk,k,sr), v=k=>cell(vk,k,row);
@@ -720,7 +720,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false){
       bridge=`(-${v("forecastCash")}-${v("forecastLicense")}/(1+${rate}))`;
     }else{
       tests.push(revenue+">0");
-      const end=`(${normal}*(1+${adjustment}))`;
+      const end=reverseMargin?"__MARGIN__":`(${normal}*(1+${adjustment}))`;
       if(pathway==="cash_bridge"){
         tests.push("ISNUMBER("+v("bridgeNet")+")");
         const start=`${revenue}*${initial}`, target=`(${revenue}*${end}*(1+${h})^5)`;
@@ -767,6 +767,15 @@ function scenarioFormula(stock,row,position,terminalOnly=false){
       tests.push("ISNUMBER("+associate+")");
     }
     value=terminalOnly?`${terminal}/${total}`:`(${total}-${bridge})/${shares}+${associate}`;
+    if(reverseMargin){
+      // The enterprise DCF is affine in its mature margin before the equity floor.
+      const intercept=value.replaceAll("__MARGIN__","0");
+      const atOne=value.replaceAll("__MARGIN__","1");
+      tests.push(v("price")+">0",v("forecastReturn")+">MAX("+h+","+growth+")",
+        v("forecastTax")+">=0",v("forecastTax")+"<1");
+      const implied=`(${v("price")}-(${intercept}))/((${atOne})-(${intercept}))`;
+      return `=IFERROR(IF(AND(${tests.join(",")}),"现价隐含正常营业利润率 "&TEXT(${implied},"0.00%"),"反推条件不足"),"反推条件不足")`;
+    }
     if(terminalOnly) tests.push(total+">0");
   }else if(method.family==="roy"){
     if(terminalOnly) return '=""';
@@ -1107,8 +1116,8 @@ function rawSheet(name,title,notes,cols,records,options={}) {
 }
 if (data.three_year_prices?.length) {
   rawSheet("三年价格预测", "三年后复权收盘预测（研究）", [
-    "点预测为起点价零漂移；区间为起点价×exp(历史10%–90%对数收益)，只用到期早于起点的样本，同赛道不足30笔回退全样本或默认区间。",
-    "三年10倍（+900%）在样本中属极端尾部，不是可预测中枢；整体回测未达十分之一误差目标，本页独立于投资排名。"
+    "点预测等于起点价。区间使用预测月之前到期的全样本三年对数收益分位数，不足30笔时采用默认区间。",
+    "验收比较三年后复权股价的平均绝对误差。零漂移及候选模型的逐笔对照见三年价格回测.csv，本页独立于投资排名。"
   ], [
     ["code","证券代码",112], ["name","公司",112], ["track","赛道",133], ["date","预测起点",115],
     ["spot","起点收盘 元",117,"money"], ["adjusted","起点后复权价",135,"money"],
@@ -1358,9 +1367,10 @@ function compactParameters(sheet, columns, rowCount) {
   columns.forEach((spec,i)=>{
     if(records.filter(row=>present(row[i])).length<=5) sparse.push(i);
   });
-  if(!sparse.length) return;
+  const hasMarketNotes=sheet===val && industry && stocks.some(s=>s.forecast_inputs?.method==="enterprise");
+  if(!sparse.length && !hasMarketNotes) return;
   compactLayout.hidden[sheet.name]=sparse.map(i=>i+2);
-  if(!records.some(row=>sparse.some(i=>present(row[i])))) return;
+  if(!hasMarketNotes && !records.some(row=>sparse.some(i=>present(row[i])))) return;
   const noteColumn=columns.length+1;
   const header=box(sheet,7,noteColumn,1,1);
   header.values=[["专项备注"]];
@@ -1371,9 +1381,12 @@ function compactParameters(sheet, columns, rowCount) {
   const noteCells=[];
   records.forEach((row,offset)=>{
     const fields=sparse.filter(i=>present(row[i]));
-    if(!fields.length) return;
     const r=rowsStart+offset;
     const lines=[];
+    if(sheet===val && industry && stocks[offset].forecast_inputs?.method==="enterprise"){
+      lines.push({formulas:[scenarioFormula(stocks[offset],r,1,false,true).slice(1)],length:32});
+    }
+    if(!fields.length && !lines.length) return;
     let link;
     for(let pos=0;pos<fields.length;pos++){
       const i=fields[pos];
