@@ -25,12 +25,11 @@ desktop.ini
 output*/
 
 # 采集缓存只留在本机；重算/重放需要时从本地缓存取或重新采集
-/share-finance/数据/采集缓存/
+/采集/数据/采集缓存/
 
 # 财报和公告 PDF 按扩展名忽略，覆盖大写和混合大小写。
 *.[pP][dD][fF]
 /财报归档/*
-!/财报归档/README.md
 **/年内财务环比.xlsx
 **/逐年财务同比.xlsx
 **/历史披露版本/
@@ -41,3 +40,6 @@ output*/
 /sub-industries/*/*
 !/sub-industries/*/护城河与估值分析.md
 !/sub-industries/*/README.md
+
+# 本地工作区（计划、草稿与临时脚本），不随仓库发布
+/work/
