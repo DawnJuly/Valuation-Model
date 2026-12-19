@@ -20,7 +20,7 @@ def scenarios(data):
         ('龙头溢价归零', (), 'premium'),
         ('PE仅用TTM扣非', (), 'earnings'),
         ('ROE评分统一22%上限', (), 'roe'),
-        ('最低分改为60', (), 'threshold'),
+        ('最低分改为65', (), 'threshold'),
     ]
     if data.get('review_policy'):
         configs=[item if item[0]!='护城河权重归零' else ('护城河中性化',(), 'moat_neutral') for item in configs]
@@ -45,7 +45,7 @@ def scenarios(data):
                 if scenario['sectors'][stock['sector']][0] == 'PE':
                     stock['anchor_profit'] = stock['adj']
         if adjustment == 'threshold':
-            scenario['selection']['min_score'] = 60
+            scenario['selection']['min_score'] = 65
         if adjustment == 'roe':
             for stock in scenario['stocks']:
                 roe=stock.get('roe_anchor',stock['roe5'])
@@ -355,7 +355,7 @@ def ah_section():
     shown=[row for row in rows if row[9]<=-0.03 or row[15]>0]
     lines=['## A/H 折价与相对价值加分','',
         '同一发行人的 A/H 价差只用于判断 A 股相对 H 股的收敛，不构成 A 股绝对收益信号。2022–2025 年样本中，折价组（≤−3%）的 A 股三年后复权总收益均值 31.75%，低于非折价组 38.86%；24 个月为 21.77% 对 26.93%，12 个月为 5.69% 对 11.75%。同口径 A 价对 H 价三年为 +13.19 个百分点、22/26 笔为正；期间 H 价 −5.71%、A 价 +7.48%，收敛主要来自 H 股跑输。因此不对折价整体加分。','',
-        f'当前 {len(rows)} 对：{counts}。仅当折价≤−3% 且 A 股收盘低于含龙头溢价的中性价时，按幅度给排序加 1 分（−5%＜折价≤−3%）或 2 分（≤−5%），上限 2 分；不加进入选资格，也不改变 55 分门槛。A 股已高于中性价时不加分。当前加分：'+('、'.join(bonuses) if bonuses else '无')+'。','']
+        f'当前 {len(rows)} 对：{counts}。仅当折价≤−3% 且 A 股收盘低于含龙头溢价的中性价时，按幅度给排序加 1 分（−5%＜折价≤−3%）或 2 分（≤−5%），上限 2 分；不加进入选资格，也不改变 {SELECTION["min_score"]} 分门槛。A 股已高于中性价时不加分。当前加分：'+('、'.join(bonuses) if bonuses else '无')+'。','']
     if shown:
         table(['公司','A股收盘 元','H股收盘 港元','H股折合人民币 元','A/H 折价','三年分位','含溢价中性价 元','收盘低于中性价','档位','排序加分'],
               ([small(by_code[row[0]]) if row[0] in by_code else row[1],n(row[5]),n(row[6]),n(row[8]),p(row[9],2),
@@ -423,6 +423,12 @@ def summary():
           ([s['global_rank'],small(s),s['sector'],s['rank'],n(s['score'],2),n(s['price'])+' / '+interval(s['fair_plo'],s['fair_phi']),
             p(s['val_central_final']/s['price']-1) if s.get('val_central_final') is not None else '—',
             s['price_status'],f"{p(s['pe_pos'])} / {p(s['pb_pos'])}",p(s['div_yield'])] for s in chosen),lines)
+    valued=sorted([s for s in STOCKS if s.get('val_central_final') is not None and s.get('price')],key=lambda s:(-(s['val_central_final']/s['price']-1),s['code']))
+    lines.extend(['## 估值余量排序（全样本）','',
+        f'按含龙头溢价中性价 ÷ 收盘 − 1 降序，覆盖全部 {len(valued)} 家可估值公司（研究池内外均列）；余量为正表示现价低于中性价。该排序只用价格位置，不含质量、护城河、成长与周期分；综合分名次为全样本 full_rank。',''])
+    table(['估值次序','公司','行业','综合分名次','收盘','中性价','中性价余量','估值状态'],
+          ([i,small(s),s['sector'],s.get('full_rank','—'),n(s['price']),n(s['val_central_final']),p(s['val_central_final']/s['price']-1),s['price_status']]
+           for i,s in enumerate(valued,1)),lines)
     lines.extend(['## 投资前复核','',
         '本报告是单日快照。历史估值分位使用当下样本及可找回的行情和财报，不能据此推算策略收益。检验筛选规则时，应按历史披露版本和当期可交易证券滚动建池，覆盖退市样本，计入交易成本并验证样本外结果。 '+
         web('CFA Institute 回测方法', 'https://www.cfainstitute.org/insights/professional-learning/refresher-readings/2026/backtesting-and-simulation'),

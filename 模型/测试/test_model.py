@@ -819,6 +819,7 @@ class ReportTest(unittest.TestCase):
             summary = (Path(tmp) / '投资优先级汇总.md').read_text('utf8')
             self.assertIn('当前快照敏感性检验', summary)
             self.assertIn('26 个行业估值与入选', summary)
+            self.assertIn('估值余量排序（全样本）', summary)
 
 
 # ===== merged from cross listing =====
@@ -898,7 +899,8 @@ class CurrentSnapshotTest(unittest.TestCase):
         self.assertEqual(self.stocks['300750.SZ']['ah_bonus'], 2.0)
         self.assertEqual(self.stocks['600036.SH']['ah_bonus'], 0.0)
         self.assertEqual(self.stocks['603259.SH']['ah_bonus'], 0.0)
-        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 52)
+        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 40)
+        self.assertEqual(self.model['selection']['min_score'], 60)
 
 
 # ===== merged from three-year prices =====
