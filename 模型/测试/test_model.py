@@ -582,7 +582,14 @@ class ForecastTest(unittest.TestCase):
                                             data['asof'], True)
         self.assertGreater(rich[1], base_cases[1])
         self.assertGreater(base_cases[1], thin[1])
-        self.assertAlmostEqual(base_cases[1], 54.80547534765835, delta=0.02)
+        full = dict(stock, payout_proxy=1.0)
+        actual = industry_valuation.run_cases(full, profiles[sector], data['sectors'][sector], data['asof'], True)[1]
+        _, low, high, g_low, g_high, *_ = data['sectors'][sector]
+        r, g = (low + high) / 2, (g_low + g_high) / 2
+        start, target = full['val_start'], full['val_normal']
+        explicit = sum((start + (target - start) * t / 5 - r) / (1 + r)**t for t in range(1, 6))
+        expected = full['bps'] * (1 + explicit + (target-r) / (r-g) / (1+r)**5)
+        self.assertAlmostEqual(actual, expected)
         # 兴业 ROE 低于折现率：留存反而毁灭价值，账面增长应压低估值。
         low_roe = next(s for s in data['stocks'] if s['code'] == '601166.SH')
         keep = copy.deepcopy(low_roe)
@@ -790,7 +797,7 @@ class ReportTest(unittest.TestCase):
         data = load()
         with tempfile.TemporaryDirectory() as tmp:
             generate_reports.generate(data, tmp)
-            out = Path(tmp) / 'sub-industries'
+            out = Path(tmp) / '行业报告'
             report = (out / '护城河与估值分析.md').read_text('utf8')
             sections = report.split('<a id="sector-')[1:]
             texts = dict(part.split('"></a>', 1) for part in sections)

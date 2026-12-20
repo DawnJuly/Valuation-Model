@@ -68,16 +68,14 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             if not positive(book):
                 return [None] * 3
             target = max(0, normal + adjustment)
-            # 账面价值按可持续留存增长，而非外生永续增长率：B_t = B_0*(1+b)^t。
-            # 银行/保险 ROE 高于 r 且派息率约三成时，若只按 g=2% 增长账面，
-            # 会系统性低估留存复利（剩余收益的价值驱动被漏掉）。
             payout = stock.get('payout_proxy')
             retention = 0 if payout is None else max(0, min(1, 1 - payout))
-            book_growth = max(terminal_growth, min(.20, target * retention))
-            explicit = sum((start + (target - start) * year / YEARS - rate) * book
-                           * (1 + book_growth) ** (year - 1) / (1 + rate) ** year
-                           for year in range(1, YEARS + 1))
-            book_end = book * (1 + book_growth) ** YEARS
+            book_end = book
+            explicit = 0.0
+            for year in range(1, YEARS + 1):
+                roe = start + (target - start) * year / YEARS
+                explicit += (roe - rate) * book_end / (1 + rate) ** year
+                book_end *= 1 + roe * retention
             terminal = (target - rate) * book_end / (rate - terminal_growth) / (1 + rate) ** YEARS
             value = book + explicit + terminal
             ri_cases.append(max(0, value))

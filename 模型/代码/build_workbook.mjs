@@ -823,14 +823,16 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
     }else{
       const book=f("bps"), target="MAX(0,"+normal+"+"+adjustment+")";
       const payout=f("payout_proxy");
-      // Book value compounds at sustainable retained growth, matching
-      // industry_valuation.py: b = max(g, min(20%, target ROE x retention)).
-      // Missing payout is treated as full distribution (b = g), not zero payout.
       const retention="IF(ISNUMBER("+payout+"),MAX(0,MIN(1,1-"+payout+")),0)";
-      const bookGrowth="MAX("+growth+",MIN(0.2,"+target+"*"+retention+"))";
       tests.push(book+">0");
-      const excess=[1,2,3,4,5].map(t=>`(${initial}+(${target}-${initial})*${t}/5-${rate})*(1+${bookGrowth})^${t-1}/(1+${rate})^${t}`);
-      const terminal=`(${target}-${rate})*(1+${bookGrowth})^5/(${rate}-${growth})/(1+${rate})^5`;
+      let opening = "1";
+      const excess = [];
+      for (let t = 1; t <= 5; t++) {
+        const roe = `(${initial}+(${target}-${initial})*${t}/5)`;
+        excess.push(`(${roe}-${rate})*${opening}/(1+${rate})^${t}`);
+        opening += `*(1+${roe}*${retention})`;
+      }
+      const terminal=`(${target}-${rate})*${opening}/(${rate}-${growth})/(1+${rate})^5`;
       value=`${book}*(1+${excess.join("+")}+${terminal})`;
     }
   }else if(method.family==="toll"){

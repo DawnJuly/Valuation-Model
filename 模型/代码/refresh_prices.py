@@ -336,7 +336,7 @@ def main():
         from history import reprice, update_insurance
         ths=json.loads(args.ths.read_text(encoding='utf-8'))
         selected=reprice(d,ths,PACKAGE.parent/'采集/数据/采集缓存/finance/ths',
-                         PACKAGE.parent/'采集清单.csv',market,dividends,preserve_history=True)
+                         PACKAGE.parent/'采集/数据/采集清单.csv',market,dividends,preserve_history=True)
         if args.insurance:
             if not d.get('review_policy'):
                 parser.error('先升级到支持寿险口径的版本再更新偿付率。')

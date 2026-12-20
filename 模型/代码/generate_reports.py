@@ -81,7 +81,7 @@ def industry_quota(count):
                else math.ceil(count*SELECTION['ratio']))
     return min(count,SELECTION['cap'],requested)
 TITLE='护城河与估值分析.md'
-SUB_INDUSTRIES = Path('sub-industries')
+SUB_INDUSTRIES = Path('行业报告')
 EXCEL='投资优先级与估值模型.xlsx'
 SUMMARY='投资优先级汇总.md'
 SOURCES=(
@@ -207,7 +207,7 @@ def sector_report(ind, ctx):
         if disagree:
             lines.extend(['', f'估值分歧提示：{"、".join(small(s) for s in disagree)} 现价达到中性价 1.5 倍以上但未触发待复核条件，保留低估值分，请结合正常化区间与情景假设判断。'])
         if ind=='银行':
-            lines.extend(['', '银行账面净资产按留存收益复利增长：B_t＝B_0×(1+b)^t，b＝min(20%，常态 ROE×留存率) 且不低于 g，留存率＝1−派息率（派息率缺失时 b＝g）。'])
+            lines.extend(['', '银行账面净资产按留存收益复利增长：B_t＝B_(t−1)×(1＋当年 ROE×留存率)，留存率＝1−派息率（派息率缺失时按零留存估算）。'])
         high_terminal=[s['name'] for s in items if s.get('terminal_share_hi') is not None and s['terminal_share_hi']>.75]
         if high_terminal:
             lines.extend(['', f'高情景终值占比超过 75% 的公司：{"、".join(high_terminal)}。终值对永续增长率与折现率高度敏感，应结合 r/g 敏感性复核；该比例不参与计分。',''])
@@ -284,7 +284,7 @@ def sector_report(ind, ctx):
                   f'{ind}的护城河线索包括{moat}。结合近三年资本回报、现金与金融资本缓冲验证。{risk} '+web(*MOAT),'',
                   f'周期层跟踪{focus}。近期财报景气结合单季扣非同比和累计扣非两年 CAGR。 '+web(*WAVE),''])
     table(['公司','线索范围','研究假设及需要核对的项目','归档财报'],
-          ([small(s),s['moat_evidence_type'],s['moat'],web('财报公告', s['pdf']) if s.get('pdf') else local('查询采集清单', '../采集清单.csv')] for s in items),lines)
+          ([small(s),s['moat_evidence_type'],s['moat'],web('财报公告', s['pdf']) if s.get('pdf') else local('查询采集清单', '../采集/数据/采集清单.csv')] for s in items),lines)
     verified=[s['moat_report'] for s in items if s.get('moat_report')]
     if verified:
         table(['公司','年报证据维度','披露事实','判断边界','出处'],
@@ -530,7 +530,7 @@ def summary():
         lines[first:last]=[
             '## 估值情景与评分','',
             '每家企业用压力、中性、修复三种情景，价格区间取三种情景价格的最小与最大值。要求股权回报率为 r、终值增长率为 g；中性参数取 r、g 中点，压力情景取更高 r、更低 g 和较弱经营假设，修复情景取更低 r、更高 g 和改善后的经营假设。','',
-            '- 银行：股权价值＝当前普通股净资产＋五年超额回报现值＋终值现值，超额回报为期初净资产 ×（ROE − r）；三份年报 ROE 逐年走低且滚动 ROE 仍低于前两年时，常态 ROE 按 85% 滚动与 15% 最新年报加权；账面净资产按留存收益复利增长：B_t＝B_0×(1+b)^t，b＝min(20%，常态 ROE×留存率) 且不低于 g，留存率＝1−派息率（派息率缺失时 b＝g）。'+web(*PB),
+            '- 银行：股权价值＝当前普通股净资产＋五年超额回报现值＋终值现值，超额回报为期初净资产 ×（ROE − r）；三份年报 ROE 逐年走低且滚动 ROE 仍低于前两年时，常态 ROE 按 85% 滚动与 15% 最新年报加权；账面净资产按留存收益复利增长：B_t＝B_(t−1)×(1＋当年 ROE×留存率)，留存率＝1−派息率（派息率缺失时按零留存估算）。'+web(*PB),
             '- 保险：以 2026 半年报内含价值（EV）× 目标 P/EV 0.55／0.75／0.95 倍作为压力／中性／修复三情景；剩余收益（ROE 与 ROE 锚）作交叉核对，不参与计分；ROE 锚为 TTM 与 2024 年起可比年报各半，最高为正 TTM ROE 的 1.10 倍。',
             '- 化工、煤炭、航运、上游油气：以正常化营业利润率与当前业务规模估计企业 FCFF，按股权与债务以上的企业折现率折现，再扣净融资负债与少数股东权益；万华另用半年报产品毛利校验。',
             '- 整车、养殖、综合炼化：起始实际现金率向“正常扣非率 × 现金转化率”过渡；商用车与零部件的常态率额外参考最近三年。',

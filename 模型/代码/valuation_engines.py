@@ -26,7 +26,9 @@ def prepare(data, cache):
         env = None
         if model.wants_forecast(stock, bool(liquidity)):
             env = ForecastEnv(data, stock, cache, revision, liquidity)
-            if env.latest is not None:
+            if env.latest is None:
+                forecast = {'method': 'unavailable', 'note': '缺少建模所需报表，暂停估值'}
+            else:
                 forecast = cash_bridge(env) if liquidity else model.forecast(env)
                 if forecast is None:
                     forecast = {'method': 'unavailable'}

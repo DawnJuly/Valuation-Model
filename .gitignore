@@ -29,7 +29,6 @@ output*/
 /采集/数据/采集缓存/cninfo/
 /采集/数据/采集缓存/csv/
 /采集/数据/采集缓存/announcements.json
-/采集/数据/采集缓存/README.md
 /采集/数据/采集缓存/finance/*.json.gz
 
 # 财报和公告 PDF 按扩展名忽略，覆盖大写和混合大小写。
@@ -42,9 +41,9 @@ output*/
 /请求错误.csv
 
 # 行业发布目录仅收录报告与说明，临时文件及其他资料放在本地档案中。
-/sub-industries/*/*
-!/sub-industries/*/护城河与估值分析.md
-!/sub-industries/*/README.md
+/行业报告/*/*
+!/行业报告/*/护城河与估值分析.md
+!/行业报告/*/README.md
 
 # 本地工作区（计划、草稿与临时脚本），不随仓库发布
 /work/
