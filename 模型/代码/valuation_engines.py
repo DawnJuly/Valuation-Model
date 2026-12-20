@@ -162,8 +162,6 @@ def cases_for(stock, profile, parameters):
             equity+=associate_equity(associate,i)
         if f.get('investment_value') is not None:
             equity+=f['investment_value'][i]
-        if f.get('nav_floor') is not None:
-            equity=max(equity, f['nav_floor'][i]*stock['shares'])
         if method=='revenue' and f.get('pipeline_peak'):
             equity+=f['cash_adjustment']
         cases.append(max(0,equity/stock['shares']))

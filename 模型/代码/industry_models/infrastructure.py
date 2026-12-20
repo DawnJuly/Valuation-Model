@@ -92,11 +92,8 @@ class Shipping(IndustryModel):
         result = forecast.enterprise(env)
         bps = env.stock.get('bps')
         if env.track in ('油运', '干散货') and bps and bps > 0:
-            # 油运/干散货是典型重资产强周期：正常化 DCF 低于账面净资产时以 NAV 托底，
-            # 不把 2025–2026 高 TCE/高运价当作永续水平。
-            result['nav_floor'] = [round(bps * factor, 4) for factor in (.9, 1.0, 1.1)]
-            result['note'] = (result['note'] + f'；油运/干散货按 NAV 交叉：每股净资产 {bps:.2f} 元的 0.9／1.0／1.1 倍作为情景下限，'
-                              '正常化 DCF 低于账面时以 NAV 托底，2025–2026 高 TCE/高运价不永续')
+            result['note'] += (f'；每股账面净资产 {bps:.2f} 元供 PB 对照。'
+                               '船队 NAV 尚需逐船市价、租约与净债务，估值采用中周期 FCFF。')
         return result
 
     def audit(self, ctx):
@@ -105,7 +102,7 @@ class Shipping(IndustryModel):
             assert inputs.get('method') == 'enterprise', stock['code']
             assert inputs.get('anchor') is not None and inputs.get('bridge') is not None, stock['code']
             if stock.get('track') in ('油运', '干散货'):
-                assert len(inputs.get('nav_floor') or []) == 3, stock['code']
+                assert 'nav_floor' not in inputs, stock['code']
 
 
 class Telecom(IndustryModel):

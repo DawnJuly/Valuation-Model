@@ -258,7 +258,7 @@ class IndustryRegistryTest(unittest.TestCase):
 
     def test_new_sector_families_methods_and_caps(self):
         expected = {
-            '有色金属': ('cycle', '正常化营业利润 FCFF（分品种中周期价格锚）', .20),
+            '有色金属': ('cycle', '正常化归母盈利折现（分品种中周期价格锚）', .20),
             '证券': ('roy', '剩余收益（PB-ROE，正常化 ROE）', .16),
             '服装': ('cash', '经营现金流 DCF／品牌服饰正常化盈利', .18),
             '能源及重型设备': ('cycle', '正常化营业利润 FCFF（煤机周期＋汽零分部）', .18),
@@ -407,9 +407,7 @@ class ForecastTest(unittest.TestCase):
             f = by_code[code]['forecast_inputs']
             stock = by_code[code]
             self.assertEqual(f['method'], 'enterprise', code)
-            self.assertEqual(len(f['nav_floor']), 3, code)
-            for i, k in enumerate((.9, 1.0, 1.1)):
-                self.assertAlmostEqual(f['nav_floor'][i], round(stock['bps'] * k, 4), places=4, msg=code)
+            self.assertNotIn('nav_floor', f, code)
             self.assertIn('NAV', f['note'], code)
 
     def test_industry_method_descriptions_are_applied(self):
@@ -418,6 +416,14 @@ class ForecastTest(unittest.TestCase):
         for sector in SECTORS:
             self.assertEqual(data['industry_valuation'][sector]['method'],
                              registry.for_sector(sector).method, sector)
+
+    def test_lithium_normalisation_requires_both_periods(self):
+        stock = {'code': '002466.SZ', 'track': '锂', 'annual_finance': [], 'adj': 10}
+        metals = registry.for_sector('有色金属')
+        for annual, ttm in ((None, 10), (10, None), (-20, 10)):
+            with self.subTest(annual=annual, ttm=ttm):
+                stock.update(annual_finance=[{'year': 2025, 'adj': annual}], adj=ttm)
+                self.assertEqual(metals.inputs(stock, {}, '2026-12-18')[:2], (None, None))
 
     def test_inputs_are_owned_by_industry_modules(self):
         data = load()
@@ -463,7 +469,7 @@ class ForecastTest(unittest.TestCase):
             expected_start = min(base, 1.5 * anchor) * conversion
             fcf = stock.get('fcf')
             if fcf and fcf > 0 and expected_start > 0:
-                expected_start = min(expected_start, fcf)
+                expected_start = min(expected_start, fcf * stock['cash_parent_share'])
             expected_start = max(-2 * expected_normal, min(1.5 * expected_normal, expected_start))
             self.assertAlmostEqual(start, expected_start, places=6, msg=code)
             self.assertEqual(stock['track'], track, code)
@@ -659,32 +665,18 @@ class ForecastTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             registry.for_sector('港口').audit(ctx)
 
-    def test_nav_floor_supports_oil_tanker_and_dry_bulk(self):
+    def test_shipping_book_value_does_not_floor_fcff(self):
         data = load()
-        profiles = json.loads(PROFILES.read_text('utf8'))
-        by_code = {s['code']: s for s in data['stocks']}
-        for code in ('600026.SH', '600428.SH'):
-            stock = copy.deepcopy(by_code[code])
+        for stock in data['stocks']:
+            if stock['code'] not in ('600026.SH', '600428.SH'):
+                continue
             sector = stock['sector']
-            cases = industry_valuation.run_cases(stock, profiles[sector], data['sectors'][sector],
-                                                 data['asof'], True)
-            nav = stock['forecast_inputs']['nav_floor']
-            bps = stock['bps']
-            for i, k in enumerate((.9, 1.0, 1.1)):
-                self.assertAlmostEqual(nav[i], round(bps * k, 4), places=4, msg=code)
-                self.assertAlmostEqual(cases[i], nav[i], delta=1e-6, msg=code)
-                self.assertGreater(cases[i], 0, code)
-            stripped = copy.deepcopy(stock)
-            stripped['forecast_inputs'].pop('nav_floor')
-            base_cases = industry_valuation.run_cases(stripped, profiles[sector], data['sectors'][sector],
-                                                      data['asof'], True)
-            self.assertGreater(cases[1], base_cases[1], code)
-        # 缺 nav_floor 被航运审计拦截。
-        broken = copy.deepcopy(by_code['600026.SH'])
-        broken['forecast_inputs'].pop('nav_floor')
-        ctx = base.AuditContext(data={'stocks': [broken]}, stocks=[broken], cache=CACHE)
-        with self.assertRaises(AssertionError):
-            registry.for_sector('航运').audit(ctx)
+            parameters = data['sectors'][sector]
+            profile = data['industry_valuation'][sector]
+            base = industry_valuation.run_cases(stock, profile, parameters, data['asof'])
+            stock['forecast_inputs']['nav_floor'] = [1000] * 3  # Legacy snapshot field
+            self.assertEqual(base, industry_valuation.run_cases(stock, profile, parameters, data['asof']))
+            self.assertLess(base[1], stock['bps'])
 
     def test_securities_are_excluded_from_ocf_cash_quality(self):
         data = load()
@@ -823,6 +815,9 @@ class ReportTest(unittest.TestCase):
             self.assertIn('SOTP', texts['能源及重型设备'])
             self.assertIn('港口主业 FCFF', texts['港口'])
             self.assertIn('投资组合占中性价', texts['港口'])
+            review = (Path(tmp) / '模型/研究/估值复核.md').read_text('utf8')
+            for stock in data['stocks']:
+                self.assertEqual(review.count(stock['name'] + ' ' + stock['code'] + ' |'), 1)
             summary = (Path(tmp) / '投资优先级汇总.md').read_text('utf8')
             self.assertIn('当前快照敏感性检验', summary)
             self.assertIn('26 个行业估值与入选', summary)
@@ -906,7 +901,10 @@ class CurrentSnapshotTest(unittest.TestCase):
         self.assertEqual(self.stocks['300750.SZ']['ah_bonus'], 2.0)
         self.assertEqual(self.stocks['600036.SH']['ah_bonus'], 0.0)
         self.assertEqual(self.stocks['603259.SH']['ah_bonus'], 0.0)
-        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 40)
+        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 38)
+        for code in ('600026.SH', '600428.SH'):
+            self.assertTrue(self.stocks[code]['val_partial'])
+            self.assertFalse(self.stocks[code]['selected'])
         self.assertEqual(self.model['selection']['min_score'], 60)
 
 

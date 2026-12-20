@@ -8,7 +8,7 @@ INVESTMENT_BASE = (.70, .85, 1.00)
 
 NONFERROUS = {
     '金': (.87, .72, '2025 年金均价 3,431 美元/盎司高于中周期 2,800–3,200 美元，2025 年扣非按 0.87 折回；采矿为主'),
-    '铜': (1.00, .74, '2025 年 LME 铜均价 9,945 美元/吨处于中周期 9,500–10,000 美元；矿产铜与冶炼加工分开'),
+    '铜': (1.00, .74, '2025 年 LME 铜均价 9,945 美元/吨处于中周期 9,500–10,000 美元；需拆分矿产铜与冶炼加工'),
     '铝': (1.00, .76, '2025 年 A00 铝均价 20,700 元/吨处于中周期 20,500–21,500 元；氧化铝成本红利不永续'),
     '稀土': (1.00, .72, '2025 年氧化镨钕均价 48.95 万元/吨处于中周期 48–50 万元；不按 60 万元/吨以上外推'),
     '钴': (1.00, .68, '2025 年 MB 钴均价 16.08 美元/磅处于中周期 16–18 美元'),
@@ -39,10 +39,9 @@ def _normalised_base(stock, track):
     if ttm is None:
         ttm = stock.get('adj')
     if track == '锂':
-        base = .5 * (annual or 0) + .5 * (ttm or 0)
-        if not positive(base):
-            base = ttm if positive(ttm) else annual
-        return base, f'2025 年扣非 {annual:.1f} 亿元与 2026 TTM 扣非 {ttm:.1f} 亿元各半'
+        if annual is None or ttm is None:
+            return None, '锂业周期锚缺少年度或滚动扣非利润'
+        return .5 * (annual + ttm), f'2025 年扣非 {annual:.1f} 亿元与 2026 TTM 扣非 {ttm:.1f} 亿元各半'
     if stock['code'] == '002379.SZ':
         annual_parent = stock.get('annual_parent_2025') or _annual_finance_row(stock, 2025).get('parent')
         if positive(annual_parent):
@@ -52,7 +51,9 @@ def _normalised_base(stock, track):
         return stock.get('parent'), '2025 年归母缺失，暂以 TTM 归母'
     if annual is not None and annual > 0:
         return annual, f'2025 年扣非 {annual:.1f} 亿元'
-    return ttm, f'2025 年扣非为负，暂以 2026 TTM 扣非 {ttm:.1f} 亿元'
+    if ttm is None:
+        return None, '年度与滚动利润不足以确定正常化基数'
+    return ttm, f'2025 年扣非缺失或非正，暂以滚动扣非 {ttm:.1f} 亿元'
 
 
 def _investment_value(env):
@@ -70,7 +71,7 @@ class NonFerrousMetals(IndustryModel):
     sector = '有色金属'
     family = 'cycle'
     roe_cap = .20
-    method = '正常化营业利润 FCFF（分品种中周期价格锚）'
+    method = '正常化归母盈利折现（分品种中周期价格锚）'
     forecast_sectors = ()
     legacy_range = (.085, .115)
 
@@ -82,23 +83,24 @@ class NonFerrousMetals(IndustryModel):
         price_factor, conversion, basis = rule
         base, base_note = _normalised_base(stock, track)
         if not positive(base):
-            return None, None, None, '2025 年扣非为负且无可用正常化盈利，待核验中周期盈利'
+            return None, None, None, basis + '；' + base_note + '；缺少正的正常化盈利，待复核'
         anchor = base * price_factor
         normal = anchor * conversion
         start = min(base, 1.5 * anchor) * conversion
         fcf = stock.get('fcf')
-        if positive(fcf) and positive(start):
-            start = min(start, fcf)
+        share = stock.get('cash_parent_share')
+        if positive(fcf) and positive(share):
+            start = min(start, fcf * share)
         start = max(-2 * normal, min(1.5 * normal, start))
         factor_note = f' × 价格折回 {price_factor:.2f}' if price_factor != 1.0 else ''
         note = (f'分品种中周期价格锚：{basis}；{base_note}{factor_note}，正常化盈利 {anchor:.1f} 亿元，'
                 f'× 现金转化率 {conversion:.0%} = 正常化现金利润 {normal:.1f} 亿元；起点现金利润 {start:.1f} 亿元。'
-                '采矿与冶炼/加工按 2025 年实际利润率区分；不预测商品价格成长，量增仅按 1–2% 永续')
+                '正的归母现金流代理可限制起点；负现金流尚需区分扩产与维持性支出；采矿和冶炼未分部建模')
         return start, normal, None, note
 
     def valuation_detail(self, ctx, lines, items):
         lines.extend(['', '### 分品种中周期价格锚与正常化盈利', '',
-                      '有色金属按品种区分中周期价格锚：2025 年年度均价接近中周期（金 3,431 美元/盎司高于 2,800–3,200 美元、铜 9,945 美元/吨、铝 20,700 元/吨、氧化镨钕 48.95 万元/吨、钴 16.08 美元/磅），故正常化基数一般取 2025 年扣非：金按 0.87 折回；锂取 2025 年扣非与 2026 TTM 扣非各半（2025 为锂价底部、2026 为回升后 TTM，各半近似中周期 8–10 万元/吨）；宏桥控股取 2025 年归母（2025 年扣非为重组口径 -3.7 亿元，不可比）；再乘品种现金转化率（金 .72／铜 .74／铝 .76／稀土 .72／钴 .68／锂 .64）。采矿与冶炼/加工按 2025 年实际利润率区分，不预测商品价格成长。', ''])
+                      '有色金属按品种区分中周期价格锚：2025 年年度均价接近中周期（金 3,431 美元/盎司高于 2,800–3,200 美元、铜 9,945 美元/吨、铝 20,700 元/吨、氧化镨钕 48.95 万元/吨、钴 16.08 美元/磅），故正常化基数一般取 2025 年扣非：金按 0.87 折回；锂取 2025 年扣非与 2026 TTM 扣非各半（2025 为锂价底部、2026 为回升后 TTM，各半近似中周期 8–10 万元/吨）；宏桥控股取 2025 年归母（2025 年扣非为重组口径 -3.7 亿元，不可比）；再乘品种现金转化率（金 .72／铜 .74／铝 .76／稀土 .72／钴 .68／锂 .64）。按归母盈利估算股东现金流，采矿和冶炼未分部建模。', ''])
         rows = []
         for stock in items:
             track = stock.get('track') if stock.get('track') in NONFERROUS else stock.get('valuation_track')

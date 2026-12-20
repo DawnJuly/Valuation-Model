@@ -773,9 +773,6 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       tests.push("ISNUMBER("+associate+")");
     }
     value=terminalOnly?`${terminal}/${total}`:`(${total}-${bridge})/${shares}+${associate}${investment}`;
-    if(!terminalOnly && !reverseMargin && stock.forecast_inputs.nav_floor){
-      value="MAX(0,"+value+","+Number(stock.forecast_inputs.nav_floor[position])+")";
-    }
     if(reverseMargin){
       // The enterprise DCF is affine in its mature margin before the equity floor.
       const intercept=value.replaceAll("__MARGIN__","0");
