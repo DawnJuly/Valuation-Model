@@ -1365,7 +1365,7 @@ class ThreeYearTest(unittest.TestCase):
         self.assertGreater(normal['width'], 0.0)
         self.assertGreater(normal['cover'], 0.0)
 
-    def test_report_includes_concentration_oracle_oos_and_metric_advice(self):
+    def test_report_includes_concentration_bounds_and_metric_advice(self):
         data, quotes = two_code_setup()
         asof = data['asof']
         data['stocks'].append({'code': 'CCC', 'name': '新赛道公司', 'track': '新赛道'})
@@ -1378,7 +1378,7 @@ class ThreeYearTest(unittest.TestCase):
                             '来源': 'https://example.com/a', '研究来源': 'https://example.com/b'}}
         text = '\n'.join(report_lines(profiles, cases, predictions))
         for heading in ('## 误差集中度：均值 MAE 被谁主导', '## 事后上界：10 倍目标需要什么',
-                        '## 样本外检验：严格时序下的负结果', '## 同样本比较', '## 按赛道复核',
+                        '## 同样本比较', '## 按赛道复核',
                         '## 三年区间', '## 赛道估值如何搭建', '## 指标建议：用什么衡量“预测改进”'):
             self.assertIn(heading, text)
         self.assertIn('后复权元 MAE 不适合作为唯一验收指标', text)
@@ -1387,11 +1387,9 @@ class ThreeYearTest(unittest.TestCase):
         self.assertIn('接近或低于目标', text)  # synthetic data: L3 factor is exact, error is zero
         self.assertIn('尚无到期三年样本的赛道：新赛道', text)
         self.assertIn('待补充（新赛道估值方法尚未入库', text)
-        self.assertIn('样本外 2022–2023', text)
-        self.assertIn('样本外 2024–2026', text)
-        self.assertIn('66–130', text)
+        self.assertNotIn('样本外检验：严格时序下的负结果', text)
+        self.assertNotIn('work/forecast', text)
         self.assertIn('互有胜负', text)  # synthetic: both candidates beat zero drift in spot terms
-        self.assertIn('固定倍数', text)
         for old in ('11.32', '35.82', '8.42', '10.46'):
             self.assertNotIn(old, text)
 
