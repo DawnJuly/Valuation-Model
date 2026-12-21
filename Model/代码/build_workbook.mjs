@@ -416,8 +416,8 @@ const vc=[
     ["pipePeak","未上市组合峰值收入 亿元",163,"money"],["pipeMix","后期项目收入占比假设",156,"pct"],
     ["pipeMargin","管线增量现金利润率",142,"pct"],["pipeCost","增量研发支出 亿元",145,"money"],
     ["pipeValue","管线中性 rNPV 元",142,"num"],
-    ["partLow","分部一年后权益压力 亿元",163,"money"],["partBase","分部一年后权益中性 亿元",163,"money"],
-    ["partHigh","分部一年后权益修复 亿元",163,"money"]
+    ["partLow","压力输入（分部PE亿元／其他元每股）",163,"money"],["partBase","中性输入（分部PE亿元／其他元每股）",163,"money"],
+    ["partHigh","修复输入（分部PE亿元／其他元每股）",163,"money"]
    ]:[]
   ]:[],
   ...data.conflict_revision?[
@@ -468,7 +468,7 @@ box(val,8,1,stocks.length,vc.length).values=stocks.map(s=>[
       s.forecast_inputs?.innovation_cash_margin??null,s.forecast_inputs?.generic_cash_margin??null,
       ...data.special_valuation?[s.forecast_inputs?.pipeline_peak??null,s.forecast_inputs?.pipeline_phase3_mix??null,
          s.forecast_inputs?.pipeline_margin??null,s.forecast_inputs?.pipeline_cost??null,null,
-         ...(s.forecast_inputs?.segments_values??[null,null,null])]:[]]:[],
+         ...(s.forecast_inputs?.primary_engine==="fcff" ? [null,null,null] : s.forecast_inputs?.segments_values??[null,null,null])]:[]]:[],
     ...data.conflict_revision?[null,s.forecast_inputs?.cash_balance??null,s.forecast_inputs?.trading_assets??null,
       s.forecast_inputs?.financial_asset_factor??null,s.forecast_inputs?.reserve_ratio??null,null,
       s.forecast_inputs?.service_sales??null,s.forecast_inputs?.service_margin??null]:[]]:[],
@@ -502,7 +502,7 @@ if(industry){
       rule(editable(val,rowsStart+i,1+vk.indexOf("pipeMix"),1,2),"decimal",0,1);
       rule(editable(val,rowsStart+i,1+vk.indexOf("pipeCost"),1,1),"decimal",0,2000);
     }
-    if(stock.forecast_inputs?.segments_values){
+    if(stock.forecast_inputs?.segments_values && stock.forecast_inputs.primary_engine!=="fcff"){
       rule(editable(val,rowsStart+i,1+vk.indexOf("partLow"),1,3),"decimal",0,50000);
     }
     if(stock.forecast_inputs?.method==="cash_bridge"){
@@ -723,6 +723,17 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       const subtotal=v(["partLow","partBase","partHigh"][position]);
       value=`${subtotal}/(1+${rate})/${shares}`;
       return '=IFERROR(IF(AND('+tests.join(",")+',ISNUMBER('+subtotal+')),'+value+',"") ,"")';
+    }else if(pathway==="segment_fcff" && stock.forecast_inputs.primary_engine==="fcff"){
+      const path=stock.forecast_inputs.cash_paths[position];
+      const wacc=`(${rate}+(${path.rate_spread}))`;
+      const g=`(${growth}+(${path.growth_spread}))`;
+      const explicit=path.annual_cash.map((amount,i)=>`(${amount})/(1+${wacc})^${i+1}`).join("+");
+      const tv=`((${path.nopat})*(1+${g})-${path.capital}*${g})/(${wacc}-${g})/(1+${wacc})^${path.annual_cash.length}`;
+      const operations=`(${explicit}+${tv})`;
+      tests.push(`${wacc}>${g}`,`${g}>=0`,`ISNUMBER(${v("forecastDebt")})`);
+      if(terminalOnly) tests.push(`${operations}>0`);
+      value=terminalOnly ? `(${tv})/${operations}` : `MAX(0,(${operations}-${v("forecastDebt")})/${shares})`;
+      return `=IFERROR(IF(AND(${tests.join(",")}),${value},""),"")`;
     }else if(["segment_fcff","ev_ebitda","normalized_pe","book_nav","sotp_core_investments"].includes(pathway)){
       if(terminalOnly) return '=""';
       const subtotal=v(["partLow","partBase","partHigh"][position]);

@@ -66,15 +66,18 @@ def _ev_ebitda(env, spec, base):
     cases = [max(0.0, (ebitda * multiple - net_debt) / env.stock['shares']) for multiple in multiples]
     note = (f'周期正常化EV/EBITDA主估值：EBIT率{margin:.2%}（{margin_basis}），以TTM收入{env.revenue:.1f}亿元计正常化EBIT {env.revenue*margin:.1f}亿元；'
             f'加{day[:4]}年折旧摊销{da:.1f}亿元，正常化EBITDA {ebitda:.1f}亿元。减有息债务并加现金、扣少数股东权益后的净债务{net_debt:.1f}亿元，'
-            f'目标EV/EBITDA {multiples[0]:.0f}/{multiples[1]:.0f}/{multiples[2]:.0f}倍。现价高于模型时下调估值分并提示分歧；不再因此取消估值。')
+            f'目标EV/EBITDA {multiples[0]:.0f}/{multiples[1]:.0f}/{multiples[2]:.0f}倍。估值对正常化利润率和资本开支假设敏感。')
     return dict(method='ev_ebitda', revenue=env.revenue, begin=env.ebit_margin, anchor=margin,
                 ebitda=ebitda, da=da, da_year=day, net_debt=net_debt, multiples=multiples,
                 cases=cases, segments_values=cases, note=note)
 
 
 def _normalized_pe(env, spec):
-    annual = _yi(field(env.pnl, '2025-12-31', 'index_deduct_holder_net_profit'))
-    ttm = _yi(env.ttm(env.pnl, env.period, 'index_deduct_holder_net_profit'))
+    annual = field(env.pnl, '2025-12-31', 'index_deduct_holder_net_profit')
+    ttm = env.ttm(env.pnl, env.period, 'index_deduct_holder_net_profit')
+    if annual is None or ttm is None:
+        raise ValueError(f'{env.code} 正常化市盈率需要年度与滚动两期扣非利润')
+    annual, ttm = _yi(annual), _yi(ttm)
     profit = .5 * (annual + ttm)
     if profit <= 0:
         raise ValueError(f'{env.code} 年度与TTM扣非等权的正常化盈利不为正')

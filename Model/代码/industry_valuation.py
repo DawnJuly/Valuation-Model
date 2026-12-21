@@ -31,6 +31,8 @@ def attach_insurance_ev(data, ev=None):
 
 
 def run_cases(stock, profile, parameters, asof, conflict_review=False):
+    stock.update(valuation_review_hold=False, valuation_disagreement=False,
+                 terminal_share_lo=None, terminal_share_hi=None)
     forecast = stock.get('forecast_inputs')
     if forecast:
         method=forecast['method']

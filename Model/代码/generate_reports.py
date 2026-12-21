@@ -3,6 +3,7 @@ from pathlib import Path
 from statistics import mean, median
 from urllib.parse import quote
 import csv
+import json
 import math
 from datetime import date, timedelta
 import copy
@@ -234,10 +235,8 @@ def sector_report(ind, ctx):
           interval(s['fair_mlo'],s['fair_mhi']),'—' if s.get('valuation_review_hold') else interval(s['fair_plo'],s['fair_phi']),
           '估值待复核' if (s.get('val_partial') or s['price_status']=='估值缺失') else s['price_status'],'—' if (s.get('val_partial') or s['price_status']=='估值缺失') else p(s['fair_gap'])] for s in items),lines)
     held=[s for s in items if s.get('val_partial') or s['price_status']=='估值缺失']
-    rule='所有公司均提供三情景和中性价；即使现价远高于模型区间，也保留低估值分并提示分歧，不再以价格分歧或旧模型缺失为由留空。'
     if held:
-        rule += '本期：' + '、'.join(small(s) for s in held) + '。'
-    lines.extend(['', rule])
+        lines.extend(['', '待复核或缺少估值的公司有' + '、'.join(small(s) for s in held) + '。'])
     for s in items:
         if not s['selected'] and s['score']>=minimum>s['eligibility_score']:
             lines.append(f'{s["name"]}综合分 {n(s["score"])}，扣除风险后、十年加分前为 {n(s["eligibility_score"])}，未达到 {minimum} 分门槛。')
@@ -530,9 +529,9 @@ def summary():
             '每家企业用压力、中性、修复三种情景，价格区间取三种情景价格的最小与最大值。折现率为 r（企业现金流用企业资本成本，股东现金流用股权资本成本），终值增长率为 g；中性参数取 r、g 中点，压力情景取更高 r、更低 g 和较弱经营假设，修复情景取更低 r、更高 g 和改善后的经营假设。','',
             '- 银行：股权价值＝当前普通股净资产＋五年超额回报现值＋终值现值，超额回报为期初净资产 ×（ROE − r）；三份年报 ROE 逐年走低且滚动 ROE 仍低于前两年时，常态 ROE 按 85% 滚动与 15% 最新年报加权；账面净资产按留存收益复利增长：B_t＝B_(t−1)×(1＋当年 ROE×留存率)，留存率＝1−派息率（派息率缺失时按零留存估算）。'+web(*PB),
             '- 保险：四家披露可比集团 EV 的公司以 2026 半年报内含价值（EV）× 目标 P/EV 0.55／0.75／0.95 倍作为压力／中性／修复三情景；中国人保使用剩余收益；其余四家的剩余收益作交叉核对，不参与计分；ROE 锚为 TTM 与 2024 年起可比年报各半，最高为正 TTM ROE 的 1.10 倍。',
-            '- 化工、煤炭、航运、上游油气：以正常化营业利润率与当前业务规模估计企业 FCFF，按股权与债务以上的企业折现率折现，再扣净融资负债与少数股东权益；万华另用半年报产品毛利校验。',
-            '- 整车、养殖、综合炼化：起始实际现金率向“正常扣非率 × 现金转化率”过渡；商用车与零部件的常态率额外参考最近三年。',
-            '- 计算机设备、动力电池、器械、研发外包、电气设备：显式期八年，收入增长与现金利润率分开预测，后四年降低收入增速。',
+            '- 采用 FCFF 的化工、煤炭、航运及上游油气企业：以正常化营业利润率与当前业务规模估计企业 FCFF，按股权与债务以上的企业折现率折现，再扣净融资负债与少数股东权益；万华另用半年报产品毛利校验。',
+            '- 整车、综合炼化：起始实际现金率向“正常扣非率 × 现金转化率”过渡；商用车与零部件的常态率额外参考最近三年。',
+            '- 计算机设备、宁德时代及采用收入折现的器械、研发外包、电气设备企业：显式期八年，收入增长与现金利润率分开预测，后四年降低收入增速。',
             '- 印制电路板、集成电路封测、玻璃玻纤、合成树脂及亿纬锂能：分部收入六年 FCFF，压力/修复 EBIT 率取公司历史低点/高点，WACC 8.5%–9.5%；东山精密、长电科技、通富微电、华天科技以正常化 EV/EBITDA 为主估值、FCFF交叉，其余十家以FCFF为主、EV/EBITDA交叉。',
             '- 周期谷底、折旧／扩产拐点或控股平台：牧原、温氏、金发、巨化、康龙、华能水电、东方电气、中远海能、中远海特、北方稀土、中国稀土采用周期正常化EV/EBITDA；赣锋锂业采用2025与TTM扣非等权的正常化PE；雅戈尔采用账面NAV/PB；上港集团采用核心经营PE＋股权投资组合NAV。参数、倍数、公式与依据见 Model/数据/相对估值参数.json，全部公司均给出三情景与中性价。',
             '- 高速公路：核心路产按公告收费期至 2032-06-30 折现，其余路产按收入加权剩余期约 12 年；现金流为滚动经营现金流减维持性资本开支 12 亿元。',
@@ -545,6 +544,34 @@ def summary():
             '龙头溢价：同一主营赛道至少三家有效可比公司，2025 年报归母扣非第一名为正数第二名的两倍时初步给 2%，按未舍入倍数每多 1 倍增加 2 个百分点，最高 8%；原前两名的 TTM 扣非再次满足正数与两倍差距后才计入估值，暂缓项见「龙头核验」。','',
         ]
     emit(Path(SUMMARY),lines)
+
+
+def review_status(stock):
+    cases = [stock.get(key) for key in ('val_stress', 'val_central', 'val_recovery')]
+    if any(value is None or not math.isfinite(value) for value in cases):
+        return '估值缺失'
+    if stock.get('val_partial') or stock.get('valuation_review_hold'):
+        return '估值待复核'
+    if stock.get('val_central_final') is None or stock.get('price_status') == '估值缺失':
+        return '计分估值缺失'
+    reasons = []
+    if not 0 <= cases[0] <= cases[1] <= cases[2] or cases[1] <= 0:
+        reasons.append('情景顺序或中性值异常')
+    if cases[0] == 0:
+        reasons.append('压力价为零')
+    if cases[2] > 0 and stock['price'] >= 2 * cases[2]:
+        reasons.append('收盘至少为修复价两倍')
+    terminal = stock.get('terminal_share_lo')
+    if terminal is not None and terminal >= .90:
+        reasons.append(f'中性终值占比 {terminal:.1%}')
+    inputs = stock.get('forecast_inputs') or {}
+    if inputs.get('method') == 'segment_fcff':
+        low, high = sorted((inputs['fcff_cases'][1], inputs['ev_cases'][1]))
+        if low <= 0 or high >= 2 * low:
+            reasons.append(f"FCFF {n(inputs['fcff_cases'][1])} 元，倍数法 {n(inputs['ev_cases'][1])} 元")
+    if reasons:
+        return '优先核查 · ' + '，'.join(reasons)
+    return '市价分歧' if stock.get('valuation_disagreement') else '可计算'
 
 
 def valuation_review(data):
@@ -589,34 +616,52 @@ def valuation_review(data):
                'segment_fcff': '分部收入FCFF＋EV/EBITDA互检', 'ev_ebitda': '周期正常化EV/EBITDA',
                'normalized_pe': '正常化市盈率', 'book_nav': '账面净资产NAV/PB',
                'sotp_core_investments': '核心经营PE＋股权投资NAV'}
+    tracks = json.loads((Path(__file__).resolve().parents[1] / '数据/三年预测赛道.json').read_text('utf8'))
+    drivers = {row['赛道']: row['经营预测口径'] for row in tracks}
+    stocks = data['stocks']
+    statuses = {s['code']: review_status(s) for s in stocks}
+    counts = Counter(status.split(' · ')[0] for status in statuses.values())
+    priority = [s['name'] for s in stocks if statuses[s['code']].startswith('优先核查')]
     lines = ['# 行业与企业估值复核', '',
-             f"基准日 {data['asof']}。价格单位为元/股，均在龙头溢价之前。将行业折现率上下限同时提高 1 个百分点，其余输入固定；P/EV 主估值对这项冲击无直接响应。", '',
-             '公司行列示实际估值方法。行业参考资料用于核对方法或经营驱动，公司使用的利润率、现金转化率、折现率和倍数仍是模型假设。', '']
+             f"基准日 {data['asof']}，覆盖 {len(stocks)} 家公司。三情景缺失 {counts['估值缺失']} 家，"
+             f"计分估值缺失 {counts['计分估值缺失']} 家，模型待复核 {counts['估值待复核']} 家。"
+             f"收盘达到原始中性价 1.5 倍的公司有 {sum(1 for s in stocks if (s.get('val_central') or 0) > 0 and (s.get('price') or 0) >= 1.5 * s['val_central'])} 家。", '',
+             f"**优先核查 {len(priority)} 家**　" + '、'.join(priority), '',
+             '核查条件包括压力价为零、情景倒挂、中性值非正、中性终值占比达到 90%、收盘达到修复价两倍，'
+             '以及两种方法的中性价相差至少一倍或其中一项为零。这些条件用于安排核查顺序，独立于模型评分。', '',
+             '价格单位为元/股，均在龙头溢价之前。折现率上调一栏仅改变折现率，显式期经营路径固定。'
+             '直接使用 P/EV、EV/EBITDA、PE、PB 或账面资产组合的主估值显示“不适用”。'
+             '赛道核查项列出所需的经营数据，实际参与计算的假设见公司行。', '']
     for sector, profile in data['industry_valuation'].items():
         params = list(data['sectors'][sector])
         params[1] += .01
         params[2] += .01
         lines.extend(['## ' + sector, '', limits[sector], '',
                       profile['drivers'] + '。' + web(profile['source_name'], profile['source']), ''])
+        members = [stock for stock in stocks if stock['sector'] == sector]
+        for track in dict.fromkeys(stock['track'] for stock in members):
+            lines.append(f'- **{track}**　{drivers[track]}')
         rows = []
-        for stock in data['stocks']:
-            if stock['sector'] != sector:
-                continue
+        for stock in members:
             forecast = stock.get('forecast_inputs') or {}
             method = methods.get(forecast.get('method'), profile['method'])
             if sector == '保险':
                 method = 'P/EV' if stock.get('ev_per_share') else '剩余收益'
             elif sector == '食品饮料' and not forecast:
                 method = '经营现金流 DCF'
+            if forecast.get('method') == 'segment_fcff':
+                method = '分部收入 FCFF' if forecast['primary_engine'] == 'fcff' else '正常化 EV/EBITDA'
             if forecast.get('pipeline_peak'):
                 method += '＋组合 rNPV'
             central = stock.get('val_central')
             shocked = run_cases(copy.deepcopy(stock), profile, params, data['asof'],
                                 bool(data.get('conflict_revision')))[1]
-            status = '情景可计算'
+            direct = (method == 'P/EV' or forecast.get('primary_engine') == 'ev_ebitda'
+                      or forecast.get('method') in ('ev_ebitda','normalized_pe','book_nav','sotp_core_investments'))
+            status = statuses[stock['code']]
             rows.append([stock['name'] + ' ' + stock['code'], stock['track'], method, n(central, 2),
-                         n(shocked, 2), status + '。' + stock['val_note']])
-        table(['公司', '赛道', '实际方法', '中性价', '折现率上移后', '使用判断及依据'], rows, lines)
+                         '不适用' if direct else n(shocked, 2), status, stock.get('val_note', '')])
+        table(['公司', '赛道', '实际方法', '中性价', '折现率上调 1 个百分点', '核查状态', '依据和局限'], rows, lines)
     emit(Path('Model/研究/估值复核.md'), lines)
 
 

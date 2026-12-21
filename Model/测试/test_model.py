@@ -1026,6 +1026,26 @@ class SegmentValuationTest(unittest.TestCase):
             if row['cases'][1][1] is not None:
                 self.assertGreaterEqual(row['cases'][1][1], 0, code)
 
+    def test_segment_rate_sensitivity_and_review_status(self):
+        for code in self.segment_codes:
+            stock = copy.deepcopy(self.by_code[code])
+            sector = stock['sector']
+            params = list(self.model['sectors'][sector])
+            params[1] += .01
+            params[2] += .01
+            shifted = industry_valuation.run_cases(stock, self.model['industry_valuation'][sector],
+                                                   params, self.model['asof'])
+            if stock['forecast_inputs']['primary_engine'] == 'fcff':
+                self.assertLess(shifted[1], stock['val_central'], code)
+                self.assertIsNotNone(stock['terminal_share_lo'], code)
+            else:
+                self.assertEqual(shifted[1], stock['val_central'], code)
+                self.assertIsNone(stock['terminal_share_lo'], code)
+        sample = self.by_code['300014.SZ']
+        self.assertIn('优先核查', generate_reports.review_status(sample))
+        self.assertEqual(generate_reports.review_status(dict(sample, val_partial=True)), '估值待复核')
+        self.assertEqual(generate_reports.review_status(dict(sample, val_central=None)), '估值缺失')
+
     def test_segment_inputs_reconcile_to_disclosed_revenue(self):
         path = PACKAGE / '数据/公司分部收入假设.csv'
         with path.open(encoding='utf-8-sig', newline='') as stream:
@@ -1292,9 +1312,9 @@ class ThreeYearTest(unittest.TestCase):
         self.assertNotIn('35.82', text)
         self.assertNotIn('8.42', text)
         self.assertNotIn('10.46', text)
-        self.assertIn('作为已否证目标留档', text)
+        self.assertNotIn('任何不抄未来的因果模型更不可能达到', text)
         self.assertIn('两个候选同样差于零漂移', text)
-        self.assertIn('## 10 倍目标为什么不成立', text)
+        self.assertIn('## 三年收益分布', text)
         self.assertIn('赛道历史倍数拟合覆盖 30/66 个公司季（45.5%）', text)
         self.assertNotIn('| 赛道×起点 oracle |', text)
         self.assertNotIn('| 逐股 oracle |', text)

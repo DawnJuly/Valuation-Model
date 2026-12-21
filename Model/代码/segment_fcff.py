@@ -3,8 +3,8 @@
 为采用分部收入路径的上市公司提供 forecast_inputs：
 - 营收权重来自 2025 年报分产品披露（东山精密取 2026 中报）；
 - 压力/中性/修复 EBIT 率为公司 2016 年以来年报与 TTM 的历史低点/enterprise() 中枢/历史高点；
-- 六年分部收入路径后按 Gordon 终值，扣有息债务、超额现金、长期股权投资与少数股东权益；
-- EV/EBITDA 用同一正常化 EBIT 加 2025 年折旧摊销率，只作交叉核对，不替代 FCFF。
+- 六年分部收入路径后按 Gordon 终值，扣有息债务与少数股东权益，加回超额现金和股权投资；
+- EV/EBITDA 用同一正常化 EBIT 加 2025 年折旧摊销率，按公司经营特征选择主估值方法。
 """
 import csv
 from collections import defaultdict
@@ -60,11 +60,11 @@ def observed_margin_range(env):
     return min(observed), max(observed)
 
 
-def scenario(parts, env, target_margin, turnover, bridge, shares, sector, shock):
+def cash_path(parts, env, target_margin, turnover, sector, shock):
     base_rate, demand_shift = PARAMETERS[sector]
     rate = base_rate - .015 * shock
     perpetual = PERPETUAL + .01 * shock
-    flows = 0.0
+    annual_cash = []
     for year in range(1, 7):
         previous = sum(amount for amount, _ in parts)
         fade = max(0, (year - 3) / 3)
@@ -73,9 +73,17 @@ def scenario(parts, env, target_margin, turnover, bridge, shares, sector, shock)
         margin = env.ebit_margin + (target_margin - env.ebit_margin) * min(1, year / 4)
         nopat = revenue * margin * .80
         reinvestment = max(0, revenue - previous) / turnover
-        flows += (nopat - reinvestment) / (1 + rate) ** year
-    cash = revenue * (1 + perpetual) * target_margin * .80 - revenue * perpetual / turnover
-    terminal = cash / (rate - perpetual) / (1 + rate) ** 6
+        annual_cash.append(nopat - reinvestment)
+    return dict(annual_cash=annual_cash, nopat=nopat, capital=revenue / turnover,
+                rate=rate, perpetual=perpetual)
+
+
+def discount(path, bridge, shares, rate, growth):
+    if not 0 <= growth < rate or shares <= 0:
+        return None, None
+    flows = sum(value / (1 + rate) ** year for year, value in enumerate(path['annual_cash'], 1))
+    cash = path['nopat'] * (1 + growth) - path['capital'] * growth
+    terminal = cash / (rate - growth) / (1 + rate) ** len(path['annual_cash'])
     operations = flows + terminal
     return max(0.0, (operations - bridge) / shares), terminal / operations if operations > 0 else None
 
@@ -112,8 +120,9 @@ def compute_for_env(env, tables):
     turnover = median(turns)
     _, bridge = invested_capital(env, env.period)
     shares = env.stock['shares']
-    cases = [scenario(parts, env, target, turnover, bridge, shares, sector, shock)
+    paths = [cash_path(parts, env, target, turnover, sector, shock)
              for target, shock in ((low_margin, -1), (anchor, 0), (high_margin, 1))]
+    cases = [discount(path, bridge, shares, path['rate'], path['perpetual']) for path in paths]
     da_ratio = depreciation[code] / annual
     ev_cases = [relative_value(env, anchor, da_ratio, multiple, bridge, shares)
                 for multiple in multiples[sector]]
@@ -125,7 +134,7 @@ def compute_for_env(env, tables):
         flag = '终值占比>90%，价值依赖永续假设'
     else:
         flag = '正常'
-    return dict(cases=cases, ev_cases=ev_cases, anchor=anchor, low_margin=low_margin,
+    return dict(paths=paths, cases=cases, ev_cases=ev_cases, anchor=anchor, low_margin=low_margin,
                 high_margin=high_margin, da_ratio=da_ratio, turnover=turnover, bridge=bridge,
                 growth=growth, flag=flag, annual_revenue=annual)
 
@@ -149,7 +158,13 @@ def forecast_for_env(env):
         f"EV/EBITDA 三情景 {row['ev_cases'][0]:.2f}/{row['ev_cases'][1]:.2f}/{row['ev_cases'][2]:.2f} 元；"
         f"FCFF 三情景 {row['cases'][0][0]:.2f}/{row['cases'][1][0]:.2f}/{row['cases'][2][0]:.2f} 元。{row['flag']}。"
     )
-    return dict(method='segment_fcff', revenue=env.revenue, bridge=row['bridge'],
+    # 电池行业还覆盖宁德时代。亿纬采用分部 WACC，保留相对于行业表的固定利差。
+    _, low, high, g_low, g_high, *_ = env.data['sectors'][env.sector]
+    for path, rate, growth in zip(row['paths'], (high, (low + high) / 2, low),
+                                  (g_low, (g_low + g_high) / 2, g_high)):
+        path['rate_spread'] = round(path['rate'] - rate, 10)
+        path['growth_spread'] = round(path['perpetual'] - growth, 10)
+    return dict(method='segment_fcff', cash_paths=row['paths'], revenue=env.revenue, bridge=row['bridge'],
                 begin=env.ebit_margin, anchor=row['anchor'], tax=.20,
                 primary_engine='ev_ebitda' if ev_primary else 'fcff',
                 cases=[value for value, _ in primary],

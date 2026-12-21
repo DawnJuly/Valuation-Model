@@ -40,13 +40,13 @@ def prepare(data, cache):
         if forecast is not None:
             stock['forecast_inputs'] = forecast
     # 现金流/单年盈利不能代表经济价值时，使用有明确假设的相对估值或NAV/SOTP。
-    # 覆盖发生在行业方法之后，确保估值不因价格与旧模型分歧而被留空。
+    # 先计算行业盈利中枢，再按公司参数应用相对估值。
     from relative_valuation import forecast as relative_forecast, load_specs
     specs = load_specs()
     for stock in data['stocks']:
         spec = specs.get(stock['code'])
         if spec:
-            env = ForecastEnv(data, stock, cache, revision, liquidity)
+            env = ForecastEnv(data, stock, cache, revision, revision.get('cash_bridge', {}).get(stock['code']))
             stock['forecast_inputs'] = relative_forecast(env, spec, stock.get('forecast_inputs'))
     data['forecast_revision'] = True
 
@@ -100,6 +100,16 @@ def cases_for(stock, profile, parameters):
                 equity+=operating_cash*((1+g)/(r-g) if operating_cash>=0 else sum((1+r)**-t for t in range(1,6)))
             cases.append(max(0,equity/stock['shares']))
             terminal_shares.append(None)
+            continue
+        if method == 'segment_fcff' and f.get('primary_engine') == 'fcff':
+            from segment_fcff import discount
+            path = f['cash_paths'][i]
+            value, share = discount(path, f['bridge'], stock['shares'],
+                                    r + path['rate_spread'], g + path['growth_spread'])
+            if value is None:
+                return empty
+            cases.append(value)
+            terminal_shares.append(share)
             continue
         if method in ('segment_fcff','ev_ebitda','normalized_pe','book_nav','sotp_core_investments'):
             values=list(f.get('cases') or [])
