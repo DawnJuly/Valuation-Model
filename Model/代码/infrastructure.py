@@ -1,6 +1,6 @@
-from . import common
-from . import forecast
-from .base import IndustryModel
+import common
+import forecast
+from base import IndustryModel
 from datetime import date
 
 

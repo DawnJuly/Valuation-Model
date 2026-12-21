@@ -1,12 +1,12 @@
 """Industry forecasts derived from audited periods in the local THS cache."""
 
-from industry_models.common import bounded
+from common import bounded
 
 
 def prepare(data, cache):
     """Build forecast inputs through each industry module's ownership rules."""
-    from industry_models import for_sector, models
-    from industry_models.forecast import ForecastEnv, cash_bridge
+    from registry import for_sector, models
+    from forecast import ForecastEnv, cash_bridge
 
     for name, model in models().items():
         if not data.get('forecast_revision') and model.legacy_range:

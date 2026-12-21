@@ -1,5 +1,5 @@
-from . import forecast
-from .base import IndustryModel
+import forecast
+from base import IndustryModel
 
 
 def _chemical_cycle_section(ctx, items, screen, lines):

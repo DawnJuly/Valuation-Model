@@ -1,12 +1,12 @@
 """Industry valuation and audit rules indexed by sector."""
-from .financials import Banks, Insurance
-from .infrastructure import ElectricPower, Highway, Shipping, Telecom
-from .materials import Chemicals, Coal, OilGas
-from .manufacturing import (Computer, Autos, Electrical, Batteries, HomeAppliances, PrintedCircuitBoard,
+from financials import Banks, Insurance
+from infrastructure import ElectricPower, Highway, Shipping, Telecom
+from materials import Chemicals, Coal, OilGas
+from manufacturing import (Computer, Autos, Electrical, Batteries, HomeAppliances, PrintedCircuitBoard,
                             IntegratedCircuitPackaging, GlassFiber, SyntheticResin)
-from .consumer import Baijiu, FoodBeverage, Aquaculture
-from .healthcare import Cro, MedicalDevices, InnovativeDrugs, Tcm
-from .specialized import Apparel, EnergyEquipment, NonFerrousMetals, Ports, Securities
+from consumer import Baijiu, FoodBeverage, Aquaculture
+from healthcare import Cro, MedicalDevices, InnovativeDrugs, Tcm
+from specialized import Apparel, EnergyEquipment, NonFerrousMetals, Ports, Securities
 
 
 MODELS = {model.sector: model for model in (

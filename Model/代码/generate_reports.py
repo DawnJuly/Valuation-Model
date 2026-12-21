@@ -7,8 +7,8 @@ import math
 from datetime import date, timedelta
 import copy
 from refresh_prices import ago, clip, update_prices_and_scores
-from industry_models import for_sector
-from industry_models.base import ReportContext
+from registry import for_sector
+from base import ReportContext
 
 def scenarios(data):
     """Rerank the current sample one assumption at a time."""

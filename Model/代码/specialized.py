@@ -1,7 +1,7 @@
 """Industry rules for nonferrous metals, securities, apparel, energy equipment and ports."""
-from . import forecast
-from .base import IndustryModel
-from .common import positive, sotp_segments
+import forecast
+from base import IndustryModel
+from common import positive, sotp_segments
 
 
 INVESTMENT_BASE = (.70, .85, 1.00)

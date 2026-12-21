@@ -5,8 +5,8 @@ import json
 from datetime import date
 from pathlib import Path
 
-from industry_models import apply_score_rules, for_sector, validate_profiles
-from industry_models.common import annuity, positive
+from registry import apply_score_rules, for_sector, validate_profiles
+from common import annuity, positive
 from valuation_engines import cases_for, prepare
 
 

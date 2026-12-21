@@ -119,8 +119,8 @@ def dividend_check(s):
 
 
 def audit(data,cache):
-    from industry_models import for_sector
-    from industry_models.base import AuditContext
+    from registry import for_sector
+    from base import AuditContext
     from refresh_prices import ago, update_prices_and_scores
     from valuation_engines import prepare
     stocks=data['stocks']

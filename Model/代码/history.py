@@ -118,8 +118,8 @@ def ttm(rows, period, key):
 
 
 def finance_history(stock, cache, exceptions, data):
-    from industry_models import for_sector
-    from industry_models.common import roe_grade
+    from registry import for_sector
+    from common import roe_grade
     symbol = stock['code']
     earnings_inputs(stock, cache)
     pnl, debt, cash = (table_cache(cache, symbol, kind) for kind in ('benefit','debt','cash'))
@@ -379,8 +379,8 @@ def cycles(data):
 
 
 def update_insurance(data, insurance, group_insurance=None):
-    from industry_models import for_sector
-    from industry_models.common import insurance_factor2
+    from registry import for_sector
+    from common import insurance_factor2
     companies=[s for s in data['stocks'] if s['sector']=='保险']
     periods={insurance[s['code']]['period'] for s in companies}
     if len(periods)!=1 or max(periods)>data['asof']:

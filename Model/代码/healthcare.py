@@ -1,6 +1,6 @@
-from . import forecast
-from .base import IndustryModel
-from .common import sotp_segments
+import forecast
+from base import IndustryModel
+from common import sotp_segments
 
 
 class Cro(IndustryModel):

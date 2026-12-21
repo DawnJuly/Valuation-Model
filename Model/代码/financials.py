@@ -1,5 +1,5 @@
-from . import common
-from .base import IndustryModel
+import common
+from base import IndustryModel
 
 
 class Banks(IndustryModel):

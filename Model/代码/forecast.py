@@ -2,7 +2,7 @@
 from datetime import date
 from statistics import median
 
-from .common import bounded, value_or_zero
+from common import bounded, value_or_zero
 
 
 class ForecastEnv:

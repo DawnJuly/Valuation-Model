@@ -24,7 +24,7 @@ from batch_finance import node_runtime, run_builder
 from batch_xlsx import atomic_path, publish_workbook, serialize, sheet_tag
 from generate_reports import generate
 from cross_listing import DEFAULT_AH_POLICY, PAIRS, snapshot as cross_listing_snapshot
-from industry_models import apply_score_rules
+from registry import apply_score_rules
 from refresh_prices import ago, update_prices_and_scores
 
 WORKBOOK = '投资优先级与估值模型.xlsx'

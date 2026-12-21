@@ -12,7 +12,7 @@ from pathlib import Path
 from statistics import median
 
 from history import field
-from industry_models.forecast import ForecastEnv, enterprise
+from forecast import ForecastEnv, enterprise
 
 PACKAGE = Path(__file__).resolve().parents[1]
 DATA = PACKAGE / '数据'

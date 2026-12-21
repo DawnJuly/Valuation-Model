@@ -37,7 +37,7 @@ import generate_reports
 import industry_valuation
 import valuation_engines
 from cross_listing import (DEFAULT_AH_POLICY, PAIRS, bonus, snapshot, tier)
-from industry_models import base, common, forecast, registry
+import base, common, forecast, registry
 from three_year_prices import (DEFAULT_Q10, DEFAULT_Q90, band, concentration, evaluate, fit_available,
                                interval_variants, month, earnings_yield, oracle_bounds, quantile,
                                report_lines, track_multiple, weighted_median)
