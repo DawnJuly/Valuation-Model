@@ -39,6 +39,15 @@ def prepare(data, cache):
             forecast = model.apply_special(env, forecast or {}, special)
         if forecast is not None:
             stock['forecast_inputs'] = forecast
+    # 现金流/单年盈利不能代表经济价值时，使用有明确假设的相对估值或NAV/SOTP。
+    # 覆盖发生在行业方法之后，确保估值不因价格与旧模型分歧而被留空。
+    from relative_valuation import forecast as relative_forecast, load_specs
+    specs = load_specs()
+    for stock in data['stocks']:
+        spec = specs.get(stock['code'])
+        if spec:
+            env = ForecastEnv(data, stock, cache, revision, liquidity)
+            stock['forecast_inputs'] = relative_forecast(env, spec, stock.get('forecast_inputs'))
     data['forecast_revision'] = True
 
 
@@ -92,7 +101,7 @@ def cases_for(stock, profile, parameters):
             cases.append(max(0,equity/stock['shares']))
             terminal_shares.append(None)
             continue
-        if method=='segment_fcff':
+        if method in ('segment_fcff','ev_ebitda','normalized_pe','book_nav','sotp_core_investments'):
             values=list(f.get('cases') or [])
             if len(values)!=3:
                 return empty

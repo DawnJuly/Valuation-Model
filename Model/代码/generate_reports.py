@@ -196,16 +196,16 @@ def sector_report(ind, ctx):
             '历史 PE/PB 用于观察交易倍数。市场 PE TTM 使用归母利润，模型 PE 使用混合扣非，比较现价时以各公司的价格区间为准。')]
     if method:
         lines.extend(['',f'**{method["method"]}。** 主要检验{method["drivers"]}。 '+web(method['source_name'],method['source']),
-                      '', '每家列出压力、中性与修复三种情景；含龙头溢价的中性价用于估值评分。若模型股权价值≤0，或 A 股收盘价达到最乐观情景上限的 2 倍以上，视为估值分歧过大，标为「估值待复核」（val_partial）：列于行业名次末位、不占名额、不参与入选，估值分按 50 分中性占位、输出区间与含溢价中性价留空，表中原始三情景价仅供复核。现价为中性价 1.5 倍以上但未触发前项的，保留低估值分并提示估值分歧。仅被设置估值分上限（valuation_review_hold，未触发前项）的公司仍正常参与行业排名与入选。'])
+                      '', '每家列出压力、中性与修复三种情景；含龙头溢价的中性价用于估值评分。现价高于中性估值时，估值因子按差距自然下调并提示分歧，不以价格高低取消估值或入选资格。对现金流不适用的公司采用周期EV/EBITDA、正常化PE、账面NAV或分部价值，三情景在进入排名前给出；模型中性价≤0时按最低情景0元保留并提示风险。'])
         held=[s for s in items if s.get('val_partial') or s['price_status']=='估值缺失']
         table(['公司','压力价 元','中性价 元','修复价 元','含溢价中性价 元','终值占比','主要范围与缺口'],
               ([small(s),n(s['val_stress']),n(s['val_central']),n(s['val_recovery']),'—' if (s.get('val_partial') or s['price_status']=='估值缺失') else n(s['val_central_final']),share_range(s),s['val_note']]
                for s in items),lines)
         if held:
-            lines.extend(['', f'本期估值待复核：{"、".join(small(s) for s in held)}。这些公司列于行业名次末位、不占名额、不参与入选，估值分 f6 按 50 分计，输出区间与含溢价中性价留空，表中压力／中性／修复价为原始情景，仅供复核。'])
+            lines.extend(['', '数据不足未形成三情景区间：' + '、'.join(small(s) for s in held) + '；需补齐原始报表后再估值。'])
         disagree=[s for s in items if s.get('valuation_disagreement')]
         if disagree:
-            lines.extend(['', f'估值分歧提示：{"、".join(small(s) for s in disagree)} 现价达到中性价 1.5 倍以上但未触发待复核条件，保留低估值分，请结合正常化区间与情景假设判断。'])
+            lines.extend(['', f'估值分歧提示：{"、".join(small(s) for s in disagree)} 现价达到中性价 1.5 倍以上，估值因子反映差距，请结合正常化区间与情景假设判断。'])
         if ind=='银行':
             lines.extend(['', '银行账面净资产按留存收益复利增长：B_t＝B_(t−1)×(1＋当年 ROE×留存率)，留存率＝1−派息率（派息率缺失时按零留存估算）。'])
         high_terminal=[s['name'] for s in items if s.get('terminal_share_hi') is not None and s['terminal_share_hi']>.75]
@@ -234,7 +234,7 @@ def sector_report(ind, ctx):
           interval(s['fair_mlo'],s['fair_mhi']),'—' if s.get('valuation_review_hold') else interval(s['fair_plo'],s['fair_phi']),
           '估值待复核' if (s.get('val_partial') or s['price_status']=='估值缺失') else s['price_status'],'—' if (s.get('val_partial') or s['price_status']=='估值缺失') else p(s['fair_gap'])] for s in items),lines)
     held=[s for s in items if s.get('val_partial') or s['price_status']=='估值缺失']
-    rule='估值待复核（val_partial）或价格状态为「估值缺失」的公司列于行业名次末位、不占名额、不参与入选，估值分 f6 按 50 分计；其输出区间与含溢价中性价留空，表中原始压力／中性／修复价为原始情景，仅供复核。'
+    rule='所有公司均提供三情景和中性价；即使现价远高于模型区间，也保留低估值分并提示分歧，不再以价格分歧或旧模型缺失为由留空。'
     if held:
         rule += '本期：' + '、'.join(small(s) for s in held) + '。'
     lines.extend(['', rule])
@@ -490,6 +490,7 @@ def summary():
       '- 创新药按 TTM 每股营收构建商业化情景，预测期与终值分别按 h、g 计算再投资率，并展示终值占比。逐项管线估值需要项目级研发成本、成功率及销售假设。 '+web(*DATA['macro_sources'][-2]),
       '- 中药以三年、五年 FCF 中位数按 70%／30% 混合，折算每股后乘 (1 + g) ÷ (r − g)。历史 PE/PB 用于观察。',
       '- 其他行业 PE ＝ (1 − g/ROE) × (1 + g) ÷ (r − g)，乘混合扣非 EPS。盈利锚用 TTM／三年／五年 50%／35%／15%。正 TTM 盈利低于五年中位数 70% 时，混合锚最高取 TTM 的 1.3 倍。 '+web(*PE),
+      '- 周期正常化EV/EBITDA、正常化PE、账面NAV/PB、核心经营PE＋股权投资组合SOTP用于现金流不能代表经济价值的公司；参数、公式与逐家理由见 Model/数据/相对估值参数.json。三情景与中性价仍进入统一评分，现价偏高只降低估值分并提示分歧。',
       '- 模型余量等于估值价格区间中值除以收盘价再减 1。历史分位表示相对自身过去的倍数位置，价格是否落在模型区间以公司估值为准。',
       '',
       '## 估值复核、企业估值及龙头溢价','',
@@ -518,9 +519,9 @@ def summary():
     disagree=[s for s in STOCKS if s.get('valuation_disagreement')]
     review_notes=[]
     if hold:
-        review_notes += ['本期估值待复核：'+'、'.join(small(s) for s in hold)+'（列于行业名次末位、不占名额、不参与入选，估值分 f6 按 50 分计，输出区间与含溢价中性价留空；原始压力／中性／修复情景仅供复核）。','']
+        review_notes += ['数据不足未形成三情景区间：'+'、'.join(small(s) for s in hold)+'；需补齐原始报表后再估值。','']
     if disagree:
-        review_notes += ['本期估值分歧提示：'+'、'.join(small(s) for s in disagree)+'（现价达到中性价 1.5 倍以上但未触发待复核；保留低估值分，请结合正常化区间与情景假设判断）。','']
+        review_notes += ['本期估值分歧提示：'+'、'.join(small(s) for s in disagree)+'（现价达到中性价 1.5 倍以上，保留低估值分并请结合正常化区间与情景假设判断）。','']
     if industry:
         first=lines.index('## 合理估值公式')
         last=lines.index('## 周期情景')
@@ -532,12 +533,13 @@ def summary():
             '- 化工、煤炭、航运、上游油气：以正常化营业利润率与当前业务规模估计企业 FCFF，按股权与债务以上的企业折现率折现，再扣净融资负债与少数股东权益；万华另用半年报产品毛利校验。',
             '- 整车、养殖、综合炼化：起始实际现金率向“正常扣非率 × 现金转化率”过渡；商用车与零部件的常态率额外参考最近三年。',
             '- 计算机设备、动力电池、器械、研发外包、电气设备：显式期八年，收入增长与现金利润率分开预测，后四年降低收入增速。',
-            '- 印制电路板、集成电路封测、玻璃玻纤、合成树脂及亿纬锂能：分部收入六年 FCFF，压力/修复 EBIT 率取公司历史低点/高点，WACC 8.5%–9.5%；正常化 EV/EBITDA 交叉核对，结果低或接近零时以提示列说明，不把零值当股权结论。',
+            '- 印制电路板、集成电路封测、玻璃玻纤、合成树脂及亿纬锂能：分部收入六年 FCFF，压力/修复 EBIT 率取公司历史低点/高点，WACC 8.5%–9.5%；东山精密、长电科技、通富微电、华天科技以正常化 EV/EBITDA 为主估值、FCFF交叉，其余十家以FCFF为主、EV/EBITDA交叉。',
+            '- 周期谷底、折旧／扩产拐点或控股平台：牧原、温氏、金发、巨化、康龙、华能水电、东方电气、中远海能、中远海特、北方稀土、中国稀土采用周期正常化EV/EBITDA；赣锋锂业采用2025与TTM扣非等权的正常化PE；雅戈尔采用账面NAV/PB；上港集团采用核心经营PE＋股权投资组合NAV。参数、倍数、公式与依据见 Model/数据/相对估值参数.json，全部公司均给出三情景与中性价。',
             '- 高速公路：核心路产按公告收费期至 2032-06-30 折现，其余路产按收入加权剩余期约 12 年；现金流为滚动经营现金流减维持性资本开支 12 亿元。',
             '- 创新药：已商业化现金与未上市管线分开，未上市组合按阶段成功率、峰值销售、有限销售期及增量研发支出估 rNPV（恒瑞、百济）。',
             '- 专项估值：九安为调整后的金融资产净值加医疗主营经营现值（金融资产分设折价，扣有息负债、递延税与少数权益）；特变电工按输变电、煤炭与煤电、新能源、黄金分部远期归母利润乘各自情景倍数后折现；藏格矿业为钾锂经营 FCFF 加巨龙铜业联营权益的有限期分红现值；海天、云南白药为经营现金流现值加调整后的超额流动资产（现金桥）；联影医疗的设备与装机后服务分开估计；其余行业按经营特征确定现金流起点、正常流量与前五年增长率。','',
             '压力情景取高要求回报、低永续增长和较低现金流；修复情景采用另一端。含龙头溢价的中性价决定估值分；估值分＝50＋50×tanh〔ln（含核验溢价中性价／收盘）÷0.7〕。','',
-            '估值待复核：若模型股权价值≤0，或 A 股收盘价达到最乐观情景上限的 2 倍以上，视为估值分歧过大，标为「估值待复核」（val_partial）——列于行业名次末位、不占名额、不参与入选，估值分按 50 分中性占位、输出区间与含溢价中性价留空；原始压力／中性／修复情景与主要缺口保留供复核。现价为中性价 1.5 倍以上但未触发前项的，保留低估值分并提示估值分歧。仅被设置估值分上限（valuation_review_hold，未触发前项）的公司仍正常参与行业排名与入选。','',
+            '估值分歧：现价高于中性估值时，估值因子按差距自然下调并提示；模型不因市价高而将上市公司标为不可估值。原现金流模型不适用的周期与控股公司采用周期EV/EBITDA、正常化PE、账面NAV或分段SOTP。','',
             *review_notes,
             '当前行业模型直接使用基本面三情景；同行历史 PE/PB、TTM 检查与历史倍数冲突列只供交叉核对。','',
             '龙头溢价：同一主营赛道至少三家有效可比公司，2025 年报归母扣非第一名为正数第二名的两倍时初步给 2%，按未舍入倍数每多 1 倍增加 2 个百分点，最高 8%；原前两名的 TTM 扣非再次满足正数与两倍差距后才计入估值，暂缓项见「龙头核验」。','',
@@ -584,7 +586,9 @@ def valuation_review(data):
     methods = {'enterprise': 'FCFF', 'owner_cycle': '中周期股东现金流', 'assets': '调整后资产净值',
                'segments_pe': '分部倍数', 'cash_bridge': '经营现金流＋超额现金',
                'revenue': '收入与现金利润率折现', 'pharma_segments': '药品分部估值',
-               'segment_fcff': '分部收入FCFF＋EV/EBITDA互检'}
+               'segment_fcff': '分部收入FCFF＋EV/EBITDA互检', 'ev_ebitda': '周期正常化EV/EBITDA',
+               'normalized_pe': '正常化市盈率', 'book_nav': '账面净资产NAV/PB',
+               'sotp_core_investments': '核心经营PE＋股权投资NAV'}
     lines = ['# 行业与企业估值复核', '',
              f"基准日 {data['asof']}。价格单位为元/股，均在龙头溢价之前。将行业折现率上下限同时提高 1 个百分点，其余输入固定；P/EV 主估值对这项冲击无直接响应。", '',
              '公司行列示实际估值方法。行业参考资料用于核对方法或经营驱动，公司使用的利润率、现金转化率、折现率和倍数仍是模型假设。', '']
@@ -609,7 +613,7 @@ def valuation_review(data):
             central = stock.get('val_central')
             shocked = run_cases(copy.deepcopy(stock), profile, params, data['asof'],
                                 bool(data.get('conflict_revision')))[1]
-            status = '待复核，排除排序' if stock.get('val_partial') or central is None else '情景可计算'
+            status = '情景可计算'
             rows.append([stock['name'] + ' ' + stock['code'], stock['track'], method, n(central, 2),
                          n(shocked, 2), status + '。' + stock['val_note']])
         table(['公司', '赛道', '实际方法', '中性价', '折现率上移后', '使用判断及依据'], rows, lines)

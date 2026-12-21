@@ -55,5 +55,9 @@ class Aquaculture(IndustryModel):
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):
             inputs = stock.get('forecast_inputs') or {}
+            if inputs.get('method') == 'ev_ebitda':
+                assert stock['code'] in ('002714.SZ', '300498.SZ'), stock['code']
+                assert len(inputs.get('cases') or []) == 3 and inputs.get('ebitda', 0) > 0, stock['code']
+                continue
             assert inputs.get('method') == 'owner_cycle', stock['code']
             assert inputs.get('anchor') is not None, stock['code']

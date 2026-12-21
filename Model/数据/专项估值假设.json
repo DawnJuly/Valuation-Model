@@ -1,1 +1,159 @@
-{"600276.SH": {"review_period": "2026-09-30", "pipeline_peak": 210.0, "pipeline_phase3_mix": 0.6, "pipeline_margin": 0.27, "pipeline_cost": 12.0, "pipeline_years_to_launch": 4, "pipeline_sales_years": 9, "pipeline_source": "https://static.cninfo.com.cn/finalpage/2026-10-28/1225629197.PDF#page=5", "note": "已上市创新药、仿制药、授权净现金与未上市项目组合分别估值。管线参数是情景，不是公司指引。"}, "688235.SH": {"review_period": "2026-09-30", "pipeline_peak": 340.0, "pipeline_phase3_mix": 0.7, "pipeline_margin": 0.29, "pipeline_cost": 23.0, "pipeline_years_to_launch": 4, "pipeline_sales_years": 9, "cash_usd_million": 5866.314, "debt_usd_million": 1074.081, "royalty_liability_usd_million": 912.581, "cash_availability": 0.9, "usd_cny_assumption": 7.0, "pipeline_source": "https://beonemedicines.com/wp-content/uploads/2026/11/BeOne-pipeline-4Nov26-Final-.pdf#page=1", "note": "已上市产品、净现金与未上市项目分开。未获批适应症不并入已上市产品现金流。"}, "002432.SZ": {"review_period": "2026-09-30", "short_factors": [0.85, 0.95, 1], "long_factors": [0.45, 0.65, 0.85], "operating_margins": [-0.16, 0.03, 0.12], "noncurrent_financial_assets": 265.1334951063, "note": "金融资产按流动性折价并扣有息债务、递延税和少数权益。医疗主营现金流用近况和修复假设独估。"}, "600089.SH": {"review_period": "2026-09-30", "forecast_attributable_profit": [32.1, 26.3, 2.6, 8.9], "segment_names": ["输变电", "煤炭及火电", "新能源", "黄金"], "profit_factors": [[0.78, 1, 1.2], [0.68, 1, 1.23], [0, 1, 1.65], [0.75, 1, 1.25]], "multiples": [[14, 17, 20], [8, 10, 12], [9, 14, 22], [7, 9, 11]], "forecast_source": "https://basic.10jqka.com.cn/176/600089/worth.html", "note": "四业务分部按同花顺转引的2027归母预测锚和独立压力／修复假设计价，折回快照日。"}, "600177.SH": {"review_period": "2026-09-30", "segment_names": ["时尚板块（品牌服饰+纺织）", "投资业务（宁波银行等股权+金融资产）", "地产（含存货与投资性房地产）"], "forecast_attributable_profit": [3.0, 22.0, -1.0], "profit_factors": [[0.65, 1.0, 1.35], [0.85, 1.0, 1.12], [0.5, 1.0, 1.2]], "multiples": [[8, 10, 12], [10, 11, 12], [4, 5, 6]], "forecast_source": "https://www.sohu.com/a/1015603758_115362", "note": "SOTP：时尚 2027E 归母 3.0 亿×8–12x + 投资可持续归母 22.0 亿×10–12x + 地产 -1.0 亿×4–6x（负值）；46.23 亿股；投资/地产资产负债表字段待补（data_missing），缺省按利润法并置 partial。SOTP 未完成：地产 NAV/投资明细待补，仅利润法 → review-only，不参与排序。", "data_missing": ["balance_sheet_investments", "real_estate_nav", "segment_profit_2025"]}, "600018.SH": {"review_period": "2026-09-30", "segment_names": ["港口主业（集装箱+散杂货+港口服务）", "上海银行 8.57% 股权", "其他非经营净资产"], "forecast_attributable_profit": [106.0, 0.0, 0.0], "profit_factors": [[0.85, 1.0, 1.12], [0.6, 0.7, 0.8], [0.85, 1.0, 1.1]], "multiples": [[11, 12, 13], [1, 1, 1], [1, 1, 1]], "forecast_source": "https://paper.cnstock.com/html/2026-04/01/content_2194963.htm", "note": "SOTP：港口主业 2027E 归母 106 亿×11–13x + 上海银行 8.57% 股权（0.6–0.8×市值）+ 其他非经营净资产；后两段默认 0，待 datawiz 补（data_missing）；232.8 亿股。SOTP 未完成：港口主业 106 亿按归母×0.78 粗估、未剔投资收益，上海银行 8.57% 股权/其他非经营净资产两段为 0 → review-only，不参与排序；港口由青岛港代表。", "data_missing": ["bank_stake", "other_nonoperating_assets", "investment_income_2025"]}, "601717.SH": {"review_period": "2026-09-30", "segment_names": ["煤机（液压支架+采煤机+智能化成套）", "汽车零部件", "工业智能及其他（含总部/投资收益残差）"], "forecast_attributable_profit": [28.0, 5.0, 7.5], "profit_factors": [[0.8, 1.0, 1.15], [0.8, 1.0, 1.2], [0.7, 1.0, 1.25]], "multiples": [[8, 9, 10], [10, 12, 15], [9, 11, 13]], "forecast_source": "https://finance.sina.cn/2026-03-31/detail-inhswavy9041847.d.html", "note": "SOTP：煤机 2027E 归母 28 亿×8–10x + 汽零 5 亿×10–15x + 工业智能及其他残差 7.5 亿×9–13x；17.8 亿股。2025 年口径核对：煤机 31.04 + 汽零 3.82 + 工业智能及其他残差 8.07 = 归母 42.93 亿（残差含总部/投资收益；2025 少数股东损益 0.64、投资收益 0.40、公允价值变动 4.40）；2027E 残差 7.5 亿低于 2025 年 8.07 亿，属保守；分部为公开披露口径、残差含总部/投资收益。"}}
+{
+  "600276.SH": {
+    "review_period": "2026-09-30",
+    "pipeline_peak": 210.0,
+    "pipeline_phase3_mix": 0.6,
+    "pipeline_margin": 0.27,
+    "pipeline_cost": 12.0,
+    "pipeline_years_to_launch": 4,
+    "pipeline_sales_years": 9,
+    "pipeline_source": "https://static.cninfo.com.cn/finalpage/2026-10-28/1225629197.PDF#page=5",
+    "note": "已上市创新药、仿制药、授权净现金与未上市项目组合分别估值。管线参数是情景，不是公司指引。"
+  },
+  "688235.SH": {
+    "review_period": "2026-09-30",
+    "pipeline_peak": 340.0,
+    "pipeline_phase3_mix": 0.7,
+    "pipeline_margin": 0.29,
+    "pipeline_cost": 23.0,
+    "pipeline_years_to_launch": 4,
+    "pipeline_sales_years": 9,
+    "cash_usd_million": 5866.314,
+    "debt_usd_million": 1074.081,
+    "royalty_liability_usd_million": 912.581,
+    "cash_availability": 0.9,
+    "usd_cny_assumption": 7.0,
+    "pipeline_source": "https://beonemedicines.com/wp-content/uploads/2026/11/BeOne-pipeline-4Nov26-Final-.pdf#page=1",
+    "note": "已上市产品、净现金与未上市项目分开。未获批适应症不并入已上市产品现金流。"
+  },
+  "002432.SZ": {
+    "review_period": "2026-09-30",
+    "short_factors": [
+      0.85,
+      0.95,
+      1
+    ],
+    "long_factors": [
+      0.45,
+      0.65,
+      0.85
+    ],
+    "operating_margins": [
+      -0.16,
+      0.03,
+      0.12
+    ],
+    "noncurrent_financial_assets": 265.1334951063,
+    "note": "金融资产按流动性折价并扣有息债务、递延税和少数权益。医疗主营现金流用近况和修复假设独估。"
+  },
+  "600089.SH": {
+    "review_period": "2026-09-30",
+    "forecast_attributable_profit": [
+      32.1,
+      26.3,
+      2.6,
+      8.9
+    ],
+    "segment_names": [
+      "输变电",
+      "煤炭及火电",
+      "新能源",
+      "黄金"
+    ],
+    "profit_factors": [
+      [
+        0.78,
+        1,
+        1.2
+      ],
+      [
+        0.68,
+        1,
+        1.23
+      ],
+      [
+        0,
+        1,
+        1.65
+      ],
+      [
+        0.75,
+        1,
+        1.25
+      ]
+    ],
+    "multiples": [
+      [
+        14,
+        17,
+        20
+      ],
+      [
+        8,
+        10,
+        12
+      ],
+      [
+        9,
+        14,
+        22
+      ],
+      [
+        7,
+        9,
+        11
+      ]
+    ],
+    "forecast_source": "https://basic.10jqka.com.cn/176/600089/worth.html",
+    "note": "四业务分部按同花顺转引的2027归母预测锚和独立压力／修复假设计价，折回快照日。"
+  },
+  "601717.SH": {
+    "review_period": "2026-09-30",
+    "segment_names": [
+      "煤机（液压支架+采煤机+智能化成套）",
+      "汽车零部件",
+      "工业智能及其他（含总部/投资收益残差）"
+    ],
+    "forecast_attributable_profit": [
+      28.0,
+      5.0,
+      7.5
+    ],
+    "profit_factors": [
+      [
+        0.8,
+        1.0,
+        1.15
+      ],
+      [
+        0.8,
+        1.0,
+        1.2
+      ],
+      [
+        0.7,
+        1.0,
+        1.25
+      ]
+    ],
+    "multiples": [
+      [
+        8,
+        9,
+        10
+      ],
+      [
+        10,
+        12,
+        15
+      ],
+      [
+        9,
+        11,
+        13
+      ]
+    ],
+    "forecast_source": "https://finance.sina.cn/2026-03-31/detail-inhswavy9041847.d.html",
+    "note": "SOTP：煤机 2027E 归母 28 亿×8–10x + 汽零 5 亿×10–15x + 工业智能及其他残差 7.5 亿×9–13x；17.8 亿股。2025 年口径核对：煤机 31.04 + 汽零 3.82 + 工业智能及其他残差 8.07 = 归母 42.93 亿（残差含总部/投资收益；2025 少数股东损益 0.64、投资收益 0.40、公允价值变动 4.40）；2027E 残差 7.5 亿低于 2025 年 8.07 亿，属保守；分部为公开披露口径、残差含总部/投资收益。"
+  }
+}

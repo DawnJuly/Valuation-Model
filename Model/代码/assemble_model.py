@@ -176,6 +176,10 @@ def build_leader(track, stocks):
 
 def build(args):
     data = read_json(args.snapshot)
+    # 雅戈尔和上港不再使用未完成的旧分部利润法：前者改为账面NAV/PB，后者改为
+    # 核心经营PE＋股权投资组合NAV，均由 relative_valuation.py 明确定义。
+    for code in ('600177.SH', '600018.SH'):
+        data.get('special_valuation', {}).pop(code, None)
     cfg = read_json(args.config)
     meta = read_json(args.meta)
     profiles = read_json(args.profiles)

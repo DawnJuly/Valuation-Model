@@ -189,7 +189,7 @@ class WorkbookLayoutTest(unittest.TestCase):
         # The current snapshot exercises both infeasible bands, the associate note and
         # the investment-portfolio add-back note.
         self.assertEqual(flagged_high, ['000408.SZ'])
-        self.assertEqual(flagged_far, ['600160.SH', '601088.SH', '600026.SH', '600428.SH'])
+        self.assertEqual(flagged_far, ['601088.SH'])
         self.assertEqual(associated, ['000408.SZ'])
         self.assertEqual(invested, ['601298.SH'])
 
@@ -358,16 +358,18 @@ class ForecastTest(unittest.TestCase):
             '600276.SH': 'pharma_segments', '688235.SH': 'revenue',
             '002432.SZ': 'assets', '688271.SH': 'revenue', '300750.SZ': 'revenue',
             '600089.SH': 'segments_pe', '600406.SH': 'revenue', '600377.SH': None,
-            # 五个特色行业共25家：有色与证券走正常化锚（无 forecast），雅戈尔/上港/中创智领走分部 SOTP，
-            # 青岛港/中远海能/中远海特/电投能源走 enterprise，海澜/白云山走现金锚。
+            # 现金流不适用的公司采用相对估值/NAV：有色三家为正常化PE或EV/EBITDA，雅戈尔为账面NAV，上港为核心PE+股权投资；
+            # 青岛港/电投能源仍走 enterprise，海澜/白云山走现金锚。
             '601899.SH': None, '603993.SH': None, '600362.SH': None, '002466.SZ': None,
-            '002460.SZ': None, '002379.SZ': None, '601600.SH': None, '000807.SZ': None,
+            '002460.SZ': 'normalized_pe', '002379.SZ': None, '601600.SH': None, '000807.SZ': None,
             '002532.SZ': None, '600219.SH': None, '603799.SH': None, '600111.SH': None,
-            '000831.SZ': None, '600030.SH': None, '601211.SH': None, '300059.SZ': None,
+            '000831.SZ': 'ev_ebitda', '600030.SH': None, '601211.SH': None, '300059.SZ': None,
             '600398.SH': None, '600332.SH': None,
-            '600177.SH': 'segments_pe', '601717.SH': 'segments_pe', '600018.SH': 'segments_pe',
-            '601298.SH': 'enterprise', '600026.SH': 'enterprise', '600428.SH': 'enterprise',
-            '002128.SZ': 'enterprise',
+            '600177.SH': 'book_nav', '601717.SH': 'segments_pe', '600018.SH': 'sotp_core_investments',
+            '601298.SH': 'enterprise', '600026.SH': 'ev_ebitda', '600428.SH': 'ev_ebitda',
+            '002128.SZ': 'enterprise', '600143.SH': 'ev_ebitda', '600160.SH': 'ev_ebitda',
+            '600025.SH': 'ev_ebitda', '600875.SH': 'ev_ebitda', '300759.SZ': 'ev_ebitda',
+            '002714.SZ': 'ev_ebitda', '300498.SZ': 'ev_ebitda', '600111.SH': 'ev_ebitda',
         }
         for code, method in expected.items():
             got = (by_code[code].get('forecast_inputs') or {}).get('method')
@@ -389,14 +391,19 @@ class ForecastTest(unittest.TestCase):
         self.assertIn('SOTP', energy['note'])
         self.assertFalse((data.get('special_valuation', {}).get('601717.SH') or {}).get('data_missing'))
 
-        # 雅戈尔/上港：原始分部字段缺失 → 利润法 SOTP 并置 partial，不硬撑资产负债表拆分。
-        for code in ('600177.SH', '600018.SH'):
-            f = by_code[code]['forecast_inputs']
-            self.assertEqual(f['method'], 'segments_pe', code)
-            self.assertTrue(f['partial'], code)
-            self.assertIn('SOTP', f['note'], code)
-            self.assertTrue((data.get('special_valuation', {}).get(code) or {}).get('data_missing'), code)
-            self.assertEqual(f['anchor'], f['segments_values'][1], code)
+        # 雅戈尔改用账面NAV/PB；上港使用核心经营PE＋股权投资组合NAV，不再保留未完成旧专项。
+        self.assertNotIn('600177.SH', data.get('special_valuation', {}))
+        self.assertNotIn('600018.SH', data.get('special_valuation', {}))
+        yago = by_code['600177.SH']['forecast_inputs']
+        self.assertEqual(yago['method'], 'book_nav')
+        self.assertFalse(yago.get('partial', False))
+        self.assertEqual(len(yago['cases']), 3)
+        self.assertAlmostEqual(yago['anchor'], by_code['600177.SH']['bps'], places=12)
+        port = by_code['600018.SH']['forecast_inputs']
+        self.assertEqual(port['method'], 'sotp_core_investments')
+        self.assertGreater(port['core_profit'], 50)
+        self.assertAlmostEqual(port['equity_investments'], 954.47, delta=.2)
+        self.assertEqual(len(port['cases']), 3)
 
         # 青岛港：港口主业 enterprise + 投资组合三情景加回；中远海能/中远海特：enterprise + 每股净资产托底。
         port = by_code['601298.SH']['forecast_inputs']
@@ -409,9 +416,12 @@ class ForecastTest(unittest.TestCase):
         for code in ('600026.SH', '600428.SH'):
             f = by_code[code]['forecast_inputs']
             stock = by_code[code]
-            self.assertEqual(f['method'], 'enterprise', code)
+            self.assertEqual(f['method'], 'ev_ebitda', code)
             self.assertNotIn('nav_floor', f, code)
-            self.assertIn('NAV', f['note'], code)
+            self.assertEqual(len(f['cases']), 3)
+            self.assertTrue(all(v > 0 for v in f['cases']), code)
+            self.assertIn('正常化EV/EBITDA', f['note'], code)
+            self.assertFalse(stock.get('val_partial'), code)
 
     def test_industry_method_descriptions_are_applied(self):
         data = load()
@@ -452,7 +462,11 @@ class ForecastTest(unittest.TestCase):
             by_code['003816.SZ'], profiles['电力'], data['asof'], False)[3])
         # 有色金属：按品种 2025 年正常化基数 × 价格折回 × 现金转化率；锂取 2025 与 2026 TTM 各半；宏桥取 2025 归母。
         metals = registry.for_sector('有色金属')
+        relative_metals = {'002460.SZ', '600111.SH', '000831.SZ'}
+        self.assertEqual({s['code'] for s in data['stocks'] if (s.get('forecast_inputs') or {}).get('method') in ('normalized_pe', 'ev_ebitda') and s['sector'] == '有色金属'}, relative_metals)
         for code, track in NONFERROUS.items():
+            if code in relative_metals:
+                continue  # overridden by explicit relative models; normalised-earnings inputs retained as research anchor only
             stock = by_code[code]
             start, normal, term, note = metals.inputs(stock, profiles['有色金属'], data['asof'], True)
             self.assertIsNone(term, code)
@@ -556,12 +570,12 @@ class ForecastTest(unittest.TestCase):
         zexpected = (.70 * zfive + .15 * zten + .15 * zcur if .6 * zfive <= zcur <= 1.6 * zfive
                      else .80 * zfive + .20 * zten)
         self.assertAlmostEqual(zangge['anchor'], zexpected, places=9)
-        # 最小修复只对“当前 TTM 与最近年报连续两期均高于 1.6×5 年中位”的公司生效：本期仅巨化股份。
-        self.assertEqual(triggered, {'600160.SH'})
+        # 连续两期高利润率最小修复仍保留在企业模型；巨化股份最终采用EV/EBITDA，故不在企业分支触发集合中。
+        self.assertEqual(triggered, set())
         giant = by_code['600160.SH']['forecast_inputs']
-        self.assertGreater(giant['normal_current'], 1.6 * giant['normal_five'])
-        self.assertAlmostEqual(giant['anchor'], .55 * giant['normal_five'] + .20 * giant['normal_ten']
-                               + .25 * giant['normal_current'], places=9)
+        self.assertEqual(giant['method'], 'ev_ebitda')
+        self.assertGreater(giant['anchor'], 0.10)
+        self.assertGreater(giant['ebitda'], 0)
         # 未触发的公司保持原公式（当前值在正常区间内才给 15% 权重）。
         for code in ('600096.SH', '002601.SZ', '601088.SH', '601919.SH'):
             f = by_code[code]['forecast_inputs']
@@ -611,25 +625,37 @@ class ForecastTest(unittest.TestCase):
                                                  data['sectors'][low_roe['sector']], data['asof'], True)
         self.assertLess(keep_cases[1], pay_cases[1])
 
-    def test_extreme_disagreement_is_marked_review_only(self):
+    def test_disagreement_is_warned_and_no_company_is_unvalued(self):
         data = load()
         profiles = json.loads(PROFILES.read_text('utf8'))
         by_code = {s['code']: s for s in data['stocks']}
-        for code in ('600160.SH', '600143.SH', '300759.SZ', '600025.SH', '600875.SH',
-                     '002460.SZ', '600111.SH', '000831.SZ'):
-            stock = copy.deepcopy(by_code[code])
-            cases = industry_valuation.run_cases(stock, profiles[stock['sector']],
-                                                 data['sectors'][stock['sector']], data['asof'], True)
-            self.assertTrue(all(v is not None for v in cases), code)
-            self.assertTrue(stock.get('valuation_review_hold'), code)
-            self.assertTrue(stock.get('val_partial'), code)
-            self.assertIn('估值待复核', stock['val_note'], code)
-        for code in ('600096.SH', '600276.SH', '000538.SZ', '600377.SH', '002432.SZ'):
-            stock = copy.deepcopy(by_code[code])
-            industry_valuation.run_cases(stock, profiles[stock['sector']],
-                                         data['sectors'][stock['sector']], data['asof'], True)
-            self.assertFalse(stock.get('valuation_review_hold'), code)
-        # 旧快照残留的 review_hold/disagreement 必须被 review_flags 清掉（九安医疗 002432 历史硬编码 hold）。
+        self.assertEqual(len(data['stocks']), 118)
+        for stock in data['stocks']:
+            self.assertFalse(stock.get('val_partial'), stock['code'])
+            self.assertFalse(stock.get('valuation_review_hold'), stock['code'])
+            self.assertNotEqual(stock['price_status'], '估值缺失', stock['code'])
+            self.assertTrue(all(v is not None and v >= 0 for v in
+                                (stock['val_stress'], stock['val_central'], stock['val_recovery'])), stock['code'])
+            self.assertIsNotNone(stock['val_central_final'], stock['code'])
+            self.assertIsNotNone(stock['fair_plo'], stock['code'])
+            self.assertIsNotNone(stock['fair_phi'], stock['code'])
+        self.assertEqual(sum(s['selected'] for s in data['stocks']), 45)
+        # A far-above-model market price only lowers the score and sets a warning.
+        for code in ('000831.SZ',):
+            stock = by_code[code]
+            self.assertEqual(stock['forecast_inputs']['method'], 'ev_ebitda')
+            self.assertGreaterEqual(stock['price'], 1.5 * stock['val_central_final'])
+            self.assertTrue(stock['valuation_disagreement'])
+            self.assertIn('估值分歧', stock['val_note'])
+        # Every relative-method company has usable three scenarios and a published central value.
+        relative = {code for code, stock in by_code.items()
+                    if (stock.get('forecast_inputs') or {}).get('method') in
+                    ('ev_ebitda', 'normalized_pe', 'book_nav', 'sotp_core_investments')}
+        self.assertEqual(len(relative), 14)
+        for code in relative:
+            stock = by_code[code]
+            self.assertGreater(stock['val_central_final'], 0, code)
+        # A stale hold flag from an old snapshot is cleared by re-running its model.
         stale = copy.deepcopy(by_code['002432.SZ'])
         stale['valuation_review_hold'] = True
         stale['valuation_disagreement'] = False
@@ -640,7 +666,40 @@ class ForecastTest(unittest.TestCase):
         self.assertFalse(stale.get('valuation_review_hold'))
         self.assertTrue(stale.get('valuation_disagreement'))
         self.assertNotIn('。。', stale['val_note'])
-        self.assertNotIn('估值待复核', stale['val_note'])
+
+    def test_relative_valuation_formulas_and_parameters(self):
+        data = load()
+        specs = json.loads((PACKAGE / '数据/相对估值参数.json').read_text('utf8'))['估值参数']
+        by_code = {s['code']: s for s in data['stocks']}
+        self.assertEqual(len(specs), 14)
+        counts = {}
+        for code, spec in specs.items():
+            stock = by_code[code]
+            f = stock['forecast_inputs']
+            method = spec['method']
+            counts[method] = counts.get(method, 0) + 1
+            self.assertEqual(f['method'], method, code)
+            self.assertFalse(stock.get('val_partial'), code)
+            self.assertFalse(stock.get('valuation_review_hold'), code)
+            self.assertIsNotNone(stock['val_central_final'], code)
+            self.assertTrue(all(stock[k] is not None and stock[k] >= 0 for k in ('val_stress', 'val_central', 'val_recovery')), code)
+            if method == 'ev_ebitda':
+                expected = [max(0.0, (f['ebitda'] * m - f['net_debt']) / stock['shares']) for m in spec['multiples']]
+                self.assertEqual(f['multiples'], spec['multiples'], code)
+                self.assertAlmostEqual(f['ebitda'], f['revenue'] * f['anchor'] + f['da'], places=8, msg=code)
+                self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(f['cases'], expected)), code)
+            elif method == 'normalized_pe':
+                self.assertAlmostEqual(f['normalized_profit'], .5 * (f['annual_profit'] + f['ttm_profit']), places=9)
+                expected = [f['normalized_profit'] * m / stock['shares'] for m in spec['multiples']]
+                self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(f['cases'], expected)), code)
+            elif method == 'book_nav':
+                expected = [stock['bps'] * m for m in spec['multiples']]
+                self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(f['cases'], expected)), code)
+            elif method == 'sotp_core_investments':
+                expected = [(f['core_profit'] * pe + f['equity_investments'] * discount) / stock['shares']
+                            for pe, discount in zip(spec['core_pe'], spec['portfolio_discount'])]
+                self.assertTrue(all(abs(a - b) < 1e-9 for a, b in zip(f['cases'], expected)), code)
+        self.assertEqual(counts, {'ev_ebitda': 11, 'normalized_pe': 1, 'book_nav': 1, 'sotp_core_investments': 1})
 
     def test_investment_value_is_added_to_port_scenarios(self):
         data = load()
@@ -668,19 +727,22 @@ class ForecastTest(unittest.TestCase):
         with self.assertRaises(AssertionError):
             registry.for_sector('港口').audit(ctx)
 
-    def test_shipping_book_value_does_not_floor_fcff(self):
+    def test_shipping_cycle_ebitda_is_primary_without_book_floor(self):
         data = load()
-        for stock in data['stocks']:
-            if stock['code'] not in ('600026.SH', '600428.SH'):
-                continue
+        for code in ('600026.SH', '600428.SH'):
+            stock = next(s for s in data['stocks'] if s['code'] == code)
             sector = stock['sector']
             parameters = data['sectors'][sector]
             profile = data['industry_valuation'][sector]
+            f = stock['forecast_inputs']
+            self.assertEqual(f['method'], 'ev_ebitda', code)
+            self.assertGreater(f['net_debt'], 0, code)
+            self.assertNotIn('nav_floor', f, code)
+            self.assertTrue(all(v > 0 for v in f['cases']), code)
+            self.assertEqual(len(f['cases']), 3, code)
             base = industry_valuation.run_cases(stock, profile, parameters, data['asof'])
-            stock['forecast_inputs']['nav_floor'] = [1000] * 3  # Legacy snapshot field
-            self.assertEqual(base, industry_valuation.run_cases(stock, profile, parameters, data['asof']))
-            self.assertLess(base[1], stock['bps'])
-
+            self.assertEqual(len(base), 3, code)
+            self.assertFalse(stock.get('val_partial'), code)
     def test_securities_are_excluded_from_ocf_cash_quality(self):
         data = load()
         valuation_engines.prepare(data, CACHE)
@@ -813,11 +875,12 @@ class ReportTest(unittest.TestCase):
             self.assertIn('PB-ROE', texts['证券'])
             self.assertIn('正常化 ROE', texts['证券'])
             self.assertIn('品牌服饰现金正常化', texts['服装'])
-            self.assertIn('雅戈尔分部 SOTP', texts['服装'])
+            self.assertIn('账面NAV/PB', texts['服装'])
             self.assertIn('煤机周期正常化', texts['能源及重型设备'])
             self.assertIn('SOTP', texts['能源及重型设备'])
             self.assertIn('港口主业 FCFF', texts['港口'])
-            self.assertIn('投资组合占中性价', texts['港口'])
+            self.assertIn('核心经营PE＋股权投资NAV', texts['港口'])
+            self.assertIn('股权投资账面或组合中值亿元', texts['港口'])
             review = (Path(tmp) / 'Model/研究/估值复核.md').read_text('utf8')
             for stock in data['stocks']:
                 self.assertEqual(review.count(stock['name'] + ' ' + stock['code'] + ' |'), 1)
@@ -908,14 +971,15 @@ class CurrentSnapshotTest(unittest.TestCase):
         self.assertEqual(self.stocks['300750.SZ']['ah_bonus'], 2.0)
         self.assertEqual(self.stocks['600036.SH']['ah_bonus'], 0.0)
         self.assertEqual(self.stocks['603259.SH']['ah_bonus'], 0.0)
-        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 40)
+        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 45)
         self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and s['code'] in {
             '002463.SZ', '002916.SZ', '002938.SZ', '600183.SH', '002384.SZ', '300476.SZ', '002636.SZ',
             '600584.SH', '002156.SZ', '002185.SZ', '600176.SH', '002080.SZ', '605589.SH', '300014.SZ'}},
-            {'002463.SZ', '002916.SZ'})
+            {'002463.SZ', '002916.SZ', '002384.SZ'})
         for code in ('600026.SH', '600428.SH'):
-            self.assertTrue(self.stocks[code]['val_partial'])
-            self.assertFalse(self.stocks[code]['selected'])
+            self.assertFalse(self.stocks[code]['val_partial'])
+            self.assertIsNotNone(self.stocks[code]['val_central_final'])
+        self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and (s.get('forecast_inputs') or {}).get('method') in ('ev_ebitda', 'normalized_pe', 'book_nav', 'sotp_core_investments')}, {'600160.SH', '300759.SZ', '600026.SH', '600428.SH', '600018.SH'})
         self.assertEqual(self.model['selection']['min_score'], 60)
 
 
@@ -952,8 +1016,13 @@ class SegmentValuationTest(unittest.TestCase):
             self.assertTrue(0 < row['anchor'] * .80 * row['turnover'] < .50, code)
             self.assertLessEqual(row['low_margin'], row['anchor'], code)
             self.assertLessEqual(row['anchor'], row['high_margin'], code)
-            self.assertAlmostEqual(cases[1], row['cases'][1][0], places=9, msg=code)
             self.assertAlmostEqual(ev[1], row['ev_cases'][1], places=9, msg=code)
+            self.assertAlmostEqual(inputs['fcff_cases'][1], row['cases'][1][0], places=9, msg=code)
+            if inputs.get('primary_engine') == 'ev_ebitda':
+                self.assertAlmostEqual(cases[1], ev[1], places=9, msg=code)
+                self.assertIn('EV/EBITDA为主估值', inputs['note'], code)
+            else:
+                self.assertAlmostEqual(cases[1], row['cases'][1][0], places=9, msg=code)
             if row['cases'][1][1] is not None:
                 self.assertGreaterEqual(row['cases'][1][1], 0, code)
 
@@ -1034,7 +1103,9 @@ class SegmentValuationTest(unittest.TestCase):
             self.assertAlmostEqual(by_code[code]['penalty'], penalty, places=8, msg=code)
         for code in ('600584.SH', '002156.SZ', '002185.SZ', '600176.SH'):
             self.assertGreaterEqual(by_code[code]['penalty'], 6, code)
-        self.assertEqual({code for code in codes if by_code[code]['selected']}, {'002463.SZ', '002916.SZ'})
+        self.assertEqual({code for code in codes if by_code[code]['selected']}, {'002463.SZ', '002916.SZ', '002384.SZ'})
+        self.assertEqual({code for code in codes if by_code[code].get('forecast_inputs', {}).get('primary_engine') == 'ev_ebitda'},
+                         {'002384.SZ', '600584.SH', '002156.SZ', '002185.SZ'})
         self.assertAlmostEqual(by_code['600183.SH']['eligibility_score'], 59.74526946119413, places=6)
         self.assertIn('广新集团', by_code['600183.SH']['risk_note'])
         self.assertIn('警示函', by_code['300014.SZ']['risk_note'])

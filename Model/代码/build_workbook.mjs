@@ -723,7 +723,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       const subtotal=v(["partLow","partBase","partHigh"][position]);
       value=`${subtotal}/(1+${rate})/${shares}`;
       return '=IFERROR(IF(AND('+tests.join(",")+',ISNUMBER('+subtotal+')),'+value+',"") ,"")';
-    }else if(pathway==="segment_fcff"){
+    }else if(["segment_fcff","ev_ebitda","normalized_pe","book_nav","sotp_core_investments"].includes(pathway)){
       if(terminalOnly) return '=""';
       const subtotal=v(["partLow","partBase","partHigh"][position]);
       return '=IFERROR(IF(AND('+tests.join(",")+',ISNUMBER('+subtotal+')),'+subtotal+',"") ,"")';

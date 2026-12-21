@@ -112,10 +112,16 @@ class NonFerrousMetals(IndustryModel):
         lines.append('')
 
     def audit(self, ctx):
+        relative = {'002460.SZ': 'normalized_pe', '600111.SH': 'ev_ebitda', '000831.SZ': 'ev_ebitda'}
         for stock in ctx.sector(self.sector):
             inputs = stock.get('forecast_inputs') or {}
-            assert not inputs, stock['code']
             assert stock['track'] in NONFERROUS, stock['code']
+            if stock['code'] in relative:
+                assert inputs.get('method') == relative[stock['code']], stock['code']
+                assert len(inputs.get('cases') or []) == 3, stock['code']
+                assert all(stock.get(k) is not None for k in ('val_stress', 'val_central', 'val_recovery')), stock['code']
+                continue
+            assert not inputs, stock['code']
             assert stock.get('val_normal') is not None and stock.get('val_start') is not None, stock['code']
             assert '分品种中周期价格锚' in (stock.get('val_note') or ''), stock['code']
 
@@ -196,44 +202,29 @@ class Apparel(IndustryModel):
         return forecast or None
 
     def quality_note(self, ctx, lines, items):
-        lines.extend(['', '### 品牌服饰现金流正常化与 SOTP', '',
-                      '海澜之家以三年与五年 FCF 中位数的 70%／30% 混合，再与扣非正常化盈利的 30% 加权（FCF 中位 70%＋扣非 30%），起点用 2025 年 FCF；分红率约 91% 且高分红依赖营运资金与供应商账期，故以 FCF 而非净利为现金锚。雅戈尔时尚、地产与投资未分拆时合并现金流失真，按专项分部 SOTP 估值并标 partial；缺投资/地产资产负债表字段时不硬撑。', ''])
-        rows = []
-        for stock in items:
-            rows.append([ctx.small(stock), ctx.n(stock.get('val_start'), 1), ctx.n(stock.get('val_normal'), 1),
-                         ctx.n(stock.get('val_central'), 2), ctx.n(stock.get('price'), 2),
-                         '估值待复核' if stock.get('val_partial') else ('分歧' if stock.get('valuation_disagreement') else '—')])
-        ctx.table(['公司', '起点 FCF 亿元', '正常化现金利润 亿元', '中性价 元', '现价 元', '状态'], rows, lines)
+        lines.extend(['', '### 品牌服饰现金正常化与控股公司NAV', '',
+                      '海澜之家以三年与五年 FCF 中位数的 70%／30% 混合，再与扣非正常化盈利的 30% 加权，起点用 2025 年 FCF；分红率约 91% 且高分红依赖营运资金与供应商账期，故以 FCF 而非净利为现金锚。'
+                      '雅戈尔是品牌服饰、房地产与长期股权投资并存的控股平台，按2026Q3归母净资产计算账面NAV/PB（0.85／1.00／1.15倍），不再以未完成的利润法SOTP留空；账面价值对投资资产按权益法/成本计量，未确认的资产重估与控股折价同时构成不确定性。', ''])
         rows = []
         for stock in items:
             f = stock.get('forecast_inputs') or {}
-            for detail in f.get('segment_detail') or []:
-                rows.append([ctx.small(stock), detail['name'], ctx.n(detail['values'][0], 1), ctx.n(detail['values'][1], 1),
-                             ctx.n(detail['values'][2], 1)])
-        if rows:
-            lines.extend(['', '雅戈尔分部 SOTP（亿元，低／中／高；折回并除股本后为情景价）：'])
-            ctx.table(['公司', '分部', '低 亿元', '中 亿元', '高 亿元'], rows, lines)
+            method = '账面NAV/PB' if f.get('method') == 'book_nav' else '现金正常化'
+            rows.append([ctx.small(stock), method, ctx.n(stock.get('val_normal'), 2), ctx.n(stock.get('val_central'), 2),
+                         ctx.n(stock.get('price'), 2), '分歧' if stock.get('valuation_disagreement') else '—'])
+        ctx.table(['公司', '方法', '起点FCF或每股净资产 元', '中性价 元', '现价 元', '状态'], rows, lines)
         lines.append('')
 
     def audit(self, ctx):
-        codes = {stock['code'] for stock in ctx.sector(self.sector)}
         for stock in ctx.sector(self.sector):
             code = stock['code']
             inputs = stock.get('forecast_inputs') or {}
             if code == '600177.SH':
-                if inputs:
-                    special = (ctx.data.get('special_valuation') or {}).get(code) or {}
-                    assert inputs.get('method') == 'segments_pe', code
-                    assert len(inputs.get('segments_values') or []) == 3, code
-                    assert inputs.get('partial') == bool(special.get('data_missing')), code
-                    assert inputs['anchor'] == inputs['segments_values'][1], code
-                else:
-                    assert stock.get('val_normal') is not None, code
+                assert inputs.get('method') == 'book_nav', code
+                assert len(inputs.get('cases') or []) == 3, code
+                assert stock.get('val_partial') is False, code
             else:
                 assert not inputs, code
                 assert stock.get('val_normal') is not None, code
-        if '600398.SH' in codes:
-            assert any(stock['code'] == '600398.SH' for stock in ctx.sector(self.sector))
 
 
 class EnergyEquipment(IndustryModel):
@@ -328,32 +319,37 @@ class Ports(IndustryModel):
 
     def quality_note(self, ctx, lines, items):
         lines.extend(['', '### 港口主业 FCFF 与投资组合加回', '',
-                      '港口主业按正常化营业利润 FCFF 估值（营业利润已剔除投资净收益与公允价值变动），再按长期股权投资及其他权益工具投资账面价值的 0.70／0.85／1.00 情景加回投资组合；投资收益不进入永续现金流。上港集团 2025 年投资净收益约 78.5 亿元（其中联营企业约 76.8 亿元），含上海银行 8.57% 股权与邮储银行等；青岛港 2025 年投资净收益约 15.4 亿元。专项 SOTP 启用时按分部利润法并标 partial。', ''])
+                      '青岛港按正常化营业利润 FCFF 估值（营业利润已剔除投资净收益与公允价值变动），再按长期股权投资及其他权益工具投资账面价值的 0.70／0.85／1.00 情景加回投资组合；投资收益不进入永续现金流。'
+                      '上港集团为核心经营PE＋股权投资组合NAV：先按正常化核心利润率计算税后核心归母（已剔除投资净收益和公允价值变动），给10／12／14倍，再加长期股权投资账面价值的0.55／0.70／0.85倍。两段避免重复计价，但投资账面价值与可回收价值、核心利润率正常化仍是主要不确定性。', ''])
         rows = []
         for stock in items:
             f = stock.get('forecast_inputs') or {}
-            inv = f.get('investment_value') or []
-            shares = stock.get('shares') or 0
-            mid_ps = inv[1] / shares if len(inv) == 3 and shares else None
-            central = stock.get('val_central')
-            rows.append([ctx.small(stock), ctx.p(stock.get('val_start')), ctx.p(stock.get('val_normal')),
-                         '／'.join(ctx.n(value, 0) for value in inv) if inv else '—',
-                         ctx.n(stock.get('val_central'), 2), ctx.n(stock.get('price'), 2),
-                         ctx.p(mid_ps / central) if mid_ps is not None and central else '—',
-                         '估值待复核' if stock.get('val_partial') else ('分歧' if stock.get('valuation_disagreement') else '—')])
-        ctx.table(['公司', '起点经营利润率', '正常化经营利润率', '投资组合 低／中／高 亿元', '中性价 元', '现价 元', '投资组合占中性价', '状态'], rows, lines)
+            if f.get('method') == 'sotp_core_investments':
+                rows.append([ctx.small(stock), '核心经营PE＋股权投资NAV',
+                             ctx.n(f.get('core_profit'), 1), ctx.n(f.get('equity_investments'), 1),
+                             ctx.n(stock.get('val_central'), 2), ctx.n(stock.get('price'), 2),
+                             '分歧' if stock.get('valuation_disagreement') else '—'])
+            else:
+                inv = f.get('investment_value') or []
+                rows.append([ctx.small(stock), '港口主业FCFF＋投资组合', ctx.n(stock.get('val_normal'), 1),
+                             '／'.join(ctx.n(value, 0) for value in inv) if inv else '—',
+                             ctx.n(stock.get('val_central'), 2), ctx.n(stock.get('price'), 2),
+                             '分歧' if stock.get('valuation_disagreement') else '—'])
+        ctx.table(['公司', '方法', '正常化利润率或核心归母亿元', '股权投资账面或组合中值亿元', '中性价 元', '现价 元', '状态'], rows, lines)
         lines.append('')
 
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):
             inputs = stock.get('forecast_inputs') or {}
             code = stock['code']
-            if inputs.get('method') == 'segments_pe':
-                special = (ctx.data.get('special_valuation') or {}).get(code) or {}
-                assert len(inputs.get('segments_values') or []) == 3, code
-                assert inputs.get('partial') == bool(special.get('data_missing')), code
-                assert inputs['anchor'] == inputs['segments_values'][1], code
-            else:
-                assert inputs.get('method') == 'enterprise', code
+            method = inputs.get('method')
+            if method == 'sotp_core_investments':
+                assert code == '600018.SH', code
+                assert len(inputs.get('cases') or []) == 3, code
+                assert stock.get('val_partial') is False, code
+            elif method == 'enterprise':
                 assert inputs.get('anchor') is not None and inputs.get('bridge') is not None, code
-                assert len(inputs.get('investment_value') or []) == 3, code
+                if code == '601298.SH':
+                    assert len(inputs.get('investment_value') or []) == 3, code
+            else:
+                raise AssertionError((code, method))

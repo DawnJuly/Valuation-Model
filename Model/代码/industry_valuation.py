@@ -109,44 +109,32 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
 
 
 def review_flags(stock, cases):
-    """Flag valuation disagreement too large to treat a point estimate as usable.
+    """Warn on valuation disagreement without erasing a model price.
 
-    - equity value <= 0: the FCFF/RI bridge wipes out equity; this is not an
-      intrinsic value of zero, it means the capital structure/forecast inputs
-      make the model non-binding.
-    - price >= 2x the most optimistic model case: even the recovery scenario is
-      less than half the market price. That is a disagreement about the business
-      or the model, not a "50% overvalued" signal; a 0-100 valuation factor would
-      read it as "extremely overvalued" with false precision.
-    In both cases mark the name as review-only (val_partial=True, so it is not
-    priced or selected) and leave factor6 at neutral 50 via refresh_prices.
-    Flags are reset first so re-running on an existing snapshot never carries
-    over a stale hold/disagreement from the previous round.
+    All three cases are kept even when the market trades above the central or
+    recovery value. A price above 1.5x central lowers the valuation factor
+    naturally and is disclosed as disagreement. A zero/negative central case
+    is retained as the minimum case (0) with a warning; it is no longer a
+    reason to mark a listed company as unvalued or to neutralise its score.
     """
     stock['valuation_review_hold'] = False
     stock['valuation_disagreement'] = False
     if not cases or any(value is None for value in cases):
         return cases
     price = stock.get('price')
-    top = max(cases)
     central = cases[1]
-    if central <= 0 or (positive(price) and price >= 2 * top):
-        stock['valuation_review_hold'] = True
-        stock['val_partial'] = True
-        ratio = price / top if positive(top) and positive(price) else None
-        reason = ('模型股权价值≤0（高杠杆/资本开支或利润率假设使企业价值不足以覆盖净负债）'
-                  if central <= 0 else f'市价为模型最乐观情景上限的 {ratio:.1f} 倍')
-        stock['val_note'] = (stock.get('val_note', '').rstrip('。') + '。' if stock.get('val_note') else '') + (
-            f'估值待复核：{reason}，估值分歧过大；按不可估值处理，估值因子中性计 50，不参与入选。')
-    elif positive(price) and positive(central) and price >= 1.5 * central:
-        # 未达到“不可估值”，但现价已明显高于中性估值：保留低估值分，
-        # 同时提示这是估值分歧而非精确的“高估 x%”。
+    note = str(stock.get('val_note') or '').rstrip('。')
+    if central <= 0:
         stock['valuation_disagreement'] = True
-        stock['val_note'] = (stock.get('val_note', '').rstrip('。') + '。' if stock.get('val_note') else '') + (
+        stock['val_note'] = (note + '。' if note else '') + (
+            '模型中性情景股权价值为0或负，按最低情景0元保留并提示估值分歧；'
+            '低估值分反映正常化盈利不足以覆盖净债务的风险，不标为估值缺失。')
+    elif positive(price) and positive(central) and price >= 1.5 * central:
+        stock['valuation_disagreement'] = True
+        stock['val_note'] = (note + '。' if note else '') + (
             f'提示：现价为中性估值的 {price / central:.1f} 倍，估值分歧较大；'
-            '低估值分主要反映分歧，请结合正常化区间与情景假设判断。')
+            '低估值分反映正常化盈利和资本回报假设的差异，请结合区间与情景判断。')
     return cases
-
 
 def main():
     from refresh_prices import ago, update_prices_and_scores

@@ -121,6 +121,10 @@ class Chemicals(IndustryModel):
         assert codes and len(codes) == 9, sorted(codes)
         for stock in ctx.sector(self.sector):
             inputs = stock.get('forecast_inputs') or {}
+            if inputs.get('method') == 'ev_ebitda':
+                assert stock['code'] in ('600143.SH', '600160.SH'), stock['code']
+                assert len(inputs.get('cases') or []) == 3 and inputs.get('ebitda', 0) > 0, stock['code']
+                continue
             assert inputs.get('method') == 'enterprise', stock['code']
             assert inputs.get('anchor') is not None, stock['code']
             if stock['code'] == '000408.SZ':

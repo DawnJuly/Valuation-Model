@@ -18,6 +18,10 @@ class Cro(IndustryModel):
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):
             inputs = stock.get('forecast_inputs') or {}
+            if inputs.get('method') == 'ev_ebitda':
+                assert stock['code'] == '300759.SZ', stock['code']
+                assert len(inputs.get('cases') or []) == 3 and inputs.get('ebitda', 0) > 0, stock['code']
+                continue
             assert inputs.get('method') == 'revenue', stock['code']
             assert inputs.get('anchor') is not None, stock['code']
 

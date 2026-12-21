@@ -22,6 +22,9 @@ PARAMETERS = {'印制电路板': (.09, .05), '集成电路封测': (.09, .05),
               '玻璃玻纤': (.085, .05), '合成树脂': (.09, .05),
               '动力电池': (.095, .05)}
 PERPETUAL = .02
+# 盈利和资本开支处于扩张拐点，FCFF的压力/中性值被折旧前利润和再投资周期压低；
+# 这些公司以正常化EV/EBITDA为主估值，FCFF保留为现金转化交叉检查。
+EV_PRIMARY = {'002384.SZ', '600584.SH', '002156.SZ', '002185.SZ'}
 
 
 def read_rows(path):
@@ -131,18 +134,25 @@ def forecast_for_env(env):
     """Return the forecast_inputs consumed by valuation_engines.cases_for."""
     row = compute_for_env(env, load_inputs())
     result = row['cases']
+    ev_primary = env.code in EV_PRIMARY and all(value > 0 for value in row['ev_cases'])
+    primary = [(value, None) for value in row['ev_cases']] if ev_primary else result
+    engine_note = (
+        '当前折旧前利润处于扩张期、销售资本比和产能爬坡使FCFF被资本开支压低；以正常化EV/EBITDA为主估值，FCFF作现金转化交叉检查。'
+        if ev_primary else
+        '分部收入情景FCFF为主估值，正常化EV/EBITDA作企业价值交叉检查。'
+    )
     note = (
-        f"分部收入情景 FCFF 为主，正常化 EV/EBITDA 作互检（非目标价）。"
-        f"当前 TTM 收入 {env.revenue:.2f} 亿元；正常 EBIT 率 {row['anchor']:.1%}，"
+        engine_note + f"当前 TTM 收入 {env.revenue:.2f} 亿元；正常 EBIT 率 {row['anchor']:.1%}，"
         f"压力/修复取历史低点/高点 {row['low_margin']:.1%}/{row['high_margin']:.1%}；"
         f"销售资本比 {row['turnover']:.2f}、折旧摊销率 {row['da_ratio']:.2%}；"
         f"中性边际 ROIC {row['anchor']*.8*row['turnover']:.1%}；三年分部收入年增速 {row['growth']:.1%}。"
-        f"EV/EBITDA 三情景 {row['ev_cases'][0]:.2f}/{row['ev_cases'][1]:.2f}/{row['ev_cases'][2]:.2f} 元。"
-        f"{row['flag']}。"
+        f"EV/EBITDA 三情景 {row['ev_cases'][0]:.2f}/{row['ev_cases'][1]:.2f}/{row['ev_cases'][2]:.2f} 元；"
+        f"FCFF 三情景 {row['cases'][0][0]:.2f}/{row['cases'][1][0]:.2f}/{row['cases'][2][0]:.2f} 元。{row['flag']}。"
     )
     return dict(method='segment_fcff', revenue=env.revenue, bridge=row['bridge'],
                 begin=env.ebit_margin, anchor=row['anchor'], tax=.20,
-                cases=[value for value, _ in result],
-                segments_values=[value for value, _ in result],
-                terminal_shares=[share for _, share in result],
-                ev_cases=row['ev_cases'], note=note)
+                primary_engine='ev_ebitda' if ev_primary else 'fcff',
+                cases=[value for value, _ in primary],
+                segments_values=[value for value, _ in primary],
+                terminal_shares=[share for _, share in primary],
+                ev_cases=row['ev_cases'], fcff_cases=[v for v, _ in result], note=note)

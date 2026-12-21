@@ -67,7 +67,11 @@ class Electrical(IndustryModel):
         for code, stock in stocks.items():
             if code == '600089.SH':
                 continue
-            assert (stock.get('forecast_inputs') or {}).get('method') == 'revenue', code
+            inputs = stock.get('forecast_inputs') or {}
+            if code == '600875.SH' and inputs.get('method') == 'ev_ebitda':
+                assert len(inputs.get('cases') or []) == 3 and inputs.get('ebitda', 0) > 0, code
+                continue
+            assert inputs.get('method') == 'revenue', code
 
 
 class Batteries(IndustryModel):

@@ -99,6 +99,10 @@ class Shipping(IndustryModel):
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):
             inputs = stock.get('forecast_inputs') or {}
+            if inputs.get('method') == 'ev_ebitda':
+                assert stock['code'] in ('600026.SH', '600428.SH'), stock['code']
+                assert len(inputs.get('cases') or []) == 3 and inputs.get('ebitda', 0) > 0, stock['code']
+                continue
             assert inputs.get('method') == 'enterprise', stock['code']
             assert inputs.get('anchor') is not None and inputs.get('bridge') is not None, stock['code']
             if stock.get('track') in ('油运', '干散货'):
