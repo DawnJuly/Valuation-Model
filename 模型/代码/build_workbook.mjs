@@ -22,6 +22,7 @@ const quotes = {
 };
 const wb = Workbook.create();
 const order=["投资优先级","行业排名","行业估值","企业估值"];
+if(data.expansion) order.push("新增企业估值");
 if(data.three_year_prices?.length) order.push("三年价格预测");
 if(data.cross_listing?.length) order.push("两地定价");
 order.push("权重","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿");
@@ -1167,6 +1168,19 @@ function rawSheet(name,title,notes,cols,records,options={}) {
   display(sheet,cols,records.length);
   return sheet;
 }
+if (data.expansion) {
+  const pct = new Set([9, 13, 16, 17, 18, 19, 20, 23, 24, 25]);
+  const cols = data.expansion.headers.map((header, i) => [
+    header, header, i === 1 ? 100 : 112,
+    i === data.expansion.headers.length - 1 ? undefined : pct.has(i) ? "pct" : i >= 5 ? "num" : undefined
+  ]);
+  rawSheet("新增企业估值", `新增 ${data.expansion.rows.length} 家公司的分部 FCFF 与 EV/EBITDA 互检`, [
+    "FCFF：2026 三季报 TTM，分部收入权重来自 2025 年报（东山精密取 2026 中报）；压力/中性/修复的 EBIT 率分别取公司历史低点/周期中枢/历史高点。",
+    "EV/EBITDA：正常化 EBIT 加 2025 年折旧摊销率，乘行业情景倍数后扣同一净负债桥；只作交叉核对，不是目标价。",
+    "FCFF 接近 0 或终值占比过高只是风险提示，不等于股权价值为零；请同时看 EV/EBITDA 互检与提示列。",
+    "三年后复权基准沿用零漂移，与当前未复权估值使用不同的价格口径。新增覆盖暂未纳入多因子排名。"
+  ], cols, data.expansion.rows, {freeze:2});
+}
 if (data.three_year_prices?.length) {
   rawSheet("三年价格预测", "三年后复权收盘预测（研究）", [
     "点预测等于起点价。区间使用预测月之前到期的全样本三年对数收益分位数，不足30笔时采用默认区间。",
@@ -1507,5 +1521,3 @@ if(process.argv.includes('--render')){
   }
 }
 console.log("validated", JSON.stringify(scores.filter(x=>x[3]==="是").length), "selected");
-
-

@@ -451,6 +451,39 @@ OLD_MODEL_MAE = {'all': (37.11, 308.73), 'recent': (41.68, 342.24)}
 # 可行性分析（“知道未来能做到多低”），不作为预测或候选模型。
 
 
+def expansion_backtest_lines():
+    """Append the separate expansion-panel negative result without changing the core forecast."""
+    path = DATA / '扩样三年逐笔检验.csv'
+    if not path.exists():
+        return []
+    with path.open(encoding='utf-8-sig', newline='') as stream:
+        rows = list(csv.DictReader(stream))
+    recent_from = '2025'
+
+    def stat(group, recent):
+        subset = [r for r in rows if (group == '合并' or r['样本'] == group)
+                  and (not recent or r['终点'][:4] >= recent_from)]
+        base = mean(float(r['零漂移绝对误差']) for r in subset)
+        candidate = mean(float(r['候选绝对误差']) for r in subset)
+        return len(subset), base, candidate
+
+    lines = ['', '## 扩样 14 家：滞后收益候选也未通过', '',
+             '对新增 14 家另做一次只依赖历史价格的检验：以季度末后复权价为样本，特征为过去 12 个月对数收益；仅使用预测起点前已到期的标签，在特征最接近的 80 笔历史样本中取收益的加权中位数，收缩一半并截断在 ±40%，作为候选预测。新增公司 2016–2026 的月行情与原 104 家合并评价，脚本与逐笔结果见 [expansion_backtest.py](../代码/expansion_backtest.py) 及[扩样三年逐笔检验.csv](../数据/扩样三年逐笔检验.csv)。', '',
+             '| 范围 | 公司季 | 零漂移后复权 MAE | 候选后复权 MAE | 候选/零漂移 | 十分之一目标 |',
+             '| --- | ---: | ---: | ---: | ---: | ---: |']
+    for label, group, recent in (('新增 14 家全窗口', '新增公司', False), ('新增 14 家 2025–2026 到期', '新增公司', True),
+                                  ('合并全窗口', '合并', False), ('合并 2025–2026 到期', '合并', True)):
+        n, base, candidate = stat(group, recent)
+        lines.append(f'| {label} | {n} | {base:.2f} | {candidate:.2f} | {candidate/base:.1%} | {base/10:.2f} |')
+    n, base, candidate = stat('新增公司', False)
+    n_recent, base_recent, candidate_recent = stat('新增公司', True)
+    _, merged_base, merged_candidate = stat('合并', True)
+    lines.extend(['',
+                  f'- 新增 14 家全窗口零漂移 {base:.2f} 元、候选 {candidate:.2f} 元，候选误差高 {candidate/base-1:.1%}；最近两个到期年零漂移 {base_recent:.2f} 元、候选 {candidate_recent:.2f} 元，候选仅低 {1-candidate_recent/base_recent:.1%}，仍高于十分之一目标 {base_recent/10:.2f} 元近十倍。',
+                  f'- 合并原 104 家后，候选在最近两个到期年由零漂移 {merged_base:.2f} 元恶化到 {merged_candidate:.2f} 元。该候选没有跨期稳定优势，未写入任何发布预测或工作簿；发布的三年目标价仍为零漂移。', ''])
+    return lines
+
+
 def report_lines(profiles, cases, live):
     asof = live[0][3]
     last_year = int(asof[:4])
@@ -675,6 +708,7 @@ def report_lines(profiles, cases, live):
             lines.append(f'| {name} | 待补充（新赛道估值方法尚未入库；预测仍为零漂移＋全样本历史区间） | — | — |')
             continue
         lines.append(f"| {name} | {p['估值方法']} | {p['经营预测口径']} | [{p['披露样例']}披露]({p['来源']}) · [外部研究]({p['研究来源']}) |")
+    lines.extend(expansion_backtest_lines())
     lines.extend(['', '## 指标建议：用什么衡量“预测改进”', '',
         f'- **后复权元 MAE 不适合作为唯一验收指标**：它等于起点元误差乘以复权基数（后复权价/起点价），{conc["spot_top"][0][0]} 单股即可贡献 {conc["spot_top1"]:.1%} 的起点元 MAE（前五只合计 {conc["spot_top5"]:.1%}），且随送转、分红与行情刷新漂移；同一模型换一个复权基准，数值就变。用它设“降 90%”目标会被少数高价样本主导，也不能与“预测更准”直接对应。',
         '- 建议主指标：**起点元 MAE**（金额单位，可解释为“平均每笔差多少元”）＋ **相对误差**（起点价加权的 |实际折合起点元/起点价−1| 或其 10 倍目标）；辅以 **中位绝对误差**、**方向命中率**（对照“总是上涨”基准率，见样本外检验）、**区间覆盖率与平均宽度**（是否接近名义 80%）。后复权 MAE 保留为辅助，但应同时报告剔除前 5 大误差个股后的数值。',

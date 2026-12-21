@@ -5,6 +5,7 @@ industry models, cross-listing, three-year price forecast and refresh
 workflows. No assertions or coverage were dropped in the merge.
 """
 import copy
+import csv
 import json
 import math
 import os
@@ -31,6 +32,7 @@ WORKBOOK = REPO / '投资优先级与估值模型.xlsx'
 sys.path.insert(0, str(PACKAGE / '代码'))
 sys.path.insert(0, str(REPO / '采集/代码'))
 import audit
+import expansion
 import generate_reports
 import industry_valuation
 import valuation_engines
@@ -105,7 +107,7 @@ class WorkbookLayoutTest(unittest.TestCase):
                                      (name, row))
 
     def test_sheet_order_follows_reading_flow(self):
-        expected = ['投资优先级', '行业排名', '行业估值', '企业估值', '三年价格预测', '两地定价',
+        expected = ['投资优先级', '行业排名', '行业估值', '企业估值', '新增企业估值', '三年价格预测', '两地定价',
                     '权重', '行业周期展望', '公司周期评分', '公司护城河评分', '龙头核验',
                     '财务指标', '数据核验', '来源', '计算底稿']
         self.assertEqual(self.book.sheetnames, expected)
@@ -908,6 +910,78 @@ class CurrentSnapshotTest(unittest.TestCase):
         self.assertEqual(self.model['selection']['min_score'], 60)
 
 
+class ExpansionTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.model = json.loads(MODEL.read_text(encoding='utf-8'))
+        cls.rows = expansion.valuation_rows(cls.model['asof'])
+
+    def test_fourteen_new_companies_have_two_valuation_engines(self):
+        self.assertEqual(len(self.rows), 14)
+        self.assertEqual(len({row[0] for row in self.rows}), 14)
+        self.assertEqual({row[2] for row in self.rows}, {'印制电路板', '集成电路封测', '玻璃玻纤', '合成树脂', '动力电池'})
+        for row in self.rows:
+            self.assertEqual(len(row), len(expansion.HEADINGS), row[0])
+            self.assertGreater(row[5], 0)
+            self.assertTrue(0 <= row[6] <= row[7] <= row[8], row[0])
+            self.assertTrue(0 <= row[10] < row[11] < row[12], row[0])
+            self.assertLessEqual(row[18], row[17], row[0])
+            self.assertLessEqual(row[17], row[19], row[0])
+            self.assertTrue(0 < row[20] < .30, row[0])
+            self.assertTrue(0 < row[24] < .50, row[0])
+            self.assertAlmostEqual(row[9], row[7] / row[5] - 1, places=12)
+            self.assertAlmostEqual(row[13], row[11] / row[5] - 1, places=12)
+
+    def test_segment_inputs_reconcile_to_disclosed_revenue(self):
+        path = PACKAGE / '数据/新增公司分部假设.csv'
+        with path.open(encoding='utf-8-sig', newline='') as stream:
+            mix = list(csv.DictReader(stream))
+        sectors = {row[0]: row[2] for row in self.rows}
+        totals = {}
+        for row in mix:
+            totals[row['代码']] = totals.get(row['代码'], 0.0) + float(row['基期收入亿元'])
+            if row['代码'] == '002384.SZ':
+                self.assertEqual(row['基期'], '2026H1')
+            else:
+                self.assertEqual(row['基期'], '2025年报')
+        self.assertEqual(set(totals), set(sectors))
+        for code, total in totals.items():
+            if code == '002384.SZ':
+                self.assertAlmostEqual(total, 277.9768397288, places=6)
+                continue
+            stock = {'code': code, 'sector': sectors[code], 'track': sectors[code], 'period': '2026-09-30'}
+            env = forecast.ForecastEnv({}, stock, CACHE, {}, None)
+            self.assertAlmostEqual(total, env.basics('2025-12-31')[0], places=6, msg=code)
+
+    def test_depreciation_components_add_up(self):
+        path = PACKAGE / '数据/新增公司折旧摊销.csv'
+        with path.open(encoding='utf-8-sig', newline='') as stream:
+            rows = list(csv.DictReader(stream))
+        self.assertEqual(len(rows), 14)
+        parts = ('2025固定资产折旧亿元', '2025使用权资产折旧亿元', '2025无形资产摊销亿元',
+                 '2025长期待摊费用摊销亿元', '2025投资性房地产折旧亿元')
+        for row in rows:
+            self.assertAlmostEqual(sum(float(row[key]) for key in parts),
+                                   float(row['2025折旧摊销合计亿元']), places=8, msg=row['代码'])
+
+    def test_workbook_expansion_sheet_matches_engine(self):
+        book = load_workbook(WORKBOOK, data_only=True)
+        try:
+            sheet = book['新增企业估值']
+            headers = [cell.value for cell in sheet[7] if cell.value]
+            self.assertEqual(tuple(headers), expansion.HEADINGS)
+            actual_rows = list(sheet.values)[7:]
+            self.assertEqual(len(actual_rows), 14)
+            for actual, expected in zip(actual_rows, self.rows, strict=True):
+                for got, want in zip(actual[1:], expected, strict=True):
+                    if isinstance(want, (int, float)):
+                        self.assertAlmostEqual(got, want, places=8)
+                    else:
+                        self.assertEqual(got, want)
+        finally:
+            book.close()
+
+
 # ===== merged from three-year prices =====
 def quarter_ends(start_year, end_year):
     days = []
@@ -1248,8 +1322,10 @@ class ThreeYearTest(unittest.TestCase):
         text = '\n'.join(report_lines(profiles, cases, predictions))
         for heading in ('## 误差集中度：均值 MAE 被谁主导', '## 事后上界：10 倍目标需要什么',
                         '## 样本外检验：严格时序下的负结果', '## 同样本比较', '## 按赛道复核',
-                        '## 三年区间', '## 赛道估值如何搭建', '## 指标建议：用什么衡量“预测改进”'):
+                        '## 三年区间', '## 赛道估值如何搭建', '## 扩样 14 家：滞后收益候选也未通过',
+                        '## 指标建议：用什么衡量“预测改进”'):
             self.assertIn(heading, text)
+        self.assertIn('候选没有跨期稳定优势', text)
         self.assertIn('后复权元 MAE 不适合作为唯一验收指标', text)
         self.assertIn('事后上界', text)
         self.assertIn('L3', text)

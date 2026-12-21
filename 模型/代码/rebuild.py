@@ -89,7 +89,8 @@ def same_value(actual, expected, tol=1e-9):
 def expected_sheets(data):
     middle = (('三年价格预测',) if data.get('three_year_prices') else ())
     middle += (('两地定价',) if data.get('cross_listing') else ())
-    return BASE_SHEETS + middle + TAIL_SHEETS
+    extra = ('新增企业估值',) if data.get('expansion') else ()
+    return BASE_SHEETS + extra + middle + TAIL_SHEETS
 
 
 def heading(sheet):
@@ -107,6 +108,10 @@ def verify_snapshot(book, snapshot):
         assert same_value(row[13], expected[12]), (row[13], expected[12])
         assert row[14] == expected[13] and row[15] == expected[14], (row[14:16], expected[13:15])
         assert same_value(row[16], expected[15]), (row[16], expected[15])
+    if snapshot.get('expansion'):
+        rows = list(book['新增企业估值'].values)[7:]
+        for actual, expected in zip(rows, snapshot['expansion']['rows'], strict=True):
+            assert all(same_value(a, b) for a, b in zip(actual[1:], expected, strict=True)), expected[0]
     if snapshot.get('three_year_prices'):
         rows = list(book['三年价格预测'].values)[7:]
         assert len(rows) == len(snapshot['three_year_prices'])
@@ -275,6 +280,9 @@ def build(snapshot_path, output, node_bin=None, node_modules=None, write_snapsho
     data.setdefault('ah_policy', DEFAULT_AH_POLICY)
     if data.get('review_policy'):
         update_prices_and_scores(data,ago(date.fromisoformat(data['asof']),5).isoformat())
+    if data.get('expansion_asof') == data['asof']:
+        from expansion import HEADINGS, valuation_rows
+        data['expansion'] = {'headers': HEADINGS, 'rows': valuation_rows(data['asof'])}
     data['three_year_prices'] = forecast_rows(data)
     data['cross_listing'] = cross_listing_snapshot(data)
     if data['ah_policy'].get('enabled', True):
@@ -327,7 +335,7 @@ def build(snapshot_path, output, node_bin=None, node_modules=None, write_snapsho
             with atomic_path(target) as candidate:
                 shutil.copyfile(report, candidate)
     if write_snapshot:
-        published={k:v for k,v in data.items() if k not in ('cross_listing','three_year_prices')}
+        published={k:v for k,v in data.items() if k not in ('cross_listing','three_year_prices','expansion')}
         with atomic_path(snapshot_path) as candidate:
             candidate.write_text(json.dumps(published,ensure_ascii=False,allow_nan=False),encoding='utf-8')
     print(f"已生成 {len(data['stocks'])} 家公司、{selected} 家入选的工作簿及行业报告。输出目录 {output}")
