@@ -1,0 +1,345 @@
+{
+  "asof": "2026-12-21",
+  "window": {
+    "disclosure_and_accounting": "重点2024-01-01至2026-12-21；会计更正同时回看近三年",
+    "bond": "2025-12-21至2026-12-21",
+    "reduction": "2025-12-21至2026-12-21"
+  },
+  "evidence_policy": "仅采用公司公告、监管机构文书或交易所公告；券商预测、未经证实的媒体/互动易传闻不计分。",
+  "rules": {
+    "accounting_correction": "正式财务报告/定期报告会计差错或重大数据更正：沿用 correction_penalty=8；2024年中报关联采购少计7.02亿元及2023年警示函计为重大财务数据问题。",
+    "disclosure_quality": "非报表重述的年报统计错误、公告金额重大笔误、业绩预告修正等低中度披露质量问题：disclosure_penalty=2。",
+    "large_bond": "近一年公司自身已实施的债券融资（含可转债、中票、超短融、科创债）绝对规模≥20亿元，或达到市值/净资产重大比例：bond_penalty=4。仅获准注册未发行、股权融资、股东可交换债不计公司发债。",
+    "high_level_reduction": "近一年控股股东/实控人/持股5%以上股东/董监高/重要产业股东已实施减持，合计≥总股本约0.9%（接近1%）或金额≥5亿元，且均价/价格区间位于事前52周高位或三年高位区域：reduction_penalty=4。小额、低位或仅计划未实施不扣。",
+    "aggregation": "财务重述/会计更正与盈利骤降取max；披露质量、发债、高位减持三类附加扣分相加，在基础分上扣减，从而影响入选资格与排名。"
+  },
+  "companies": {
+    "002463.SZ": {
+      "name": "沪电股份",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": true,
+        "note": "2025-11-28更正2022–2024年年度报告主要销售客户/供应商统计错误；三年供应商采购统计合计较更正前增加1.02亿元，未重述财务报表。",
+        "url": "https://data.eastmoney.com/notices/detail/002463/AN202511271789433475.html",
+        "amount_yi": 1.0222
+      },
+      "bond": {
+        "flag": false,
+        "note": ""
+      },
+      "reduction": {
+        "flag": false,
+        "note": "高管李明贵减持55,000股（0.0029%）、约394万元，规模极小，不计大额高位减持。"
+      },
+      "summary": "2025-11-28更正2022–2024年年报主要客户/供应商统计错误，三年采购统计合计较更正前增加1.02亿元，非报表重述",
+      "url": "https://data.eastmoney.com/notices/detail/002463/AN202511271789433475.html"
+    },
+    "002916.SZ": {
+      "name": "深南电路",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "2026年定增为股权融资；未见债券发行。"
+      },
+      "reduction": {
+        "flag": false,
+        "note": ""
+      },
+      "summary": "",
+      "url": ""
+    },
+    "002938.SZ": {
+      "name": "鹏鼎控股",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "2026年向特定对象发行A股为股权融资，不计债券。"
+      },
+      "reduction": {
+        "flag": true,
+        "note": "2026-05-21至05-25控股股东美港实业及一致行动人集辉国际大宗减持3,999.99万股（1.73%），综合均价86.94元，金额约34.78亿元，位于2026年5月股价高位；已完成。",
+        "url": "https://data.eastmoney.com/notices/detail/002938/AN202605251822860821.html",
+        "amount_yi": 34.7762,
+        "ratio_pct": 1.726
+      },
+      "summary": "2026年5月控股股东及一致行动人高位大宗减持1.73%、约34.78亿元，均价约86.94元",
+      "url": "https://data.eastmoney.com/notices/detail/002938/AN202605251822860821.html"
+    },
+    "600183.SH": {
+      "name": "生益科技",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "公司层面仅公告不超过20亿元可交换债方案，未见完成发行；广新集团10亿元可交换债为股东融资、换股形成被动稀释，不计公司发债。"
+      },
+      "reduction": {
+        "flag": true,
+        "note": "2025-11-26至2026-02-25广新集团减持24,291,188股（1.0000%），价格区间55.40–75.62元，金额15.25亿元；董事长陈仁喜及总会计师同期另有减持。合计现金减持约1.0227%、15.70亿元，处于当时股价高位。",
+        "url": "http://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?stockid=600183&id=11972206",
+        "amount_yi": 15.6994,
+        "ratio_pct": 1.0227
+      },
+      "summary": "2025年11月至2026年2月广新集团及董事合计现金减持约1.02%、15.70亿元（广新集团1.00%、15.25亿元，价格55.40–75.62元）",
+      "url": "http://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?stockid=600183&id=11972206"
+    },
+    "002384.SZ": {
+      "name": "东山精密",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "2026年H股IPO为股权融资；未见债券发行。"
+      },
+      "reduction": {
+        "flag": false,
+        "note": ""
+      },
+      "summary": "",
+      "url": ""
+    },
+    "300476.SZ": {
+      "name": "胜宏科技",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": true,
+        "note": "2024-04-19更正2023年度利润分配预案：将现金分红总额16.33亿元误写为16.33亿元的10倍（原文1,632,643,358.20元，应为163,264,335.82元），当日更正，不涉及财务报表。",
+        "url": "https://data.eastmoney.com/notices/detail/300476/AN202404191630634906.html"
+      },
+      "bond": {
+        "flag": false,
+        "note": "2026年H股IPO及定增均为股权融资，未见债券发行。"
+      },
+      "reduction": {
+        "flag": false,
+        "note": ""
+      },
+      "summary": "2024年度利润分配预案现金分红总额10倍笔误，当日更正，非财报重述",
+      "url": "https://data.eastmoney.com/notices/detail/300476/AN202404191630634906.html"
+    },
+    "002636.SZ": {
+      "name": "金安国纪",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": true,
+        "note": "2025-08-14修正2025年半年度业绩预告：归母由1,500–2,250万元上修至6,500–7,500万元（中值约+5,125万元、约0.51亿元），主要来自上海金板股权处置和7,000万元业绩补偿，扣非不变；2023-04-15另有2022年度业绩预告修正。2024年警示函对象为业绩承诺方而非公司。",
+        "url": "http://static.cninfo.com.cn/finalpage/2025-08-14/1224473289.PDF",
+        "amount_yi": 0.5125
+      },
+      "bond": {
+        "flag": false,
+        "note": ""
+      },
+      "reduction": {
+        "flag": false,
+        "note": "控股股东阵营曾披露不超过2.878%计划但实控人未减持并提前终止；一致行动人宁波金禾实际减持0.122%、约0.15亿元，独董减持3,750股，均未达大额阈值。"
+      },
+      "summary": "2025半年度业绩预告上修约0.51亿元（主因资产处置及业绩补偿），2023年另有2022年度预告修正；非会计重述",
+      "url": "http://static.cninfo.com.cn/finalpage/2025-08-14/1224473289.PDF"
+    },
+    "600584.SH": {
+      "name": "长电科技",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": true,
+        "note": "2025-12-26发行2025年度第一期科技创新中期票据24亿元；2026-06-01再发行2026年度第一期科技创新中期票据24亿元，近一年合计48亿元。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-06-03/1225346920.PDF",
+        "amount_yi": 48
+      },
+      "reduction": {
+        "flag": true,
+        "note": "2026年半年报前十大股东表：国家集成电路产业投资基金报告期内减持25,073,300股（1.40%），持股由3.20%降至2.00%；无专项公告及成交均价。上半年月收盘由36.78升至103.55元，按期间价格位置推断处于高位区域。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-21/1225487900.PDF",
+        "ratio_pct": 1.4,
+        "amount_yi": null
+      },
+      "summary": "近一年分两期发行科技创新中期票据各24亿元，合计48亿元；2026H1大基金减持1.40%股本",
+      "url": "https://static.cninfo.com.cn/finalpage/2026-08-21/1225487900.PDF"
+    },
+    "002156.SZ": {
+      "name": "通富微电",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "2026年发行两期科创债合计5亿元、另有30亿元注册额度未发；规模未达20亿元阈值，不计大额发债。2026年定增为股权融资。"
+      },
+      "reduction": {
+        "flag": true,
+        "note": "2026-01-21至01-23控股股东华达集团减持1,500万股（0.9885%），均价56.04元、8.41亿元；持股6.67%以上的大基金在2026-01-22至06-24再减持2,539.07万股（1.67%），价格区间55.00–78.49元，两项合计2.66%股本。均在2026年高位区域。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-01-27/1224950623.PDF",
+        "amount_yi": 8.41,
+        "ratio_pct": 2.66
+      },
+      "summary": "2026年1月控股股东华达集团减持0.9885%、8.41亿元（均价56.04元），大基金再减持1.67%，合计2.66%股本，处于高位区域",
+      "url": "https://static.cninfo.com.cn/finalpage/2026-01-27/1224950623.PDF"
+    },
+    "002185.SZ": {
+      "name": "华天科技",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "2026年发行股份购买资产并募集配套资金为股权融资，不计债券。"
+      },
+      "reduction": {
+        "flag": true,
+        "note": "2026年半年报前十大股东表：大基金二期报告期内减持30,363,610股（0.93%），持股由3.21%降至2.18%；无专项公告和均价。上半年月收盘由10.97升至22.31元，按期间价格位置推断处于高位区域，纳入大额减持边界。",
+        "url": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-08-22/8bb9f2a5-79cf-4a77-ad91-76a1cded06bd.PDF",
+        "ratio_pct": 0.93,
+        "amount_yi": null
+      },
+      "summary": "2026H1大基金二期减持0.93%股本（30,363,610股），接近1%大额阈值且在股价上行期",
+      "url": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-08-22/8bb9f2a5-79cf-4a77-ad91-76a1cded06bd.PDF"
+    },
+    "600176.SH": {
+      "name": "中国巨石",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": true,
+        "note": "2026年发行9期超短期融资券及科技创新债券，公开披露各期金额合计约44亿元；另有2026年公司债及债务融资工具发行计划。",
+        "url": "https://paper.cnstock.com/html/2026-12/18/content_2303540.htm",
+        "amount_yi": 44
+      },
+      "reduction": {
+        "flag": true,
+        "note": "2026-09-15至09-17持股5%以上股东振石控股及一致行动人集中竞价减持28,326,366股（0.7076%），公告未披露成交价；按期间收盘约46.76–47.06元估算金额13.25–13.33亿元。减持总量低于1%但金额远超5亿元，且处于拆股后高位区域，纳入大额减持。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-09-18/1225570091.PDF",
+        "amount_range_yi": [
+          13.25,
+          13.33
+        ],
+        "ratio_pct": 0.7076
+      },
+      "summary": "2026年发行9期超短融/科创债合计44亿元；2026年9月振石集团减持0.71%、约13.3亿元（高位）",
+      "url": "https://static.cninfo.com.cn/finalpage/2026-09-18/1225570091.PDF"
+    },
+    "002080.SZ": {
+      "name": "中材科技",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "近一年为存量科技公司债付息/持有人会议，2026年股票发行为股权融资，未见新增大额债券发行。"
+      },
+      "reduction": {
+        "flag": false,
+        "note": ""
+      },
+      "summary": "",
+      "url": ""
+    },
+    "605589.SH": {
+      "name": "圣泉集团",
+      "accounting": {
+        "flag": false,
+        "note": ""
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": true,
+        "note": "2026-06-30完成向不特定对象发行可转换公司债券2,500万张，募集资金总额25亿元；圣泉转债于2026-07-21上市。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-07-01/1225400579.PDF",
+        "amount_yi": 25
+      },
+      "reduction": {
+        "flag": false,
+        "note": "高管唐磊等减持金额合计约1,101万元，比例很小，不计大额减持。"
+      },
+      "summary": "2026年6月发行圣泉转债2,500万张，募资25亿元",
+      "url": "https://static.cninfo.com.cn/finalpage/2026-07-01/1225400579.PDF"
+    },
+    "300014.SZ": {
+      "name": "亿纬锂能",
+      "accounting": {
+        "flag": true,
+        "note": "2024年半年度报告关联方采购金额少计约7.02亿元（联营企业采购由16.95亿元更正为23.97亿元）；2023年因23.1亿元关联交易未及时审议披露被广东证监局警示函。",
+        "url": "http://vip.stock.finance.sina.com.cn/corp/view/vCB_AllBulletinDetail.php?stockid=300014&id=10465365"
+      },
+      "disclosure": {
+        "flag": false,
+        "note": ""
+      },
+      "bond": {
+        "flag": false,
+        "note": "2026年8月中期票据获准注册30亿元但截至核查日未见发行完成；年初可转债转股/赎回为存量债券，不计新增大额发债。"
+      },
+      "reduction": {
+        "flag": false,
+        "note": "2026年7月董事、高管为增持股份；减持参股公司股票不属公司股东减持。"
+      },
+      "summary": "2023年因23.1亿元关联交易未及时审议披露收到广东证监局警示函（公司及三名高管）",
+      "url": "https://static.cninfo.com.cn/finalpage/2023-08-25/1217634700.PDF"
+    }
+  }
+}
