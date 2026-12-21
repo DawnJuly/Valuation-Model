@@ -8,7 +8,21 @@
     "pipeline_years_to_launch": 4,
     "pipeline_sales_years": 9,
     "pipeline_source": "https://static.cninfo.com.cn/finalpage/2026-10-28/1225629197.PDF#page=5",
-    "note": "已上市创新药、仿制药、授权净现金与未上市项目组合分别估值。管线参数是情景，不是公司指引。"
+    "note": "已上市创新药、仿制药、授权净现金与未上市项目组合分别估值。管线参数是情景，不是公司指引。",
+    "commercial_mix": [
+      {
+        "product": "抗肿瘤",
+        "weight": 0.7111,
+        "volume": 0.092,
+        "price": -0.055
+      },
+      {
+        "product": "非肿瘤",
+        "weight": 0.2889,
+        "volume": 0.35,
+        "price": -0.045
+      }
+    ]
   },
   "688235.SH": {
     "review_period": "2026-09-30",
@@ -24,7 +38,21 @@
     "cash_availability": 0.9,
     "usd_cny_assumption": 7.0,
     "pipeline_source": "https://beonemedicines.com/wp-content/uploads/2026/11/BeOne-pipeline-4Nov26-Final-.pdf#page=1",
-    "note": "已上市产品、净现金与未上市项目分开。未获批适应症不并入已上市产品现金流。"
+    "note": "已上市产品、净现金与未上市项目分开。未获批适应症不并入已上市产品现金流。",
+    "commercial_mix": [
+      {
+        "product": "百悦泽",
+        "weight": 0.739872459512777,
+        "volume": 0.195,
+        "price": -0.03
+      },
+      {
+        "product": "其他产品",
+        "weight": 0.260127540487223,
+        "volume": 0.17,
+        "price": -0.04
+      }
+    ]
   },
   "002432.SZ": {
     "review_period": "2026-09-30",

@@ -10,7 +10,7 @@ from common import annuity, positive
 from valuation_engines import cases_for, prepare
 
 
-VERSION = '2026-12-18.2'
+VERSION = '2026-12-21.1'
 PROFILES = Path(__file__).resolve().parent.parent / '数据/行业估值方法.json'
 YEARS = 5
 
@@ -41,7 +41,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
         stock.update(val_start=forecast.get('innov_sales') if product_breakdown else forecast.get('begin'),
                      val_normal=forecast.get('generic_sales') if product_breakdown else forecast.get('anchor'),val_term=None,
                      val_partial=partial,
-                     val_note=('已上市产品及授权之外，加入单独披露参数的未上市项目组合 rNPV' if product_breakdown and not partial
+                     val_note=('已上市产品及授权之外，加入单独披露参数的未上市项目组合 rNPV。'+forecast.get('note','') if product_breakdown and not partial
                                else '已上市产品、可确认授权和现金的部分估值；尚未量化未上市管线' if product_breakdown
                                else forecast.get('note','管线、持续盈利或财务资料待核对')),
                      valuation_review_url=forecast.get('source',stock.get('valuation_review_url')))
@@ -50,6 +50,16 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
         return review_flags(stock, cases_for(stock,profile,parameters))
     model = for_sector(stock['sector'])
     start, normal, core_term, note = model.inputs(stock, profile, asof, conflict_review)
+    # 控制显式期向中周期收敛速度，末年到达给定目标。不同于永久改变终值。
+    path = None
+    if stock['sector'] == '电力':
+        path = {'核电':[.06,.18,.40,.70,1], '火电':[.40,.67,.84,.94,1],
+                '水电':[.50,.75,.88,.96,1]}.get(stock['track'])
+    elif stock['sector'] == '有色金属':
+        path = [.35,.60,.80,.92,1] if stock['track'] in ('锂','钴','稀土') else [.25,.48,.69,.86,1]
+    stock['cycle_progress'] = path
+    if path:
+        note += '。前五年向中枢收敛的进度为' + '/'.join(f'{v:.0%}' for v in path)
     if stock.get('cash_parent_share') is not None:
         note+='。合并现金项按归母占比估算'
     stock.update(val_start=start, val_normal=normal, val_term=core_term, val_note=note,val_partial=False)
@@ -89,7 +99,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
         else:
             scenario_growth = profile['growth'] * (.5, 1, 1.5)[position + 1]
             target = normal * (1 + adjustment) * (1 + scenario_growth) ** YEARS
-            explicit = sum((start + (target - start) * year / YEARS) / (1 + rate) ** year
+            explicit = sum((start + (target - start) * (path[year-1] if path else year/YEARS)) / (1 + rate) ** year
                            for year in range(1, YEARS + 1))
             terminal = target * (1 + terminal_growth) / (rate - terminal_growth) / (1 + rate) ** YEARS
             value = (explicit + terminal) / stock['shares']

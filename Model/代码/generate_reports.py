@@ -506,7 +506,7 @@ def summary():
       f'四项合计 24%。{len(DATA["company_evidence"])} 家有公司级核验线索；其余公司按维度核查年报。达到持续商业优势证据标准的分项使用原判断，其余分项向 50 分收缩一半。 '+web(*DATA['macro_sources'][-1]),'',
 
       '## 估值历史、财报和分红核验','',
-      f'- 估值窗口为 2016-12-15 至 2026-12-14，按同花顺股价、股本及披露后可用财报回算，得到 **{len(hist):,} 个可用公司月**。'+
+      f'- 估值窗口为 2016-12-15 至 2026-12-14，按同花顺及腾讯收盘、同花顺股本及披露后可用财报回算，得到 **{len(hist):,} 个可用公司月**。'+
       (f'估值窗口内有 {DATA["history_coverage"]["candidate_months"]:,} 个候选公司月。' if DATA.get("history_coverage") else '')+'缺数据月份不补值。',
       '- 分位只用有效正倍数。以低于当前倍数的样本数加一半同值样本数，再除以有效样本数。',
       f'- 同日重叠核验保留 {len(diffs)} 个，误差中位数为 PE {p(overlap_pe,2)}、PB {p(overlap_pb,2)}；历史回算可能使用后续追溯修订的财报口径。',
@@ -532,7 +532,7 @@ def summary():
             '- 采用 FCFF 的化工、煤炭、航运及上游油气企业：以正常化营业利润率与当前业务规模估计企业 FCFF，按股权与债务以上的企业折现率折现，再扣净融资负债与少数股东权益；万华另用半年报产品毛利校验。',
             '- 整车、综合炼化：起始实际现金率向“正常扣非率 × 现金转化率”过渡；商用车与零部件的常态率额外参考最近三年。',
             '- 计算机设备、宁德时代及采用收入折现的器械、研发外包、电气设备企业：显式期八年，收入增长与现金利润率分开预测，后四年降低收入增速。',
-            '- 印制电路板、集成电路封测、玻璃玻纤、合成树脂及亿纬锂能：分部收入六年 FCFF，压力/修复 EBIT 率取公司历史低点/高点，WACC 8.5%–9.5%；东山精密、长电科技、通富微电、华天科技以正常化 EV/EBITDA 为主估值、FCFF交叉，其余十家以FCFF为主、EV/EBITDA交叉。',
+            '- 印制电路板、集成电路封测、玻璃玻纤、合成树脂及亿纬锂能：分部收入六年 FCFF，压力/修复 EBIT 率取历史极值与中枢的中点，WACC 8.5%–9.5%；东山精密、长电科技、通富微电、华天科技以第三年正常化 EV/EBITDA 折现为主估值、FCFF交叉，其余十家以FCFF为主、EV/EBITDA交叉。',
             '- 周期谷底、折旧／扩产拐点或控股平台：牧原、温氏、金发、巨化、康龙、华能水电、东方电气、中远海能、中远海特、北方稀土、中国稀土采用周期正常化EV/EBITDA；赣锋锂业采用2025与TTM扣非等权的正常化PE；雅戈尔采用账面NAV/PB；上港集团采用核心经营PE＋股权投资组合NAV。参数、倍数、公式与依据见 Model/数据/相对估值参数.json，全部公司均给出三情景与中性价。',
             '- 高速公路：核心路产按公告收费期至 2032-06-30 折现，其余路产按收入加权剩余期约 12 年；现金流为滚动经营现金流减维持性资本开支 12 亿元。',
             '- 创新药：已商业化现金与未上市管线分开，未上市组合按阶段成功率、峰值销售、有限销售期及增量研发支出估 rNPV（恒瑞、百济）。',
@@ -650,13 +650,13 @@ def valuation_review(data):
             elif sector == '食品饮料' and not forecast:
                 method = '经营现金流 DCF'
             if forecast.get('method') == 'segment_fcff':
-                method = '分部收入 FCFF' if forecast['primary_engine'] == 'fcff' else '正常化 EV/EBITDA'
+                method = '分部收入 FCFF' if forecast['primary_engine'] == 'fcff' else '第三年退出 EV/EBITDA 折现'
             if forecast.get('pipeline_peak'):
                 method += '＋组合 rNPV'
             central = stock.get('val_central')
             shocked = run_cases(copy.deepcopy(stock), profile, params, data['asof'],
                                 bool(data.get('conflict_revision')))[1]
-            direct = (method == 'P/EV' or forecast.get('primary_engine') == 'ev_ebitda'
+            direct = (method == 'P/EV'
                       or forecast.get('method') in ('ev_ebitda','normalized_pe','book_nav','sotp_core_investments'))
             status = statuses[stock['code']]
             rows.append([stock['name'] + ' ' + stock['code'], stock['track'], method, n(central, 2),
@@ -687,3 +687,5 @@ def generate(data, output):
     summary()
     if data.get('industry_valuation'):
         valuation_review(data)
+        from research_checks import reports
+        reports(data, emit, review_status)

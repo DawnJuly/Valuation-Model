@@ -205,7 +205,7 @@ rule(editable(weights,43,2,1,1),"decimal",-1,0);
 box(weights,43,2,1,1).setNumberFormat(format.pct);
 put(weights,44,1,"近一年大额发债扣分");
 put(weights,44,2,data.risk_settings.bond_penalty??0);
-put(weights,44,3,"核查区间内已实施或已获准的大额债券融资达到规则阈值时，在盈利/会计扣分之外另行扣分。");
+put(weights,44,3,"核查区间内已完成发行的大额债券融资达到规则阈值时，在盈利/会计扣分之外另行扣分。");
 put(weights,45,1,"近一年高位大额减持扣分");
 put(weights,45,2,data.risk_settings.reduction_penalty??0);
 put(weights,45,3,"控股股东、实控人、董监高或持股5%以上股东大额减持且价格处于高位区间时另行扣分。");
@@ -556,7 +556,7 @@ const metricFields = [
  ['worst_period','最低增速报告期',130],['correction','已核实会计更正',126],
  ['correction_note','会计更正说明',330],['correction_url','会计更正公告',345],['bank_url','银行监管指标公告',345],
  ['disclosure_risk','披露数据更正／预告修正风险',172],['bond_risk','近一年大额发债风险',138],['reduction_risk','近一年高位大额减持风险',156],
- ['risk_event_note','大额发债／高位减持事实',330],['risk_event_url','大额发债／减持公告',345],
+ ['risk_event_note','披露／发债／减持事实',330],['risk_event_url','披露／发债／减持公告',345],
  ['f2_group_solvency','上市主体综合偿付率',142,'pct'],['f2_group_entity','上市主体名称',142],
  ['growth_note','增长可比性',300],
  ...policy?['TTM','最近年报','前一份年报','前两份年报'].map((label,i)=>['drop'+i,label+'扣非同比',143,'pct']):[],
@@ -673,9 +673,10 @@ function valuationFormula(stock,row,want,view="model") {
 function pipelinePV(stock,v,rate,position){
   const forecast=stock.forecast_inputs;
   const probability=`MIN(1,.578*.906*(${v("pipeMix")}+(1-${v("pipeMix")})*.289)*${[.75,1,1.2][position]})`;
-  const launch=forecast.pipeline_years_to_launch, years=forecast.pipeline_sales_years;
+  const delay=[2,0,-1][position], launch=forecast.pipeline_years_to_launch+delay;
+  const years=Math.max(1,forecast.pipeline_sales_years-delay);
   const factors=Array.from({length:years},(_,j)=>{
-    const i=j+1, scale=Math.min(1,i/3)*.9**Math.max(0,i-years+3);
+    const i=j+1, scale=Math.min(1,i/[6,5,4][position])*[.65,.80,.90][position]**Math.max(0,i-years+3);
     return `${scale}/(1+${rate})^${launch+i}`;
   }).join("+");
   const costs=`(.5/(1+${rate})+.3/(1+${rate})^2+.2/(1+${rate})^3)`;
@@ -701,7 +702,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
   let value;
   if(stock.forecast_inputs){
     const pathway=stock.forecast_inputs.method, revenue=v("forecastRev");
-    const h=["0.5","1","1.5"][position]+"*"+a("growth");
+    const h=["0.5","1","1.5"][position]+"*("+a("growth")+"+("+(stock.forecast_inputs.growth_offset??0)+"))";
     let flows, terminal, bridge="0", investment="";
     if(pathway==="unavailable") return '=""';
     if(pathway==="assets"){
@@ -723,12 +724,13 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       const subtotal=v(["partLow","partBase","partHigh"][position]);
       value=`${subtotal}/(1+${rate})/${shares}`;
       return '=IFERROR(IF(AND('+tests.join(",")+',ISNUMBER('+subtotal+')),'+value+',"") ,"")';
-    }else if(pathway==="segment_fcff" && stock.forecast_inputs.primary_engine==="fcff"){
+    }else if(pathway==="segment_fcff"){
       const path=stock.forecast_inputs.cash_paths[position];
       const wacc=`(${rate}+(${path.rate_spread}))`;
       const g=`(${growth}+(${path.growth_spread}))`;
-      const explicit=path.annual_cash.map((amount,i)=>`(${amount})/(1+${wacc})^${i+1}`).join("+");
-      const tv=`((${path.nopat})*(1+${g})-${path.capital}*${g})/(${wacc}-${g})/(1+${wacc})^${path.annual_cash.length}`;
+      const exit=stock.forecast_inputs.primary_engine==="ev_ebitda";
+      const explicit=path.annual_cash.slice(0,exit?3:6).map((amount,i)=>`(${amount})/(1+${wacc})^${i+1}`).join("+");
+      const tv=exit?`(${stock.forecast_inputs.exit_ebitda[position]}*${stock.forecast_inputs.exit_multiples[position]})/(1+${wacc})^3`:`((${path.nopat})*(1+${g})-${path.capital}*${g})/(${wacc}-${g})/(1+${wacc})^${path.annual_cash.length}`;
       const operations=`(${explicit}+${tv})`;
       tests.push(`${wacc}>${g}`,`${g}>=0`,`ISNUMBER(${v("forecastDebt")})`);
       if(terminalOnly) tests.push(`${operations}>0`);
@@ -739,7 +741,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       const subtotal=v(["partLow","partBase","partHigh"][position]);
       return '=IFERROR(IF(AND('+tests.join(",")+',ISNUMBER('+subtotal+')),'+subtotal+',"") ,"")';
     }else if(pathway==="pharma_segments"){
-      const gi=`(${[.055,.12,.185][position]}+${a("growth")}-.075)`, gm=[-.12,-.075,-.025][position];
+      const gi=`(${(stock.forecast_inputs.innovation_growth??.12)+[-.065,0,.065][position]}+${a("growth")}-.075)`, gm=[-.12,-.075,-.025][position];
       tests.push("COUNT("+v("innovationMargin")+","+v("genericMargin")+")=2");
       const innov=t=>`${initial}*(1+${gi})^${Math.min(t,5)}*(1+(${gi}+${growth})/2)^${Math.max(0,t-5)}*${v("innovationMargin")}*(1+${adjustment})`;
       const generic=t=>`${normal}*(1+${gm})^${t}*${v("genericMargin")}*(1+${adjustment})`;
@@ -763,7 +765,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
         const maturity=enterprise?`(1-${tax})*(1-${growth}/${roic})`:conversion;
         const margin=t=>stock.forecast_inputs.direct_cash_path
           ? `(${initial}+(${end}*${payout}-${initial})*${t}/3)`
-          : `(${initial}+(${end}-${initial})*${t}/3)*${payout}`;
+          : `(${initial}+(${end}-${initial})*${stock.forecast_inputs.midcycle_path?.[t-1]??(t/3)})*${payout}`;
         flows=[1,2,3].map(t=>`${revenue}*(1+${h})^${t}*${margin(t)}/(1+${rate})^${t}`);
         terminal=`${revenue}*(1+${h})^3*(1+${growth})*${end}*${maturity}/(${rate}-${growth})/(1+${rate})^3`;
         bridge=enterprise?v("forecastDebt"):"0";
@@ -868,7 +870,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
   }else{
     const expansion=["0.5","1","1.5"][position]+"*"+a("growth");
     const target=`(${normal}*(1+${adjustment})*(1+${expansion})^5)`;
-    const flow=[1,2,3,4,5].map(t=>`(${initial}+(${target}-${initial})*${t}/5)/(1+${rate})^${t}`);
+    const flow=[1,2,3,4,5].map(t=>`(${initial}+(${target}-${initial})*${stock.cycle_progress?.[t-1]??(t/5)})/(1+${rate})^${t}`);
     const terminal=`${target}*(1+${growth})/(${rate}-${growth})/(1+${rate})^5`;
     value=terminalOnly?`${terminal}/(${flow.join("+")}+${terminal})`:`(${flow.join("+")}+${terminal})/${shares}`;
     if(terminalOnly) tests.push(`(${flow.join("+")}+${terminal})>0`);

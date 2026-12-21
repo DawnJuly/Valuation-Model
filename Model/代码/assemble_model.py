@@ -10,7 +10,7 @@
 - 制造材料行业评分配置.json：行业展望、sectors 三元组与行业 profile
 - 公司护城河与周期研究.json：护城河四维、周期输入、track 与判断依据
 - 公司治理风险核查.json：已证实的治理风险 flags
-- 同花顺输入-2026-12-18.json：118家公司行情、股本与分红
+- 行情股本与分红.json：118家公司行情、股本与分红
 """
 import argparse
 import csv
@@ -37,8 +37,8 @@ COLLECTION = ROOT / '采集/数据'
 CACHE = COLLECTION / '采集缓存/finance/ths'
 MANIFEST = COLLECTION / '采集清单.csv'
 COMPANIES = COLLECTION / 'companies.csv'
-SOURCE = DATA / '同花顺输入-2026-12-18.json'
-ASOF = '2026-12-18'
+SOURCE = DATA / '行情股本与分红.json'
+
 PERIOD = '2026-09-30'
 STOCK_CODES = ('002463.SZ', '002916.SZ', '002938.SZ', '600183.SH', '002384.SZ', '300476.SZ', '002636.SZ',
              '600584.SH', '002156.SZ', '002185.SZ', '600176.SH', '002080.SZ', '605589.SH', '300014.SZ')
@@ -139,14 +139,17 @@ def build_stock(code, name, sector, meta, notice_row, cache, data, exceptions, g
     stock.update(cycle_short=clip(short+sd), cycle_medium=clip(medium+md), cycle_long=clip(long+ld),
                  cycle_ease=clip(short+sd+ease), cycle_stress=clip(short+sd+stress_sd),
                  factor8=(clip(short+sd)*30+clip(medium+md)*40+clip(long+ld)*30)/100)
-    event = governance.get('companies', {}).get(code, {})
+    stock['eps5'] = ratio(stock['adj5'], stock['shares'])
+    return stock
+
+
+def apply_governance(stock, governance):
+    event = governance['companies'][stock['code']]
     stock['bond_risk'] = bool((event.get('bond') or {}).get('flag'))
     stock['reduction_risk'] = bool((event.get('reduction') or {}).get('flag'))
     stock['disclosure_risk'] = bool((event.get('disclosure') or {}).get('flag'))
     stock['risk_event_note'] = (event.get('summary') or '').strip()
     stock['risk_event_url'] = (event.get('url') or '').strip()
-    stock['eps5'] = ratio(stock['adj5'], stock['shares'])
-    return stock
 
 
 def build_leader(track, stocks):
@@ -180,6 +183,7 @@ def build(args):
     # 核心经营PE＋股权投资组合NAV，均由 relative_valuation.py 明确定义。
     for code in ('600177.SH', '600018.SH'):
         data.get('special_valuation', {}).pop(code, None)
+    data['special_valuation'] = read_json(DATA / '专项估值假设.json')
     cfg = read_json(args.config)
     meta = read_json(args.meta)
     profiles = read_json(args.profiles)
@@ -187,7 +191,9 @@ def build(args):
     source = read_json(args.source)
     companies_rows = list(csv.DictReader(COMPANIES.open(encoding='utf-8-sig')))
     companies = {r['代码']: r for r in companies_rows}
-    assert source['asof'] == ASOF and data['asof'] == ASOF
+    ASOF = source['asof']
+    if governance['asof'] != ASOF:
+        raise ValueError('治理核查日和行情日期不一致')
     assert set(STOCK_CODES) == set(meta['codes']) == {r['代码'] for r in companies_rows if r['代码'] in STOCK_CODES}
 
     # Start from the 104-company base every run (idempotent).
@@ -253,6 +259,7 @@ def build(args):
 
     # Remove prior valuation state and extension-only metadata.
     for stock in data['stocks']:
+        apply_governance(stock, governance)
         for key in STALE_VAL_KEYS:
             stock.pop(key, None)
     # History placeholders for the 14 new codes (old 104 rows are preserved).
@@ -263,7 +270,7 @@ def build(args):
         monthly = {day[:6]: day for day in sorted(prices) if day <= asof_compact}
         for day in monthly.values():
             stamp = f'{day[:4]}-{day[4:6]}-{day[6:]}'
-            if stamp < '2016-12-19' or stamp[:7] == ASOF[:7]:
+            if stamp[:7] == ASOF[:7]:
                 continue
             history.append([code, stock['name'], stamp, None, None, None, None, '', None, None])
     data['history'] = sorted(history, key=lambda row: (row[0], row[2]))

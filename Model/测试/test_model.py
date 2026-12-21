@@ -26,7 +26,7 @@ SHARE = PACKAGE
 MODEL = PACKAGE / '数据/model.json'
 PROFILES = PACKAGE / '数据/行业估值方法.json'
 CACHE = REPO / '采集/数据/采集缓存/finance/ths'
-SOURCE = PACKAGE / '数据/同花顺输入-2026-12-18.json'
+SOURCE = PACKAGE / '数据/行情股本与分红.json'
 WORKBOOK = REPO / '投资优先级与估值模型.xlsx'
 
 sys.path.insert(0, str(PACKAGE / '代码'))
@@ -197,14 +197,14 @@ class WorkbookLayoutTest(unittest.TestCase):
         _data, rows = self._market_margin_rows()
         notes = {stock['code']: (stock, forecast, note) for stock, forecast, note in rows}
         stock, forecast, note = notes['600309.SH']
-        self.assertTrue(note.startswith('现价隐含正常营业利润率 16.26%'), note)
+        self.assertTrue(note.startswith('现价隐含正常营业利润率 16.07%'), note)
         self.assertNotIn('超出', note)
         self.assertIn('当前正常利润率 11.63%', note)
         self.assertNotIn('本行溢价', note)
         self.assertNotIn('含联营权益', note)
         # 藏格: >100% band, associate equity and premium-free wording all appear.
         stock, forecast, note = notes['000408.SZ']
-        self.assertIn('现价隐含正常营业利润率 169.56%', note)
+        self.assertIn('现价隐含正常营业利润率 166.90%', note)
         self.assertIn('含联营权益 19.42 元/股', note)
         self.assertIn('超出可解释范围', note)
 
@@ -639,7 +639,7 @@ class ForecastTest(unittest.TestCase):
             self.assertIsNotNone(stock['val_central_final'], stock['code'])
             self.assertIsNotNone(stock['fair_plo'], stock['code'])
             self.assertIsNotNone(stock['fair_phi'], stock['code'])
-        self.assertEqual(sum(s['selected'] for s in data['stocks']), 45)
+        self.assertEqual(sum(s['selected'] for s in data['stocks']), 40)
         # A far-above-model market price only lowers the score and sets a warning.
         for code in ('000831.SZ',):
             stock = by_code[code]
@@ -949,8 +949,8 @@ class CurrentSnapshotTest(unittest.TestCase):
 
     def test_bonus_only_when_below_central(self):
         discounted = [r for r in self.rows if r[9] <= -0.03]
-        self.assertEqual(len(discounted), 2)
-        expected = {'300750.SZ': 2.0, '603259.SH': 0.0}
+        self.assertEqual(len(discounted), 3)
+        expected = {'300750.SZ': 2.0, '603259.SH': 0.0, '600036.SH': 1.0}
         self.assertEqual({r[0]: r[15] for r in discounted}, expected)
         for row in self.rows:
             if row[15] > 0:
@@ -969,9 +969,9 @@ class CurrentSnapshotTest(unittest.TestCase):
 
     def test_current_bonus_values_and_selection(self):
         self.assertEqual(self.stocks['300750.SZ']['ah_bonus'], 2.0)
-        self.assertEqual(self.stocks['600036.SH']['ah_bonus'], 0.0)
+        self.assertEqual(self.stocks['600036.SH']['ah_bonus'], 1.0)
         self.assertEqual(self.stocks['603259.SH']['ah_bonus'], 0.0)
-        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 45)
+        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 40)
         self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and s['code'] in {
             '002463.SZ', '002916.SZ', '002938.SZ', '600183.SH', '002384.SZ', '300476.SZ', '002636.SZ',
             '600584.SH', '002156.SZ', '002185.SZ', '600176.SH', '002080.SZ', '605589.SH', '300014.SZ'}},
@@ -979,7 +979,7 @@ class CurrentSnapshotTest(unittest.TestCase):
         for code in ('600026.SH', '600428.SH'):
             self.assertFalse(self.stocks[code]['val_partial'])
             self.assertIsNotNone(self.stocks[code]['val_central_final'])
-        self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and (s.get('forecast_inputs') or {}).get('method') in ('ev_ebitda', 'normalized_pe', 'book_nav', 'sotp_core_investments')}, {'600160.SH', '300759.SZ', '600026.SH', '600428.SH', '600018.SH'})
+        self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and (s.get('forecast_inputs') or {}).get('method') in ('ev_ebitda', 'normalized_pe', 'book_nav', 'sotp_core_investments')}, {'600160.SH', '600026.SH', '600428.SH', '600018.SH'})
         self.assertEqual(self.model['selection']['min_score'], 60)
 
 
@@ -1039,8 +1039,8 @@ class SegmentValuationTest(unittest.TestCase):
                 self.assertLess(shifted[1], stock['val_central'], code)
                 self.assertIsNotNone(stock['terminal_share_lo'], code)
             else:
-                self.assertEqual(shifted[1], stock['val_central'], code)
-                self.assertIsNone(stock['terminal_share_lo'], code)
+                self.assertLess(shifted[1], stock['val_central'], code)
+                self.assertGreater(stock['terminal_share_lo'], 0, code)
         sample = self.by_code['300014.SZ']
         self.assertIn('优先核查', generate_reports.review_status(sample))
         self.assertEqual(generate_reports.review_status(dict(sample, val_partial=True)), '估值待复核')
@@ -1126,7 +1126,7 @@ class SegmentValuationTest(unittest.TestCase):
         self.assertEqual({code for code in codes if by_code[code]['selected']}, {'002463.SZ', '002916.SZ', '002384.SZ'})
         self.assertEqual({code for code in codes if by_code[code].get('forecast_inputs', {}).get('primary_engine') == 'ev_ebitda'},
                          {'002384.SZ', '600584.SH', '002156.SZ', '002185.SZ'})
-        self.assertAlmostEqual(by_code['600183.SH']['eligibility_score'], 59.74526946119413, places=6)
+        self.assertAlmostEqual(by_code['600183.SH']['eligibility_score'], 59.78591137832521, places=6)
         self.assertIn('广新集团', by_code['600183.SH']['risk_note'])
         self.assertIn('警示函', by_code['300014.SZ']['risk_note'])
 
@@ -1517,20 +1517,74 @@ class RefreshWorkflowTests(unittest.TestCase):
     def test_new_close_without_eastmoney_does_not_reuse_previous_quote(self):
         source = json.loads(SOURCE.read_text(encoding='utf-8'))
         day = source['asof'].replace('-', '')
-        source['asof'] = '2026-12-19'
+        from datetime import date, timedelta
+        next_day = (date.fromisoformat(source['asof']) + timedelta(days=1)).isoformat()
+        source['asof'] = next_day
         source['price_fallback'] = {}
         for prices in source['prices'].values():
-            prices['20261219'] = prices[day]
+            prices[next_day.replace('-', '')] = prices[day]
         with TemporaryDirectory() as temp:
             path = Path(temp)
             ths = path / 'market.json'
             ths.write_text(json.dumps(source), encoding='utf-8')
             result = self.run_cli('refresh_prices.py', path / 'model.json', '--ths', str(ths))
-        self.assertEqual(result['asof'], '2026-12-19')
+        self.assertEqual(result['asof'], next_day)
         for old, new in zip(self.original['stocks'], result['stocks']):
             self.assertTrue(all(new.get(key) is None for key in
                                 ('em_close', 'em_pe', 'em_pb', 'em_shares', 'em_div_yield')), new['code'])
             self.assertEqual(old.get('q3em'), new.get('q3em'))
+
+
+class MarketAndGovernanceTests(unittest.TestCase):
+    def test_all_stocks_matched_and_covered(self):
+        data = load()
+        source = json.loads(SOURCE.read_text('utf8'))
+        gov = json.loads((PACKAGE/'数据/公司治理风险核查.json').read_text('utf8'))
+        self.assertEqual(source['asof'], data['asof'])
+        self.assertEqual(gov['asof'], data['asof'])
+        self.assertEqual(set(gov['companies']), {s['code'] for s in data['stocks']})
+        for s in data['stocks']:
+            c = s['code']
+            self.assertEqual(s['price'], source['sina_confirmed'][c])
+            self.assertEqual(s['price'], source['tencent_confirmed'][c])
+            self.assertEqual(s['date'], source['asof'])
+            evidence = gov['companies'][c]
+            self.assertGreater(evidence['screened'], 0)
+            for k in ('bond','reduction','disclosure'):
+                self.assertEqual(s[k+'_risk'], evidence[k]['flag'], c)
+                if evidence[k]['flag']:
+                    self.assertTrue(evidence[k].get('url') or evidence.get('url'), c)
+            self.assertLessEqual(s['val_stress'], s['val_central'])
+            self.assertLessEqual(s['val_central'], s['val_recovery'])
+
+    def test_exit_multiple_and_delayed_pipeline(self):
+        from valuation_engines import portfolio_rnpv
+        from operations import operating_case, assumptions
+        for c in assumptions():
+            cases = [operating_case(c,i)['growth'] for i in (-1,0,1)]
+            self.assertTrue(-1 < cases[0] < cases[1] < cases[2], c)
+        for s in load()['stocks']:
+            f = s.get('forecast_inputs') or {}
+            if f.get('primary_engine')=='ev_ebitda':
+                path=f['cash_paths'][1]
+                rate=1+path['rate']
+                value=f['exit_ebitda'][1]*f['exit_multiples'][1]
+                for cash in reversed(path['annual_cash'][:3]):
+                    value = (cash+value)/rate
+                self.assertAlmostEqual(s['val_central'], (value-f['bridge'])/s['shares'])
+            if f.get('pipeline_peak'):
+                values=[portfolio_rnpv(f,.12,i) for i in range(3)]
+                self.assertTrue(values[0] < values[1] < values[2])
+                self.assertAlmostEqual(sum(x['weight'] for x in f['commercial_mix']),1.)
+
+    def test_reverse_valuation_never_changes_snapshot(self):
+        from research_checks import required
+        data=load()
+        original=copy.deepcopy(data['stocks'])
+        for s in data['stocks']:
+            if s['valuation_disagreement']:
+                self.assertTrue(required(s,data))
+        self.assertEqual(data['stocks'],original)
 
 
 if __name__ == '__main__':

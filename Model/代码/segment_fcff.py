@@ -2,7 +2,7 @@
 
 为采用分部收入路径的上市公司提供 forecast_inputs：
 - 营收权重来自 2025 年报分产品披露（东山精密取 2026 中报）；
-- 压力/中性/修复 EBIT 率为公司 2016 年以来年报与 TTM 的历史低点/enterprise() 中枢/历史高点；
+- 以企业正常化 EBIT 率为中枢，压力与修复向历史极值移动一半；
 - 六年分部收入路径后按 Gordon 终值，扣有息债务与少数股东权益，加回超额现金和股权投资；
 - EV/EBITDA 用同一正常化 EBIT 加 2025 年折旧摊销率，按公司经营特征选择主估值方法。
 """
@@ -11,6 +11,7 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
+from operations import operating_case
 from history import field
 from forecast import ForecastEnv, enterprise
 
@@ -64,17 +65,25 @@ def cash_path(parts, env, target_margin, turnover, sector, shock):
     base_rate, demand_shift = PARAMETERS[sector]
     rate = base_rate - .015 * shock
     perpetual = PERPETUAL + .01 * shock
-    annual_cash = []
+    operating = operating_case(env.code, shock)
+    annual_cash, sales = [], []
+    # 经营假设与分部长期需求各半，防止已体现在产品组合中的结构溢价重复相加。
+    near_growth = operating['growth']
+    for_cycle = sector in ('玻璃玻纤','合成树脂') or env.stock['track']=='覆铜板'
     for year in range(1, 7):
         previous = sum(amount for amount, _ in parts)
         fade = max(0, (year - 3) / 3)
-        parts = [(v * (1 + (1 - fade) * (h + shock * demand_shift) + fade * perpetual), h) for v, h in parts]
+        parts = [(v * (1 + (1 - fade) * (.5*(h + shock*demand_shift) + .5*near_growth) + fade * perpetual), h) for v, h in parts]
         revenue = sum(v for v, _ in parts)
         margin = env.ebit_margin + (target_margin - env.ebit_margin) * min(1, year / 4)
+        # 周期产品的短期价差两年后退出，不外推到终值。
+        if for_cycle:
+            margin += shock * .025 * max(0, 1-year/3)
+        sales.append(revenue)
         nopat = revenue * margin * .80
         reinvestment = max(0, revenue - previous) / turnover
         annual_cash.append(nopat - reinvestment)
-    return dict(annual_cash=annual_cash, nopat=nopat, capital=revenue / turnover,
+    return dict(sales=sales, operating=operating, annual_cash=annual_cash, nopat=nopat, capital=revenue / turnover,
                 rate=rate, perpetual=perpetual)
 
 
@@ -88,10 +97,12 @@ def discount(path, bridge, shares, rate, growth):
     return max(0.0, (operations - bridge) / shares), terminal / operations if operations > 0 else None
 
 
-def relative_value(env, normal_margin, da_ratio, multiple, bridge, shares):
-    """One-year normalised EV/EBITDA cross-check, before growth; not a substitute for FCFF."""
-    ebitda = env.revenue * (normal_margin + da_ratio)
-    return max(0.0, (ebitda * multiple - bridge) / shares)
+def relative_value(path, normal_margin, da_ratio, multiple, bridge, shares):
+    """第三年末退出企业价值现值加前三年预测现金流现值，扣期初净债务等。"""
+    ebitda = path['sales'][2] * (normal_margin + da_ratio)
+    q = 1 + path['rate']
+    explicit = sum(v/q**t for t,v in enumerate(path['annual_cash'][:3],1))
+    return max(0., (explicit + ebitda*multiple/q**3 - bridge)/shares)
 
 
 def compute_for_env(env, tables):
@@ -110,6 +121,9 @@ def compute_for_env(env, tables):
     if anchor is None or anchor <= 0:
         raise ValueError(f'{code} 缺少可用的正常化 EBIT 率')
     low_margin, high_margin = observed_margin_range(env)
+    # 首三年增长不能永久抬升利润率。终态按公司中枢到历史极值的一半。
+    low_margin = (min(low_margin,anchor)+anchor)/2
+    high_margin = (max(high_margin,anchor)+anchor)/2
     turns = []
     for day in env.annual[:3]:
         capital, _ = invested_capital(env, day)
@@ -124,9 +138,9 @@ def compute_for_env(env, tables):
              for target, shock in ((low_margin, -1), (anchor, 0), (high_margin, 1))]
     cases = [discount(path, bridge, shares, path['rate'], path['perpetual']) for path in paths]
     da_ratio = depreciation[code] / annual
-    ev_cases = [relative_value(env, anchor, da_ratio, multiple, bridge, shares)
-                for multiple in multiples[sector]]
-    growth = (sum(v * (1 + h) ** 3 for v, h in parts) / env.revenue) ** (1 / 3) - 1
+    ev_cases = [relative_value(path, anchor, da_ratio, multiple, bridge, shares)
+                for path,multiple in zip(paths,multiples[sector])]
+    growth = (paths[1]['sales'][2]/env.revenue)**(1/3)-1
     spot = env.stock['price']
     if cases[1][0] <= .05 * spot:
         flag = 'FCFF接近0，不作0元结论；以EV/EBITDA互检'
@@ -151,8 +165,9 @@ def forecast_for_env(env):
         '分部收入情景FCFF为主估值，正常化EV/EBITDA作企业价值交叉检查。'
     )
     note = (
-        engine_note + f"当前 TTM 收入 {env.revenue:.2f} 亿元；正常 EBIT 率 {row['anchor']:.1%}，"
-        f"压力/修复取历史低点/高点 {row['low_margin']:.1%}/{row['high_margin']:.1%}；"
+        engine_note + f"经营情景年销量{row['paths'][1]['operating']['volume']:+.1%}、单价{row['paths'][1]['operating']['asp']:+.1%}。"
+        f"当前 TTM 收入 {env.revenue:.2f} 亿元；正常 EBIT 率 {row['anchor']:.1%}，"
+        f"压力/修复取历史极值与中枢的中点 {row['low_margin']:.1%}/{row['high_margin']:.1%}；"
         f"销售资本比 {row['turnover']:.2f}、折旧摊销率 {row['da_ratio']:.2%}；"
         f"中性边际 ROIC {row['anchor']*.8*row['turnover']:.1%}；三年分部收入年增速 {row['growth']:.1%}。"
         f"EV/EBITDA 三情景 {row['ev_cases'][0]:.2f}/{row['ev_cases'][1]:.2f}/{row['ev_cases'][2]:.2f} 元；"
@@ -170,4 +185,6 @@ def forecast_for_env(env):
                 cases=[value for value, _ in primary],
                 segments_values=[value for value, _ in primary],
                 terminal_shares=[share for _, share in primary],
+                exit_ebitda=[path['sales'][2]*(row['anchor']+row['da_ratio']) for path in row['paths']],
+                exit_multiples=list(load_inputs()[2][env.sector]),
                 ev_cases=row['ev_cases'], fcff_cases=[v for v, _ in result], note=note)

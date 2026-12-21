@@ -59,6 +59,12 @@ def _ev_ebitda(env, spec, base):
     if margin is None or margin <= 0 or env.revenue is None:
         raise ValueError(f'{env.code} 正常化EBIT率或收入不可用')
     day, da = _latest_da(env)
+    if env.sector in ('有色金属','电力'):
+        # 稀土配额及水文周期会改变单一五年窗口，使用更长历史约束中枢。
+        long = env.center(1,10)
+        if long and long > 0:
+            margin = .60*margin+.40*long
+            margin_basis += '占60%，十年可用中位占40%'
     ebitda = env.revenue * margin + da
     debt, cash, minority = _balance_items(env)
     net_debt = debt - cash + minority

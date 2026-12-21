@@ -313,7 +313,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
             profit=ttm(pnl,period,'parent_holder_net_profit')
             equity=common_equity(debt,period)
             alternate = source.get('price_fallback', {}).get(symbol) if current else None
-            provider = '腾讯收盘／同花顺回算' if alternate or original_provider=='腾讯收盘／同花顺回算' else '同花顺回算'
+            provider = '腾讯收盘／同花顺回算' if alternate or (not current and original_provider=='腾讯收盘／同花顺回算') else '同花顺回算'
             ths_rows.append([code,name,day,price,capital,ratio(capital,profit),ratio(capital,equity),provider,period,notice])
             if current:
                 report=stock['period']

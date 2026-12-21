@@ -38,6 +38,12 @@ def prepare(data, cache):
                 forecast is not None or getattr(model, 'special_without_forecast', False)):
             forecast = model.apply_special(env, forecast or {}, special)
         if forecast is not None:
+            from operations import apply_growth
+            apply_growth(env, forecast)
+            if forecast['method']=='enterprise' and sector in ('煤炭','油气与石化','化工'):
+                # 长协煤与一体化业务调整较慢，现货化工与原油响应更快。
+                forecast['midcycle_path'] = ([.24,.58,1] if sector=='煤炭' else [.50,.82,1])
+                forecast['note'] += '。三年向中枢收敛进度' + '/'.join(f'{w:.0%}' for w in forecast['midcycle_path'])
             stock['forecast_inputs'] = forecast
     # 现金流/单年盈利不能代表经济价值时，使用有明确假设的相对估值或NAV/SOTP。
     # 先计算行业盈利中枢，再按公司参数应用相对估值。
@@ -55,9 +61,12 @@ def portfolio_rnpv(forecast, rate, position):
     mix=forecast['pipeline_phase3_mix']
     approval=min(1,(.578*.906*(mix+(1-mix)*.289))*(.75,1,1.20)[position])
     peak=forecast['pipeline_peak']*(.55,1,1.50)[position]*forecast['pipeline_margin']*approval
-    launch=forecast['pipeline_years_to_launch']
-    lifespan=forecast['pipeline_sales_years']
-    revenue_pv=sum(peak*min(1,i/3)*.9**max(0,i-lifespan+3)/(1+rate)**(launch+i)
+    # 开发延迟、商业化爬坡与专利期末竞争分别改变现金流时序。
+    launch=forecast['pipeline_years_to_launch']+(2,0,-1)[position]
+    ramp=(6,5,4)[position]
+    erosion=(.65,.80,.90)[position]
+    lifespan=max(1,forecast['pipeline_sales_years']-(2,0,-1)[position])
+    revenue_pv=sum(peak*min(1,i/ramp)*erosion**max(0,i-lifespan+3)/(1+rate)**(launch+i)
                    for i in range(1,lifespan+1))
     costs=forecast['pipeline_cost']*sum(weight/(1+rate)**year for year,weight in enumerate((.50,.30,.20),1))
     return revenue_pv-costs
@@ -92,7 +101,7 @@ def cases_for(stock, profile, parameters):
     stock['val_pipeline_central']=None
     for i,(r,g) in enumerate(((rhi,glo),((rhi+rlo)/2,(glo+ghi)/2),(rlo,ghi))):
         shock=(-profile['down'],0,profile['up'])[i]
-        h=profile['growth']*(.5,1,1.5)[i]
+        h=(profile['growth']+f.get('growth_offset',0))*(.5,1,1.5)[i]
         if method=='assets':
             equity=f['begin']*f.get('short_factors',(.85,.95,1))[i]+f['anchor']*f.get('long_factors',(.45,.65,.85))[i]-f['bridge']
             if 'operating_margins' in f:
@@ -100,6 +109,14 @@ def cases_for(stock, profile, parameters):
                 equity+=operating_cash*((1+g)/(r-g) if operating_cash>=0 else sum((1+r)**-t for t in range(1,6)))
             cases.append(max(0,equity/stock['shares']))
             terminal_shares.append(None)
+            continue
+        if method == 'segment_fcff' and f.get('primary_engine') == 'ev_ebitda':
+            path = f['cash_paths'][i]
+            q = 1 + r + path['rate_spread']
+            explicit = sum(v/q**t for t,v in enumerate(path['annual_cash'][:3],1))
+            exit_pv = f['exit_ebitda'][i]*f['exit_multiples'][i]/q**3
+            cases.append(max(0., (explicit+exit_pv-f['bridge'])/stock['shares']))
+            terminal_shares.append(exit_pv/(explicit+exit_pv) if explicit+exit_pv>0 else None)
             continue
         if method == 'segment_fcff' and f.get('primary_engine') == 'fcff':
             from segment_fcff import discount
@@ -123,7 +140,7 @@ def cases_for(stock, profile, parameters):
             continue
         if method=='pharma_segments':
             innov, generic = f['innov_sales'],f['generic_sales']
-            grow_i=(.055,.12,.185)[i]+profile['growth']-.075
+            grow_i=f.get('innovation_growth',.12)+(-.065,0,.065)[i]+profile['growth']-.075
             grow_m=(-.12,-.075,-.025)[i]
             margin_i=f['innovation_cash_margin']*(1+shock)
             margin_m=f['generic_cash_margin']*(1+shock)
@@ -151,7 +168,8 @@ def cases_for(stock, profile, parameters):
             elif method in ('enterprise','owner_cycle'):
                 horizon=3
                 def cash(t):
-                    margin=start+(end-start)*t/horizon
+                    weight=f['midcycle_path'][t-1] if f.get('midcycle_path') else t/horizon
+                    margin=start+(end-start)*weight
                     reinvestment=(1-f['tax'])*(1-max(0,h)/f['secondary']) if method=='enterprise' else profile['conversion']
                     if f.get('direct_cash_path'):
                         return f['revenue']*(1+h)**t*(start+(end*reinvestment-start)*t/horizon)
