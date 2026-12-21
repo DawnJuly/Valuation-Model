@@ -135,7 +135,7 @@ const rankingColumns=[
 const summaryCols=rankingColumns.filter(([key])=>!['full_rank','fair_gap','penalty','bonus','coverage'].includes(key));
 const selectedCount=stocks.filter(s=>s.selected).length;
 const top=page("投资优先级","行业均衡研究池 · 未回测",[
-  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。模型 "+data.model_version+"。A/H 折价仅对同时低于中性价的公司加 +1/+2 分，不改入选门槛。"
+  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。A/H 折价仅对同时低于中性价的公司加 +1/+2 分，不改入选门槛。"
 ],summaryCols,Math.max(rowsStart,rowsStart+selectedCount-1),{freeze:4});
 sectionBands(top,[["入选结果",6],["企业估值",4],["市场指标",5]]);
 const rankedColumns=new Map(rankingColumns.map(col=>[col[0],col]));
@@ -723,7 +723,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       const subtotal=v(["partLow","partBase","partHigh"][position]);
       value=`${subtotal}/(1+${rate})/${shares}`;
       return '=IFERROR(IF(AND('+tests.join(",")+',ISNUMBER('+subtotal+')),'+value+',"") ,"")';
-    }else if(pathway==="expansion_dual"){
+    }else if(pathway==="segment_fcff"){
       if(terminalOnly) return '=""';
       const subtotal=v(["partLow","partBase","partHigh"][position]);
       return '=IFERROR(IF(AND('+tests.join(",")+',ISNUMBER('+subtotal+')),'+subtotal+',"") ,"")';

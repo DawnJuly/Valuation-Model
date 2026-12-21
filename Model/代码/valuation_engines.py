@@ -92,7 +92,7 @@ def cases_for(stock, profile, parameters):
             cases.append(max(0,equity/stock['shares']))
             terminal_shares.append(None)
             continue
-        if method=='expansion_dual':
+        if method=='segment_fcff':
             values=list(f.get('cases') or [])
             if len(values)!=3:
                 return empty

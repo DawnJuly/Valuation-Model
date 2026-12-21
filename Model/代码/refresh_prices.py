@@ -333,7 +333,7 @@ def main():
     parser.add_argument('--snapshot',type=Path,default=PACKAGE/'数据/model.json')
     parser.add_argument('--market',type=Path)
     parser.add_argument('--dividends',type=Path)
-    parser.add_argument('--ths',type=Path,help='新版模型的同花顺行情、股本和分红快照')
+    parser.add_argument('--ths',type=Path,help='当前模型的同花顺行情、股本和分红快照')
     parser.add_argument('--insurance',type=Path,help='可选的同报告日寿险经营主体偿付率文件')
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
@@ -342,7 +342,7 @@ def main():
     dividends=json.loads(args.dividends.read_text(encoding='utf-8')) if args.dividends else []
     if 'factor_ids' in d:
         if not args.ths:
-            parser.error('新版需用 --ths 提供同花顺主源快照；东方财富参数仅用于可选核验。')
+            parser.error('需用 --ths 提供同花顺主源快照；东方财富参数仅用于可选核验。')
         from history import reprice, update_insurance
         ths=json.loads(args.ths.read_text(encoding='utf-8'))
         selected=reprice(d,ths,PACKAGE.parent/'采集/数据/采集缓存/finance/ths',
@@ -354,7 +354,7 @@ def main():
             selected=update_prices_and_scores(d,ago(date.fromisoformat(d['asof']),5).isoformat())
     else:
         if not args.market or not args.dividends:
-            parser.error('旧版快照需提供 --market 和 --dividends。')
+            parser.error('缺少同花顺输入时需提供 --market 和 --dividends。')
         selected=refresh(d,market,dividends)
     assert args.output.resolve()!=args.snapshot.resolve(),'保留原快照，输出到新文件'
     args.output.parent.mkdir(parents=True,exist_ok=True)

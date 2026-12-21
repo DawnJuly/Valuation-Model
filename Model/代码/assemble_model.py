@@ -1,16 +1,16 @@
 #!/usr/bin/env python3
-"""Merge the 14 expansion companies into the single 118-company model.
 
-The script is idempotent: it first removes the 14 expansion codes and the five
-new track records from the input snapshot, then rebuilds them from the unified
-inputs. The output still needs the normal industry_valuation.py pass or can be
-used with --publish to write Model/数据/model.json atomically.
+"""从年报、披露缓存与研究输入构建118家统一模型快照。
 
-Inputs are all in Model/数据:
-- 新增方向评分配置.json : sector outlook, sector tuple and industry profile
-- 新增公司评分假设.json : analyst-judgement thesis / moat / cycle inputs / track
-- 公司治理风险核查.json : verified governance flags used by scoring
-- 同花顺输入-2026-12-18.json (118 companies, refreshed by THS/Tencent)
+幂等重建：保留快照中已有的其他公司，按行业连续性补齐并重算14家采用分部收入路径的
+电子材料、封测、玻纤、树脂与动力电池公司，再运行行情、评分、风险扣分和行业估值。
+正式输出由 industry_valuation.py 或 --output 指定路径写出。
+
+输入位于 Model/数据：
+- 制造材料行业评分配置.json：行业展望、sectors 三元组与行业 profile
+- 公司护城河与周期研究.json：护城河四维、周期输入、track 与判断依据
+- 公司治理风险核查.json：已证实的治理风险 flags
+- 同花顺输入-2026-12-18.json：118家公司行情、股本与分红
 """
 import argparse
 import csv
@@ -40,7 +40,7 @@ COMPANIES = COLLECTION / 'companies.csv'
 SOURCE = DATA / '同花顺输入-2026-12-18.json'
 ASOF = '2026-12-18'
 PERIOD = '2026-09-30'
-NEW_CODES = ('002463.SZ', '002916.SZ', '002938.SZ', '600183.SH', '002384.SZ', '300476.SZ', '002636.SZ',
+STOCK_CODES = ('002463.SZ', '002916.SZ', '002938.SZ', '600183.SH', '002384.SZ', '300476.SZ', '002636.SZ',
              '600584.SH', '002156.SZ', '002185.SZ', '600176.SH', '002080.SZ', '605589.SH', '300014.SZ')
 BATTERY_TRACK = '动力及储能电芯'
 STALE_VAL_KEYS = ('val_stress', 'val_central', 'val_recovery', 'val_central_final', 'val_ev_multiple',
@@ -66,7 +66,7 @@ def notices_by_code(rows):
     return table
 
 
-def new_stock(code, name, sector, meta, notice_row, cache, data, exceptions, governance):
+def build_stock(code, name, sector, meta, notice_row, cache, data, exceptions, governance):
     track = meta['track']
     pnl, debt, cash = (table_cache(cache, code, kind) for kind in ('benefit', 'debt', 'cash'))
     end = date.fromisoformat(PERIOD)
@@ -184,10 +184,10 @@ def build(args):
     companies_rows = list(csv.DictReader(COMPANIES.open(encoding='utf-8-sig')))
     companies = {r['代码']: r for r in companies_rows}
     assert source['asof'] == ASOF and data['asof'] == ASOF
-    assert set(NEW_CODES) == set(meta['codes']) == {r['代码'] for r in companies_rows if r['代码'] in NEW_CODES}
+    assert set(STOCK_CODES) == set(meta['codes']) == {r['代码'] for r in companies_rows if r['代码'] in STOCK_CODES}
 
     # Start from the 104-company base every run (idempotent).
-    data['stocks'] = [s for s in data['stocks'] if s['code'] not in NEW_CODES]
+    data['stocks'] = [s for s in data['stocks'] if s['code'] not in STOCK_CODES]
     base_codes = {s['code'] for s in data['stocks']}
     assert len(base_codes) == 104, len(base_codes)
     for sector, entry in cfg['sectors'].items():
@@ -216,13 +216,13 @@ def build(args):
     cache = Path(args.cache)
     exceptions = read_json(DATA / '已核实会计事项.json')
     base_by_code = {s['code']: s for s in data['stocks']}
-    new_stocks = {}
-    for code in NEW_CODES:
+    built_stocks = {}
+    for code in STOCK_CODES:
         m = dict(meta['codes'][code])
         row = companies[code]
         assert m['sector'] == row['行业'], (code, m['sector'], row['行业'])
         assert PERIOD in notices[code], code
-        new_stocks[code] = new_stock(code, row['公司'], row['行业'], m, notices[code][PERIOD],
+        built_stocks[code] = build_stock(code, row['公司'], row['行业'], m, notices[code][PERIOD],
                                      cache, data, exceptions, governance)
         data['company_evidence'][code] = list(m.get('moat_evidence') or [
             m['thesis'], '核查客户认证、迁移成本与替代供应商。', '仅计可验证的生态互补，不把规模当网络。',
@@ -234,7 +234,7 @@ def build(args):
     base_ordered = list(base_by_code.values())
     for sector in dict.fromkeys([s['sector'] for s in base_ordered] + list(cfg['sectors'])):
         ordered.extend(s for s in base_ordered if s['sector'] == sector)
-        ordered.extend(new_stocks[code] for code in NEW_CODES if new_stocks[code]['sector'] == sector)
+        ordered.extend(built_stocks[code] for code in STOCK_CODES if built_stocks[code]['sector'] == sector)
     assert len(ordered) == 118 and len({s['code'] for s in ordered}) == 118
     data['stocks'] = ordered
     all_by_code = {s['code']: s for s in ordered}
@@ -248,14 +248,13 @@ def build(args):
         assert stock['sector'] in data['sectors'], stock['code']
 
     # Remove prior valuation state and extension-only metadata.
-    data.pop('expansion_asof', None)
     for stock in data['stocks']:
         for key in STALE_VAL_KEYS:
             stock.pop(key, None)
     # History placeholders for the 14 new codes (old 104 rows are preserved).
     asof_compact = ASOF.replace('-', '')
-    history = [row for row in data['history'] if row[0] not in NEW_CODES]
-    for code, stock in new_stocks.items():
+    history = [row for row in data['history'] if row[0] not in STOCK_CODES]
+    for code, stock in built_stocks.items():
         prices = source['prices'][code]
         monthly = {day[:6]: day for day in sorted(prices) if day <= asof_compact}
         for day in monthly.values():
@@ -267,7 +266,7 @@ def build(args):
 
     # Preliminary same-day price/shares so forecast construction can divide by shares;
     # reprice() below recomputes all price-derived fields and history consistently.
-    for code, stock in new_stocks.items():
+    for code, stock in built_stocks.items():
         stock['price'] = source['prices'][code][ASOF.replace('-', '')]
         share_days = sorted((day, value) for day, value in source['shares'][code].items() if day <= ASOF)
         assert share_days, code
@@ -289,8 +288,8 @@ def build(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--snapshot', type=Path, default=DATA/'model.json')
-    parser.add_argument('--config', type=Path, default=DATA/'新增方向评分配置.json')
-    parser.add_argument('--meta', type=Path, default=DATA/'新增公司评分假设.json')
+    parser.add_argument('--config', type=Path, default=DATA/'制造材料行业评分配置.json')
+    parser.add_argument('--meta', type=Path, default=DATA/'公司护城河与周期研究.json')
     parser.add_argument('--profiles', type=Path, default=DATA/'行业估值方法.json')
     parser.add_argument('--governance', type=Path, default=DATA/'公司治理风险核查.json')
     parser.add_argument('--source', type=Path, default=SOURCE)

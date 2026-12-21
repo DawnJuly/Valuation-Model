@@ -32,7 +32,7 @@ WORKBOOK = REPO / '投资优先级与估值模型.xlsx'
 sys.path.insert(0, str(PACKAGE / '代码'))
 sys.path.insert(0, str(REPO / '采集/代码'))
 import audit
-import expansion
+import segment_fcff
 import generate_reports
 import industry_valuation
 import valuation_engines
@@ -358,7 +358,7 @@ class ForecastTest(unittest.TestCase):
             '600276.SH': 'pharma_segments', '688235.SH': 'revenue',
             '002432.SZ': 'assets', '688271.SH': 'revenue', '300750.SZ': 'revenue',
             '600089.SH': 'segments_pe', '600406.SH': 'revenue', '600377.SH': None,
-            # 新增 5 行业 25 家：有色与证券走正常化锚（无 forecast），雅戈尔/上港/中创智领走分部 SOTP，
+            # 五个特色行业共25家：有色与证券走正常化锚（无 forecast），雅戈尔/上港/中创智领走分部 SOTP，
             # 青岛港/中远海能/中远海特/电投能源走 enterprise，海澜/白云山走现金锚。
             '601899.SH': None, '603993.SH': None, '600362.SH': None, '002466.SZ': None,
             '002460.SZ': None, '002379.SZ': None, '601600.SH': None, '000807.SZ': None,
@@ -808,7 +808,7 @@ class ReportTest(unittest.TestCase):
             self.assertIn('五粮液的近 12 个月股息', texts['白酒'])
             self.assertIn('本组包含乳品', texts['食品饮料'])
             self.assertIn('商业化 DCF＋管线组合 rNPV', texts['创新药'])
-            # 新增 5 行业专项说明
+            # 特色行业专项说明
             self.assertIn('分品种中周期价格锚', texts['有色金属'])
             self.assertIn('PB-ROE', texts['证券'])
             self.assertIn('正常化 ROE', texts['证券'])
@@ -919,33 +919,49 @@ class CurrentSnapshotTest(unittest.TestCase):
         self.assertEqual(self.model['selection']['min_score'], 60)
 
 
-class ExpansionTest(unittest.TestCase):
+class SegmentValuationTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.model = json.loads(MODEL.read_text(encoding='utf-8'))
-        cls.rows = expansion.valuation_rows(cls.model['asof'])
+        cls.by_code = {s['code']: s for s in cls.model['stocks']}
+        cls.segment_codes = {s['code'] for s in cls.model['stocks']
+                             if (s.get('forecast_inputs') or {}).get('method') == 'segment_fcff'}
+        cls.tables = segment_fcff.load_inputs()
 
-    def test_fourteen_new_companies_have_two_valuation_engines(self):
-        self.assertEqual(len(self.rows), 14)
-        self.assertEqual(len({row[0] for row in self.rows}), 14)
-        self.assertEqual({row[2] for row in self.rows}, {'印制电路板', '集成电路封测', '玻璃玻纤', '合成树脂', '动力电池'})
-        for row in self.rows:
-            self.assertEqual(len(row), len(expansion.HEADINGS), row[0])
-            self.assertGreater(row[5], 0)
-            self.assertTrue(0 <= row[6] <= row[7] <= row[8], row[0])
-            self.assertTrue(0 <= row[10] < row[11] < row[12], row[0])
-            self.assertLessEqual(row[18], row[17], row[0])
-            self.assertLessEqual(row[17], row[19], row[0])
-            self.assertTrue(0 < row[20] < .30, row[0])
-            self.assertTrue(0 < row[24] < .50, row[0])
-            self.assertAlmostEqual(row[9], row[7] / row[5] - 1, places=12)
-            self.assertAlmostEqual(row[13], row[11] / row[5] - 1, places=12)
+    def diagnostics(self, stock):
+        env = forecast.ForecastEnv(
+            {}, {k: stock[k] for k in ('code', 'sector', 'track', 'period', 'shares', 'price')},
+            CACHE, {}, None)
+        return segment_fcff.compute_for_env(env, self.tables)
+
+    def test_fourteen_companies_have_two_valuation_engines(self):
+        self.assertEqual(len(self.segment_codes), 14)
+        sectors = {self.by_code[c]['sector'] for c in self.segment_codes}
+        self.assertEqual(sectors, {'印制电路板', '集成电路封测', '玻璃玻纤', '合成树脂', '动力电池'})
+        for code in sorted(self.segment_codes):
+            stock = self.by_code[code]
+            inputs = stock['forecast_inputs']
+            self.assertEqual(inputs['method'], 'segment_fcff', code)
+            cases, ev = inputs['cases'], inputs['ev_cases']
+            self.assertEqual(len(cases), 3, code)
+            self.assertEqual(len(ev), 3, code)
+            self.assertTrue(0 <= cases[0] <= cases[1] <= cases[2], code)
+            self.assertTrue(0 <= ev[0] <= ev[1] <= ev[2], code)
+            row = self.diagnostics(stock)
+            self.assertTrue(0 < row['da_ratio'] < .30, code)
+            self.assertTrue(0 < row['anchor'] * .80 * row['turnover'] < .50, code)
+            self.assertLessEqual(row['low_margin'], row['anchor'], code)
+            self.assertLessEqual(row['anchor'], row['high_margin'], code)
+            self.assertAlmostEqual(cases[1], row['cases'][1][0], places=9, msg=code)
+            self.assertAlmostEqual(ev[1], row['ev_cases'][1], places=9, msg=code)
+            if row['cases'][1][1] is not None:
+                self.assertGreaterEqual(row['cases'][1][1], 0, code)
 
     def test_segment_inputs_reconcile_to_disclosed_revenue(self):
-        path = PACKAGE / '数据/新增公司分部假设.csv'
+        path = PACKAGE / '数据/公司分部收入假设.csv'
         with path.open(encoding='utf-8-sig', newline='') as stream:
             mix = list(csv.DictReader(stream))
-        sectors = {row[0]: row[2] for row in self.rows}
+        sectors = {code: self.by_code[code]['sector'] for code in self.segment_codes}
         totals = {}
         for row in mix:
             totals[row['代码']] = totals.get(row['代码'], 0.0) + float(row['基期收入亿元'])
@@ -963,7 +979,7 @@ class ExpansionTest(unittest.TestCase):
             self.assertAlmostEqual(total, env.basics('2025-12-31')[0], places=6, msg=code)
 
     def test_depreciation_components_add_up(self):
-        path = PACKAGE / '数据/新增公司折旧摊销.csv'
+        path = PACKAGE / '数据/公司折旧摊销基础数据.csv'
         with path.open(encoding='utf-8-sig', newline='') as stream:
             rows = list(csv.DictReader(stream))
         self.assertEqual(len(rows), 14)
@@ -974,7 +990,7 @@ class ExpansionTest(unittest.TestCase):
                                    float(row['2025折旧摊销合计亿元']), places=8, msg=row['代码'])
 
     def test_workbook_has_one_unified_118_company_model(self):
-        codes = [row[0] for row in self.rows]
+        codes = self.segment_codes
         self.assertEqual(len(self.model['stocks']), 118)
         self.assertEqual(len(self.model['sectors']), 30)
         self.assertEqual(len(self.model['leaders']), 57)
@@ -984,6 +1000,7 @@ class ExpansionTest(unittest.TestCase):
         book = load_workbook(WORKBOOK, data_only=True)
         try:
             self.assertNotIn('新增企业估值', book.sheetnames)
+            self.assertEqual(len(book.sheetnames), 15)
             ranking = book['行业排名']
             rows = list(ranking.values)
             headers = list(rows[6])
@@ -991,29 +1008,25 @@ class ExpansionTest(unittest.TestCase):
             self.assertEqual(len(rows) - 7, 118)
             ranked_codes = [row[code_col - 1] for row in rows[7:]]
             self.assertEqual(len(ranked_codes), 118)
-            self.assertEqual(set(ranked_codes), {s['code'] for s in self.model['stocks']})
-            self.assertTrue(set(codes) <= set(ranked_codes))
+            self.assertEqual(set(ranked_codes), set(self.by_code))
+            self.assertTrue(codes <= set(ranked_codes))
             valuation = book['企业估值']
             val_rows = list(valuation.values)[7:]
             self.assertEqual(len(val_rows), 118)
-            self.assertTrue(set(codes) <= {row[2] for row in val_rows})
+            self.assertTrue(set(self.by_code) <= {row[2] for row in val_rows})
         finally:
             book.close()
 
-    def test_new_companies_join_main_ranking_with_risk_deductions(self):
-        codes = {row[0] for row in self.rows}
-        by_code = {s['code']: s for s in self.model['stocks']}
-        self.assertEqual(codes, {row[0] for row in self.rows})
+    def test_segment_companies_join_main_ranking_with_risk_deductions(self):
+        codes = self.segment_codes
+        by_code = self.by_code
         for code in codes:
             stock = by_code[code]
-            forecast = stock['forecast_inputs']
-            self.assertEqual(forecast['method'], 'expansion_dual', code)
-            self.assertEqual(len(forecast['cases']), 3, code)
+            self.assertEqual(stock['forecast_inputs']['method'], 'segment_fcff', code)
             self.assertIn('rank', stock)
             self.assertIn('full_rank', stock)
             if stock['selected']:
                 self.assertIn('global_rank', stock)
-        # Verified risk flags are deducted in the same score used for selection.
         expected_penalties = {'002463.SZ': 2, '002916.SZ': 0, '002938.SZ': 4, '600183.SH': 4,
                               '002384.SZ': 0.43413918462480994,
                               '300476.SZ': 2, '002636.SZ': 2, '605589.SH': 4, '300014.SZ': 8}
@@ -1200,17 +1213,16 @@ class ThreeYearTest(unittest.TestCase):
         text = '\n'.join(report_lines(profiles, cases, predictions))
         self.assertIn('10 倍误差改善目标未实现', text)
         self.assertIn('不应作为承诺', text)
-        self.assertIn('旧版 oracle 已撤下', text)
-        self.assertIn('定义不可复现', text)
-        self.assertIn('308.73', text)       # 旧模型全窗口后复权归档 MAE
-        self.assertIn('342.24', text)       # 旧模型最近两个到期年后复权归档 MAE
-        # 旧版 oracle 的数值不再写入对外报告（旧值仅见 git 历史）
+        self.assertNotIn('旧版 oracle', text)
+        self.assertNotIn('旧模型', text)
+        self.assertNotIn('308.73', text)
+        self.assertNotIn('342.24', text)
         self.assertNotIn('11.32', text)
         self.assertNotIn('35.82', text)
         self.assertNotIn('8.42', text)
         self.assertNotIn('10.46', text)
-        self.assertIn('旧值见 git 历史', text)
-        self.assertIn('缺少可复现下界，仅作为已否证目标留档', text)
+        self.assertIn('作为已否证目标留档', text)
+        self.assertIn('两个候选同样差于零漂移', text)
         self.assertIn('## 10 倍目标为什么不成立', text)
         self.assertIn('赛道历史倍数拟合覆盖 30/66 个公司季（45.5%）', text)
         self.assertNotIn('| 赛道×起点 oracle |', text)
@@ -1380,7 +1392,6 @@ class ThreeYearTest(unittest.TestCase):
         self.assertIn('66–130', text)
         self.assertIn('互有胜负', text)  # synthetic: both candidates beat zero drift in spot terms
         self.assertIn('固定倍数', text)
-        # 旧版 oracle 数值不得因新增章节回流到报告
         for old in ('11.32', '35.82', '8.42', '10.46'):
             self.assertNotIn(old, text)
 

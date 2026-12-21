@@ -1,6 +1,6 @@
-"""新增五方向统一模型：分部收入情景 FCFF＋正常化 EV/EBITDA 互检。
+"""分业务收入情景 FCFF 与正常化 EV/EBITDA 互检。
 
-本模块不再发布独立的「新增企业估值」表，而是向统一主模型提供 forecast_inputs：
+为采用分部收入路径的上市公司提供 forecast_inputs：
 - 营收权重来自 2025 年报分产品披露（东山精密取 2026 中报）；
 - 压力/中性/修复 EBIT 率为公司 2016 年以来年报与 TTM 的历史低点/enterprise() 中枢/历史高点；
 - 六年分部收入路径后按 Gordon 终值，扣有息债务、超额现金、长期股权投资与少数股东权益；
@@ -16,14 +16,6 @@ from industry_models.forecast import ForecastEnv, enterprise
 
 PACKAGE = Path(__file__).resolve().parents[1]
 DATA = PACKAGE / '数据'
-COLLECTION = PACKAGE.parent / '采集/数据'
-CACHE = COLLECTION / '采集缓存/finance/ths'
-HEADINGS = ('代码', '公司', '行业', '财报期', '估值日', '收盘',
-            'FCFF压力元', 'FCFF中性元', 'FCFF修复元', '中性FCFF较收盘',
-            'EV/EBITDA压力元', 'EV/EBITDA中性元', 'EV/EBITDA修复元', '中性EV/EBITDA较收盘',
-            '三年后复权基准元', 'TTM营收亿元', '当前EBIT率', '正常EBIT率', '压力EBIT率', '修复EBIT率',
-            '折旧摊销率', '销售资本比', '净债务及少数权益减投资亿元', '中性FCFF终值占比',
-            '中性边际ROIC', '三年分部收入年增速', 'FCFF提示')
 # (base WACC, demand-growth shift per scenario shock). WACC is anchored to a
 # 2026 China risk-free rate near 1.5%, ERP 5-6% and beta 0.9-1.3 plus a cyclical premium.
 PARAMETERS = {'印制电路板': (.09, .05), '集成电路封测': (.09, .05),
@@ -39,11 +31,11 @@ def read_rows(path):
 
 def load_inputs():
     segments = defaultdict(list)
-    for row in read_rows(DATA / '新增公司分部假设.csv'):
+    for row in read_rows(DATA / '公司分部收入假设.csv'):
         segments[row['代码']].append((float(row['基期收入亿元']), float(row['前三年收入年增速假设'])))
-    depreciation = {row['代码']: float(row['2025折旧摊销合计亿元']) for row in read_rows(DATA / '新增公司折旧摊销.csv')}
+    depreciation = {row['代码']: float(row['2025折旧摊销合计亿元']) for row in read_rows(DATA / '公司折旧摊销基础数据.csv')}
     multiples = {row['行业']: tuple(float(row[key]) for key in ('压力EV/EBITDA', '中性EV/EBITDA', '修复EV/EBITDA'))
-                 for row in read_rows(DATA / '新增公司相对估值参数.csv')}
+                 for row in read_rows(DATA / '行业EV-EBITDA倍数.csv')}
     return segments, depreciation, multiples
 
 
@@ -140,7 +132,7 @@ def forecast_for_env(env):
     row = compute_for_env(env, load_inputs())
     result = row['cases']
     note = (
-        f"统一双引擎：分部收入情景 FCFF 为主，正常化 EV/EBITDA 作互检（非目标价）。"
+        f"分部收入情景 FCFF 为主，正常化 EV/EBITDA 作互检（非目标价）。"
         f"当前 TTM 收入 {env.revenue:.2f} 亿元；正常 EBIT 率 {row['anchor']:.1%}，"
         f"压力/修复取历史低点/高点 {row['low_margin']:.1%}/{row['high_margin']:.1%}；"
         f"销售资本比 {row['turnover']:.2f}、折旧摊销率 {row['da_ratio']:.2%}；"
@@ -148,46 +140,9 @@ def forecast_for_env(env):
         f"EV/EBITDA 三情景 {row['ev_cases'][0]:.2f}/{row['ev_cases'][1]:.2f}/{row['ev_cases'][2]:.2f} 元。"
         f"{row['flag']}。"
     )
-    return dict(method='expansion_dual', revenue=env.revenue, bridge=row['bridge'],
+    return dict(method='segment_fcff', revenue=env.revenue, bridge=row['bridge'],
                 begin=env.ebit_margin, anchor=row['anchor'], tax=.20,
                 cases=[value for value, _ in result],
                 segments_values=[value for value, _ in result],
                 terminal_shares=[share for _, share in result],
                 ev_cases=row['ev_cases'], note=note)
-
-
-def valuation_rows(asof):
-    """Research/diagnostic table retained for audit; it is no longer a separate published workbook sheet."""
-    segments, depreciation, multiples = load_inputs()
-    stocks = {s['代码']: s for s in read_rows(COLLECTION / 'companies.csv')}
-    market = {s['代码']: s for s in read_rows(DATA / '新增公司基准日股本.csv') if s['日期'] == asof}
-    quotes = {s['代码']: s for s in read_rows(DATA / '新增公司复权行情.csv') if s['日期'] == asof}
-    if set(segments) != set(market) or set(segments) != set(quotes) or set(segments) != set(depreciation):
-        raise ValueError(f'新增公司需更新至 {asof} 的同步行情、股本、分部配置与折旧摊销')
-    results = []
-    for code in segments:
-        stock = stocks[code]
-        sector = stock['行业']
-        period = '2026-09-30'
-        snapshot = market[code]
-        spot, shares = float(snapshot['收盘']), float(snapshot['总股本']) / 1e8
-        if abs(float(quotes[code]['基准日未复权收盘']) - spot) > .011:
-            raise ValueError(code + ' 基准日价格不一致')
-        env = ForecastEnv({}, dict(code=code, sector=sector, track=sector, period=period,
-                                   shares=shares, price=spot), CACHE, {}, None)
-        row = compute_for_env(env, (segments, depreciation, multiples))
-        cases, ev_cases = row['cases'], row['ev_cases']
-        results.append([code, stock['公司'], sector, period, asof, spot,
-                        *(x[0] for x in cases), cases[1][0] / spot - 1,
-                        *ev_cases, ev_cases[1] / spot - 1,
-                        float(quotes[code]['后复权收盘']), env.revenue, env.ebit_margin, row['anchor'],
-                        row['low_margin'], row['high_margin'], row['da_ratio'], row['turnover'], row['bridge'],
-                        cases[1][1], row['anchor'] * .80 * row['turnover'], row['growth'], row['flag']])
-    return results
-
-
-if __name__ == '__main__':
-    import json
-    asof = json.loads((DATA / 'model.json').read_text('utf-8'))['asof']
-    rows = valuation_rows(asof)
-    print(f'{len(rows)} 家新增公司的双引擎诊断已并入 Model/数据/model.json')

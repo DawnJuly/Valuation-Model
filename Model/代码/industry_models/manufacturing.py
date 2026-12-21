@@ -78,7 +78,7 @@ class Batteries(IndustryModel):
 
     def forecast(self, env):
         if env.code == '300014.SZ':
-            from expansion import forecast_for_env
+            from segment_fcff import forecast_for_env
             return forecast_for_env(env)
         return forecast.revenue(env)
 
@@ -86,7 +86,7 @@ class Batteries(IndustryModel):
         for stock in ctx.sector(self.sector):
             inputs = stock.get('forecast_inputs') or {}
             if stock['code'] == '300014.SZ':
-                assert inputs.get('method') == 'expansion_dual', stock['code']
+                assert inputs.get('method') == 'segment_fcff', stock['code']
                 assert len(inputs.get('cases') or []) == 3, stock['code']
                 continue
             assert inputs.get('method') == 'revenue', stock['code']
@@ -102,3 +102,43 @@ class HomeAppliances(IndustryModel):
         for stock in ctx.sector(self.sector):
             assert not stock.get('forecast_inputs'), stock['code']
             assert stock['val_normal'] is not None, stock['code']
+
+def _segment_forecast(env):
+    from segment_fcff import forecast_for_env
+    return forecast_for_env(env)
+
+
+class _SegmentFcff(IndustryModel):
+    """资本密集型电子材料与电池公司：分部收入 FCFF＋EV/EBITDA 互检。"""
+    family = 'growth'
+    method = '分部收入 FCFF＋EV/EBITDA 互检'
+
+    def forecast(self, env):
+        return _segment_forecast(env)
+
+    def audit(self, ctx):
+        for stock in ctx.sector(self.sector):
+            inputs = stock.get('forecast_inputs') or {}
+            assert inputs.get('method') == 'segment_fcff', stock['code']
+            assert len(inputs.get('cases') or []) == 3, stock['code']
+            assert len(inputs.get('ev_cases') or []) == 3, stock['code']
+
+
+class PrintedCircuitBoard(_SegmentFcff):
+    sector = '印制电路板'
+    forecast_sectors = ('印制电路板',)
+
+
+class IntegratedCircuitPackaging(_SegmentFcff):
+    sector = '集成电路封测'
+    forecast_sectors = ('集成电路封测',)
+
+
+class GlassFiber(_SegmentFcff):
+    sector = '玻璃玻纤'
+    forecast_sectors = ('玻璃玻纤',)
+
+
+class SyntheticResin(_SegmentFcff):
+    sector = '合成树脂'
+    forecast_sectors = ('合成树脂',)

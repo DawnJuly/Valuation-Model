@@ -2,11 +2,11 @@
 from .financials import Banks, Insurance
 from .infrastructure import ElectricPower, Highway, Shipping, Telecom
 from .materials import Chemicals, Coal, OilGas
-from .manufacturing import Computer, Autos, Electrical, Batteries, HomeAppliances
+from .manufacturing import (Computer, Autos, Electrical, Batteries, HomeAppliances, PrintedCircuitBoard,
+                            IntegratedCircuitPackaging, GlassFiber, SyntheticResin)
 from .consumer import Baijiu, FoodBeverage, Aquaculture
 from .healthcare import Cro, MedicalDevices, InnovativeDrugs, Tcm
-from .new_sectors import Apparel, EnergyEquipment, NonFerrousMetals, Ports, Securities
-from .expansion_sectors import GlassFiber, IntegratedCircuitPackaging, PrintedCircuitBoard, SyntheticResin
+from .specialized import Apparel, EnergyEquipment, NonFerrousMetals, Ports, Securities
 
 
 MODELS = {model.sector: model for model in (

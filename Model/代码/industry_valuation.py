@@ -85,8 +85,8 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
                 core_share * annuity(rate, terminal_growth, core_term) +
                 (1 - core_share) * annuity(rate, terminal_growth, profile['horizon']))
         else:
-            expansion = profile['growth'] * (.5, 1, 1.5)[position + 1]
-            target = normal * (1 + adjustment) * (1 + expansion) ** YEARS
+            scenario_growth = profile['growth'] * (.5, 1, 1.5)[position + 1]
+            target = normal * (1 + adjustment) * (1 + scenario_growth) ** YEARS
             explicit = sum((start + (target - start) * year / YEARS) / (1 + rate) ** year
                            for year in range(1, YEARS + 1))
             terminal = target * (1 + terminal_growth) / (rate - terminal_growth) / (1 + rate) ** YEARS
