@@ -14,7 +14,7 @@
 | [financials.py](financials.py)、[infrastructure.py](infrastructure.py)、[materials.py](materials.py)、[manufacturing.py](manufacturing.py)、[consumer.py](consumer.py)、[healthcare.py](healthcare.py)、[specialized.py](specialized.py) | 按金融、基础设施、材料、制造、消费、医疗等商业模式定义行业规则 |
 | [base.py](base.py)、[common.py](common.py) | 共享行业接口、数学和财务辅助函数 |
 | [history.py](history.py)、[refresh_prices.py](refresh_prices.py) | 读取财报历史、按披露时点回算、更新收盘、风险扣分与研究池排序 |
-| [three_year_prices.py](three_year_prices.py)、[cross_listing.py](cross_listing.py) | 三年复权价格预测及历史样本检验、A/H 同日行情比较 |
+| [three_year_prices.py](three_year_prices.py)、[cross_listing.py](cross_listing.py) | 三年复权价格预测及历史样本检验、A/H 同日行情比较（可用 `--fetch --codes A股代码` 单独补采指定配对） |
 | [audit.py](audit.py)、[research_checks.py](research_checks.py) | 独立核查、反向估值与治理报告 |
 | [generate_reports.py](generate_reports.py)、[build_workbook.mjs](build_workbook.mjs)、[rebuild.py](rebuild.py) | 由快照生成 Markdown 和 Excel，并验证公式缓存与 Python 结果 |
 

@@ -939,13 +939,61 @@ class CurrentSnapshotTest(unittest.TestCase):
 
     def test_snapshot_covers_all_pairs(self):
         self.assertEqual(len(self.rows), len(PAIRS))
-        self.assertEqual(len(self.rows), 40)
-        self.assertEqual(len({r[0] for r in self.rows}), 40)
+        self.assertEqual(len(self.rows), 47)
+        self.assertEqual(len({r[0] for r in self.rows}), 47)
         for row in self.rows:
             self.assertEqual(len(row), 16)
             self.assertIsInstance(row[13], str)  # 评审提示（flag）
             self.assertEqual(row[14], tier(row[9]))
             self.assertEqual(row[15], bonus(row[9], row[10] is not None and row[5] < row[10], self.policy))
+
+    def test_seven_hong_kong_pairs_and_scores(self):
+        expected = {'601600.SH': ('02600', 5.935), '601717.SH': ('00564', 12.51),
+                    '601298.SH': ('06198', 8.305), '601899.SH': ('02899', 24.64),
+                    '603993.SH': ('03993', 11.26), '600026.SH': ('01138', 14.75),
+                    '601211.SH': ('02611', 11.53)}
+        rows = {row[0]: row for row in self.rows}
+        for code, (hk_code, hk_price) in expected.items():
+            row = rows[code]
+            stock = self.stocks[code]
+            self.assertEqual((row[2], row[6]), (hk_code, hk_price))
+            self.assertEqual(row[4], self.model['asof'])
+            self.assertAlmostEqual(row[9], row[5]/(hk_price*row[7])-1)
+            self.assertAlmostEqual(stock['ah_spread'], row[9])
+            self.assertEqual(stock['ah_bonus'], row[15])
+            self.assertEqual(row[15], 0)
+
+    def test_partial_collection_keeps_existing_pairs(self):
+        import cross_listing as cross
+        from unittest.mock import patch
+        model = {
+            'asof': '2026-12-21',
+            'stocks': [{'code': '600026.SH', 'name': '中远海能'},
+                       {'code': '601600.SH', 'name': '中国铝业'}],
+            'history': [['601600.SH', '中国铝业', '2026-11-30', 7.0],
+                        ['601600.SH', '中国铝业', '2026-12-21', 7.73]],
+        }
+        old = ['600026.SH', '01138', '中远海能', '中远海能', '2026-12-21', '16.49', '14.75', '0.85618']
+        def quote(url, params):
+            if url.startswith(cross.FX):
+                return {'rates': {'2026-11-30': {'CNY': .86}, '2026-12-21': {'CNY': .85}}}
+            interval = params['param'].split(',')[1]
+            date, close = ('2026-11-30', 5.8) if interval == 'month' else ('2026-12-21', 5.935)
+            return {'data': {'hk02600': {interval: [[date, 5.8, close, 6, 5, 100]],
+                                        'qt': {'hk02600': ['', '中国铝业']}}}}
+        with TemporaryDirectory() as folder:
+            path = Path(folder)/'pairs.csv'
+            with path.open('w', encoding='utf-8-sig', newline='') as handle:
+                writer = csv.writer(handle)
+                writer.writerow(('A代码','港股代码','A简称','港股简称','日期','A股元','港股港元','元每港元'))
+                writer.writerow(old)
+            with patch.object(cross, 'FILE', path), patch.object(cross, 'PAIRS', {'600026': '01138', '601600': '02600'}), patch.object(cross, 'request', side_effect=quote):
+                cross.collect(model, ['601600'])
+            with path.open(encoding='utf-8-sig', newline='') as handle:
+                rows = list(csv.reader(handle))[1:]
+            self.assertEqual(rows[0], old)
+            self.assertEqual(len(rows), 3)
+            self.assertEqual(rows[-1][4:], ['2026-12-21', '7.73', '5.935', '0.85618'])
 
     def test_bonus_only_when_below_central(self):
         discounted = [r for r in self.rows if r[9] <= -0.03]

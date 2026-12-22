@@ -14,7 +14,7 @@ from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
-from statistics import mean
+from statistics import mean, median
 
 
 DATA = Path(__file__).resolve().parents[1] / '数据'
@@ -31,6 +31,7 @@ PAIRS = dict(item.split('/') for item in """
 003816/01816 600011/00902 600875/01072 601919/01919 600941/00941 601728/00728
 600036/03968 601288/01288 601328/03328 601398/01398 601658/01658 601939/00939
 601988/03988 601998/00998 600600/00168 603288/03288 605499/09980 600377/00177
+601600/02600 601717/00564 601298/06198 601899/02899 603993/03993 600026/01138 601211/02611
 """.split())
 DEFAULT_AH_POLICY = {
     'enabled': True,
@@ -79,14 +80,26 @@ def bonus(spread, below_central=False, policy=None):
     return 0.0
 
 
-def collect(model):
+def collect(model, codes=None):
+    """Refresh all pairs, or replace the specified A-share pairs atomically."""
     asof = model['asof']
     end = date.fromisoformat(asof).replace(day=1) - timedelta(days=1)
-    fx = request(f'{FX}/2016-01-01..{asof}', {'base': 'HKD', 'symbols': 'CNY'})['rates']
     domestic = {(r[0], r[2]): r[3] for r in model['history']}
     expected = {s['code'] for s in model['stocks'] if s['code'][:6] in PAIRS}
     if len(expected) != len(PAIRS):
         raise ValueError(f'两地配对缺少研究池公司：预期 {len(PAIRS)} 对，实际 {len(expected)} 对')
+    selected = expected if codes is None else {code for code in expected if code[:6] in codes}
+    if not selected or codes is not None and {code[:6] for code in selected} != set(codes):
+        raise ValueError('存在无效或未登记的 A 股配对代码')
+    existing = []
+    if codes is not None and FILE.exists():
+        with FILE.open(encoding='utf-8-sig', newline='') as handle:
+            existing = list(csv.reader(handle))[1:]
+    fx = request(f'{FX}/2016-01-01..{asof}', {'base': 'HKD', 'symbols': 'CNY'})['rates']
+    # A date already in the published CSV keeps its shared currency conversion.
+    for row in existing:
+        fx[row[4]] = {'CNY': float(row[7])}
+
     def one(stock):
         code = stock['code']
         symbol = 'hk' + PAIRS[code[:6]]
@@ -101,20 +114,29 @@ def collect(model):
                                  day, a, float(q[2]), fx[day]['CNY']))
         return rows
     with ThreadPoolExecutor(max_workers=5) as pool:
-        groups = list(pool.map(one, [s for s in model['stocks'] if s['code'][:6] in PAIRS]))
+        groups = list(pool.map(one, [s for s in model['stocks'] if s['code'] in selected]))
     # Keep the previous complete snapshot if a provider changes its schema.
-    if len(groups) != len(expected) or any(not group for group in groups):
+    if len(groups) != len(selected) or any(not group for group in groups):
         raise ValueError('行情表不完整：存在空配对')
     if any(not any(row[4] == asof for row in group) for group in groups):
         raise ValueError(f'行情表不完整：并非每对都有 {asof} 收盘')
     if any(len({row[4] for row in group}) != len(group) for group in groups):
         raise ValueError('行情表存在重复日期')
+    by_code = defaultdict(list)
+    for row in existing:
+        if row[0] in expected - selected:
+            by_code[row[0]].append(row)
+    for group in groups:
+        by_code[group[0][0]] = group
+    if set(by_code) != expected or any(sum(row[4] == asof for row in rows) != 1 for rows in by_code.values()):
+        raise ValueError('合并后的行情未覆盖所有配对的基准日收盘')
     tmp = FILE.with_suffix('.tmp')
     with tmp.open('w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f)
         w.writerow(('A代码','港股代码','A简称','港股简称','日期','A股元','港股港元','元每港元'))
-        for group in groups:
-            w.writerows(group)
+        for stock in model['stocks']:
+            if stock['code'] in by_code:
+                w.writerows(sorted(by_code[stock['code']], key=lambda row: row[4]))
     tmp.replace(FILE)
 
 
@@ -166,11 +188,13 @@ def snapshot(model):
                     '折价且低于中性价' if below else '折价但已达中性价')
         elif row[9] <= 0.03:
             flag = 'A股平价区间'
-        row.extend([len(past), percentile, flag, tier(row[9]), bonus(row[9], below)])
+        if len(past) < 12:
+            flag += '（历史样本不足）'
+        row.extend([len(past), percentile, flag, tier(row[9]), bonus(row[9], below, model.get('ah_policy'))])
     return sorted(result, key=lambda row: row[9])
 
 
-def history_check():
+def history_statistics(discount_threshold=-0.03):
     with (DATA / '三年价格回测.csv').open(encoding='utf-8-sig') as f:
         outcomes = {(r['代码'],r['起点']):r for r in csv.DictReader(f)}
     by_track = defaultdict(list)
@@ -185,21 +209,40 @@ def history_check():
         o = outcomes[key]
         ret = float(o['实际折合起点元']) / float(o['起点价']) - 1
         others = [v for c,v in by_track[o['赛道'],r['日期']] if c != key[0]]
-        counts[spread < 0].append((key[0],ret,ret - mean(others) if others else None))
+        counts[spread <= discount_threshold].append((key[0],ret,ret - mean(others) if others else None))
+    summary = []
     for discount, group in sorted(counts.items()):
         relative = [x[2] for x in group if x[2] is not None]
-        print('折价' if discount else '平价或溢价',len(group),'公司季',len(set(x[0] for x in group)),
-              '家公司；三年平均回报',f'{mean(x[1] for x in group):.2%}',
-              '同赛道同日同业可比笔数',len(relative),'平均超额',f'{mean(relative):.2%}' if relative else '—')
+        returns = [x[1] for x in group]
+        summary.append(dict(discount=discount, samples=len(group),
+                            companies=len({x[0] for x in group}),
+                            mean_return=mean(returns), median_return=median(returns),
+                            relative_samples=len(relative),
+                            mean_relative=mean(relative) if relative else None,
+                            median_relative=median(relative) if relative else None,
+                            relative_win=mean(x>0 for x in relative) if relative else None))
+    return summary
+
+
+def history_check():
+    for group in history_statistics():
+        print('折价（≤−3%）' if group['discount'] else '非折价',
+              group['samples'], '公司季；', group['companies'], '家公司；三年平均回报',
+              f"{group['mean_return']:.2%}", '中位回报', f"{group['median_return']:.2%}",
+              '同赛道同日可比笔数', group['relative_samples'],
+              '平均超额', f"{group['mean_relative']:.2%}" if group['mean_relative'] is not None else '—')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fetch', action='store_true')
+    parser.add_argument('--codes', nargs='+', help='仅刷新指定六位 A 股代码的配对，保留其他配对行情')
     args = parser.parse_args()
+    if args.codes and not args.fetch:
+        parser.error('--codes 需要与 --fetch 一起使用')
     model = json.loads((DATA/'model.json').read_text('utf8'))
     if args.fetch:
-        collect(model)
+        collect(model, args.codes)
     rows = snapshot(model)
     print(model['asof'],len(rows),'对，其中折价(<=-3%)',sum(r[9]<=-0.03 for r in rows),
           '深度折价(<=-5%)',sum(r[9]<=-0.05 for r in rows))

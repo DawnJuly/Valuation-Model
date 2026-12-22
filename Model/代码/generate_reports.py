@@ -347,17 +347,27 @@ def ah_section():
         if row[15]:
             stock=by_code.get(row[0])
             bonuses.append(f'{stock["name"] if stock else row[1]} +{row[15]:.0f}')
-    shown=[row for row in rows if row[9]<=-0.03 or row[15]>0]
+    shown=rows
+    from cross_listing import history_statistics
+    covered = sum(row[11] >= 12 for row in rows)
     lines=['## A/H 折价与相对价值加分','',
-        '同一发行人的 A/H 价差只用于判断 A 股相对 H 股的收敛，不构成 A 股绝对收益信号。2022–2025 年样本中，折价组（≤−3%）的 A 股三年后复权总收益均值 31.75%，低于非折价组 38.86%；24 个月为 21.77% 对 26.93%，12 个月为 5.69% 对 11.75%。同口径 A 价对 H 价三年为 +13.19 个百分点、22/26 笔为正；期间 H 价 −5.71%、A 价 +7.48%，收敛主要来自 H 股跑输。因此不对折价整体加分。','',
-        f'当前 {len(rows)} 对：{counts}。仅当折价≤−3% 且 A 股收盘低于含龙头溢价的中性价时，按幅度加 1 分（−5%＜折价≤−3%）或 2 分（≤−5%），上限 2 分；计入最终得分，统一执行 {SELECTION["min_score"]} 分门槛。A 股已高于中性价时不加分。当前加分：'+('、'.join(bonuses) if bonuses else '无')+'。','']
+        'A/H 价差衡量同一发行人的两地收盘价格差异。当前持有期检验按起点同日价差≤−3% 与其他样本分组，使用已有三年后复权收益，不用 H 股纯价格推断 H 股总收益。','',
+        f'当前 {len(rows)} 对：{counts}。其中 {covered} 对至少有12个近三年同日历史月样本。仅当折价≤−3% 且 A 股收盘低于含龙头溢价的中性价时，按幅度加 1 分（−5%＜折价≤−3%）或 2 分（≤−5%），上限 2 分；计入最终得分，统一执行 {SELECTION["min_score"]} 分门槛。A 股已高于中性价时不加分。当前加分：'+('、'.join(bonuses) if bonuses else '无')+'。','']
     if shown:
-        table(['公司','A股收盘 元','H股收盘 港元','H股折合人民币 元','A/H 折价','三年分位','含溢价中性价 元','收盘低于中性价','档位','A/H 加分'],
-              ([small(by_code[row[0]]) if row[0] in by_code else row[1],n(row[5]),n(row[6]),n(row[8]),p(row[9],2),
+        table(['公司','H股代码','A股收盘 元','H股收盘 港元','H股折合人民币 元','A/H 折溢价','近三年样本月数','三年分位','含溢价中性价 元','收盘低于中性价','档位','A/H 加分'],
+              ([small(by_code[row[0]]) if row[0] in by_code else row[1],row[2],n(row[5]),n(row[6],3),n(row[8]),p(row[9],2),row[11],
                 p(row[12]) if row[12] is not None else '—',n(row[10]),
                 '是' if row[10] is not None and row[5]<row[10] else '否',row[14],
                 f'+{row[15]:.0f}' if row[15] else '—'] for row in shown),lines)
-    lines.extend(['同业超额并不稳健：季度折价组相对同赛道同起点对照平均 +4.26 个百分点，但中位 −7.03、胜率 40%；剔除 2016–17 年后为 −8.93 个百分点。已到期 26 笔折价中 4 笔未跑赢，全部来自招商银行。港股收盘与汇率晚于 A 股收盘，只用于收盘后研究。详见 '+local('A/H 折价研究',(RESEARCH/'A-H折价研究.md').as_posix())+'。',''])
+    study=history_statistics()
+    if study:
+        lines.extend(['','已到期三年历史样本（以同日起点精确匹配）：',''])
+        table(['分组','公司季','公司数','A股平均收益','A股中位收益','同业可比笔数','平均超额','中位超额','超额胜率'],
+              (['折价（≤−3%）' if item['discount'] else '非折价',
+                item['samples'],item['companies'],p(item['mean_return'],2),p(item['median_return'],2),
+                item['relative_samples'],p(item['mean_relative'],2),p(item['median_relative'],2),
+                p(item['relative_win'],1)] for item in study),lines)
+    lines.extend(['样本受到当前研究池筛选、重叠持有期及可获取行情的影响。港股收盘与汇率晚于 A 股收盘，只用于收盘后研究。详见 '+local('A/H 折价研究',(RESEARCH/'A-H折价研究.md').as_posix())+'。',''])
     return lines
 
 def forecast_section():

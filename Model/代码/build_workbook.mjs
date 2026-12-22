@@ -28,7 +28,7 @@ order.push("权重","行业周期展望","公司周期评分","公司护城河�
 const sheets=new Map(order.map(name=>[name,wb.worksheets.add(name)]));
 const ink = "#17354A", blue = "#1667AE", faint = "#EAF0F4", input = "#E8F3FF";
 const rowsStart = 8;
-const format = {money: '#,##0.00;(#,##0.00);0.00', num:'0.00;(0.00);0.00', pct:'0.0%;(0.0%);0.0%', pct2:'0.00%;(0.00%);0.00%', integer:'0', wide:'0.0'};
+const format = {money: '#,##0.00;(#,##0.00);0.00', num:'0.00;(0.00);0.00', pct:'0.0%;(0.0%);0.0%', pct2:'0.00%;(0.00%);0.00%', price3:'0.000', fx5:'0.00000', integer:'0', wide:'0.0'};
 const col = index => {
   let n=index+1, result="";
   while(n>0){n--; result=String.fromCharCode(65+n%26)+result; n=Math.floor(n/26);}
@@ -1232,7 +1232,7 @@ if(data.cross_listing?.length){
     "中性价取含龙头溢价的中性价。仅当折价≥3%且A股收盘低于中性价时加 +1/+2 分（上限 +2），计入最终得分和入选判断；A/H折价只预测相对收敛，不保证A股绝对收益。"
   ],[
     ["a","A股代码",110],["name","公司",105],["hk","港股代码",90],["hkName","港股简称",135],["date","交易日期",110],
-    ["aClose","A股收盘 元",110,"money"],["hkClose","港股收盘 港元",120,"money"],["fx","人民币/港元",125],
+    ["aClose","A股收盘 元",110,"money"],["hkClose","港股收盘 港元",120,"price3"],["fx","人民币/港元",125,"fx5"],
     ["converted","港股折合人民币",140,"money"],["spread","A股折溢价",110,"pct2"],["central","中性价 元",110,"money"],
     ["count","近三年观测月数",130,"integer"],["pct","自身历史分位",125,"pct"],["review","研究提示",175],
     ["tier","A/H档位",100],["bonus","相对价值加分",110,"num"]
