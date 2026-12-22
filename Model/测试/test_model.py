@@ -639,7 +639,7 @@ class ForecastTest(unittest.TestCase):
             self.assertIsNotNone(stock['val_central_final'], stock['code'])
             self.assertIsNotNone(stock['fair_plo'], stock['code'])
             self.assertIsNotNone(stock['fair_phi'], stock['code'])
-        self.assertEqual(sum(s['selected'] for s in data['stocks']), 38)
+        self.assertEqual(sum(s['selected'] for s in data['stocks']), 51)
         # A far-above-model market price only lowers the score and sets a warning.
         for code in ('000831.SZ',):
             stock = by_code[code]
@@ -961,15 +961,35 @@ class CurrentSnapshotTest(unittest.TestCase):
         end = '2026-12-21'
         event = dict(kind='回购注销', confirmed=True, url='source', published=end, date='2026-06-21',
                      market_buyback=True, cancelled=100, before=10000)
-        self.assertEqual(capital_adjustments([event,event],end), ({},4))
+        self.assertEqual(capital_adjustments([event,event],end), ({},1))
         for changes in (dict(date='2026-06-20'), dict(date=None), dict(market_buyback=False),
                         dict(cancelled=99), dict(confirmed=False), dict(url=''), dict(published='2026-12-22')):
             self.assertEqual(capital_adjustments([dict(event,**changes)],end), ({},0))
         pledge=dict(event,kind='质押',date='2025-12-21')
         risks=[pledge,pledge,dict(pledge,kind='司法拍卖'),dict(pledge,kind='流通增加',date='2025-12-20')]
-        self.assertEqual(capital_adjustments(risks,end), ({'质押':2,'司法拍卖':4},0))
-        self.assertEqual(capital_adjustments([dict(pledge,clearly_positive=True)],end), ({'质押':2},0))
+        self.assertEqual(capital_adjustments(risks,end), ({'质押':.5,'司法拍卖':2},0))
+        self.assertEqual(capital_adjustments([dict(pledge,clearly_positive=True)],end), ({'质押':.5},0))
         self.assertEqual(capital_adjustments([dict(pledge,clearly_positive=True,reason='核实依据')],end), ({},0))
+
+    def test_graded_risk_boundaries(self):
+        from refresh_prices import capital_adjustments, governance_score
+        end = '2026-12-21'
+        e = dict(confirmed=True, published=end, date=end, url='source', kind='发行或转股')
+        for size, expected in [(.01,.5),(.5,1),(2,2),(5,4),(10,6)]:
+            issued = dict(e, ratio_pct=size)
+            points,_ = capital_adjustments([issued,issued],end)
+            self.assertEqual(points['发行或转股'],expected)
+        buy = dict(e,kind='回购注销',cancelled=300,before=10000,market_buyback=True)
+        for price,expected in [(8,5),(10,4),(11,3)]:
+            self.assertEqual(capital_adjustments([dict(buy,average_price=price)],end,central=10)[1],expected)
+        s = dict(sector='电力',asset=100,liab=60,bond_risk=True,disclosure_risk=True,
+                 capital_events=[dict(e,ratio_pct=12),dict(e,kind='质押',ratio_pct=3)],
+                 risk_inputs=dict(bond_yi=9,material=True))
+        governance_score(s,self.model['risk_settings'],end)
+        self.assertEqual((s['ordinary_raw'],s['conduct_penalty']),(11,8))
+        s['risk_inputs']['debt_distress']=dict(points=6,url='source',reason='偿债事项')
+        governance_score(s,self.model['risk_settings'],end)
+        self.assertEqual((s['bond_penalty'],s['conduct_penalty']),(0,14))
 
     def test_selection_for_every_company(self):
         stocks = self.model['stocks']
@@ -978,7 +998,12 @@ class CurrentSnapshotTest(unittest.TestCase):
             n = sum(t['sector']==s['sector'] for t in stocks)
             quota = 3 if n<=6 else min(5,(n+1)//2)
             self.assertEqual(s['selected'],s['rank']<=quota and s['score']>=60,s['code'])
-            self.assertEqual(s['bond_penalty'], 4 if s['bond_risk'] and s['sector']!='银行' else 0,s['name'])
+            self.assertEqual(s['ordinary_penalty'], min(6,s['equity_penalty']+s['bond_penalty']+s['reduction_penalty']))
+            self.assertAlmostEqual(s['conduct_penalty'],s['ordinary_penalty']+s['disclosure_penalty']+s['distress_penalty'])
+            if s['bond_risk'] and s['sector']!='银行':
+                self.assertTrue(.5 <= s['bond_penalty'] <= 3)
+            else:
+                self.assertEqual(s['bond_penalty'],0)
         self.assertTrue(next(s for s in stocks if s['name']=='海尔智家')['selected'])
 
     def test_final_score_determines_rank_and_selection(self):
@@ -996,15 +1021,15 @@ class CurrentSnapshotTest(unittest.TestCase):
         self.assertEqual(self.stocks['300750.SZ']['ah_bonus'], 2.0)
         self.assertEqual(self.stocks['600036.SH']['ah_bonus'], 1.0)
         self.assertEqual(self.stocks['603259.SH']['ah_bonus'], 0.0)
-        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 38)
+        self.assertEqual(sum(s['selected'] for s in self.model['stocks']), 51)
         self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and s['code'] in {
             '002463.SZ', '002916.SZ', '002938.SZ', '600183.SH', '002384.SZ', '300476.SZ', '002636.SZ',
             '600584.SH', '002156.SZ', '002185.SZ', '600176.SH', '002080.SZ', '605589.SH', '300014.SZ'}},
-            set())
+            {'002463.SZ','002916.SZ','600183.SH'})
         for code in ('600026.SH', '600428.SH'):
             self.assertFalse(self.stocks[code]['val_partial'])
             self.assertIsNotNone(self.stocks[code]['val_central_final'])
-        self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and (s.get('forecast_inputs') or {}).get('method') in ('ev_ebitda', 'normalized_pe', 'book_nav', 'sotp_core_investments')}, {'600160.SH', '600428.SH', '600018.SH'})
+        self.assertEqual({s['code'] for s in self.model['stocks'] if s['selected'] and (s.get('forecast_inputs') or {}).get('method') in ('ev_ebitda', 'normalized_pe', 'book_nav', 'sotp_core_investments')}, {'600160.SH','600875.SH','600026.SH', '600428.SH', '600018.SH'})
         self.assertEqual(self.model['selection']['min_score'], 60)
 
 
@@ -1108,8 +1133,8 @@ class SegmentValuationTest(unittest.TestCase):
         self.assertEqual(len(self.model['stocks']), 118)
         self.assertEqual(len(self.model['sectors']), 30)
         self.assertEqual(len(self.model['leaders']), 57)
-        self.assertEqual(self.model['risk_settings']['bond_penalty'], 4)
-        self.assertEqual(self.model['risk_settings']['reduction_penalty'], 4)
+        self.assertEqual(self.model['risk_settings']['bond_penalty'], 3)
+        self.assertEqual(self.model['risk_settings']['reduction_penalty'], 5)
         self.assertEqual(self.model['risk_settings']['disclosure_penalty'], 2)
         book = load_workbook(WORKBOOK, data_only=True)
         try:
@@ -1141,17 +1166,17 @@ class SegmentValuationTest(unittest.TestCase):
             self.assertIn('full_rank', stock)
             if stock['selected']:
                 self.assertIn('global_rank', stock)
-        expected_penalties = {'002463.SZ': 6, '002916.SZ': 4, '002938.SZ': 6, '600183.SH': 10,
-                              '002384.SZ': 6.43413918462481,
-                              '300476.SZ': 10, '002636.SZ': 6, '605589.SH': 12, '300014.SZ': 14}
+        expected_penalties = {'002463.SZ': 1.5, '002916.SZ': 2, '002938.SZ': 3.25, '600183.SH': 5,
+                              '002384.SZ': 5.43413918462481,
+                              '300476.SZ': 6, '002636.SZ': 2, '605589.SH': 4.25, '300014.SZ': 10}
         for code, penalty in expected_penalties.items():
             self.assertAlmostEqual(by_code[code]['penalty'], penalty, places=8, msg=code)
         for code in ('600584.SH', '002156.SZ', '002185.SZ', '600176.SH'):
-            self.assertGreaterEqual(by_code[code]['penalty'], 6, code)
-        self.assertEqual({code for code in codes if by_code[code]['selected']}, set())
+            self.assertGreaterEqual(by_code[code]['penalty'], 5, code)
+        self.assertEqual({code for code in codes if by_code[code]['selected']}, {'002463.SZ','002916.SZ','600183.SH'})
         self.assertEqual({code for code in codes if by_code[code].get('forecast_inputs', {}).get('primary_engine') == 'ev_ebitda'},
                          {'002384.SZ', '600584.SH', '002156.SZ', '002185.SZ'})
-        self.assertAlmostEqual(by_code['600183.SH']['eligibility_score'], 55.78591137832521, places=6)
+        self.assertAlmostEqual(by_code['600183.SH']['eligibility_score'], 60.78591137832521, places=6)
         self.assertIn('广新集团', by_code['600183.SH']['risk_note'])
         self.assertIn('警示函', by_code['300014.SZ']['risk_note'])
 

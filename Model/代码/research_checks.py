@@ -121,6 +121,7 @@ def required(stock, data):
 
 
 def reports(data, emit, status):
+    from refresh_prices import exposure_pct
     stocks = data['stocks']
     risk = json.loads((DATA/'公司治理风险核查.json').read_text('utf8'))
     if data['asof'] != risk['asof']:
@@ -132,12 +133,12 @@ def reports(data, emit, status):
         f"筛出 {sum(sum(x['candidates'].values()) for x in firms.values())} 份发债、减持及披露候选原文，另核对股权操作公告和定期报告。"
         f"发债 {counts['bond']} 家，其中银行豁免 {sum(s['bond_risk'] and s['sector']=='银行' for s in stocks)} 家。高位减持 {counts['reduction']} 家，披露质量 {counts['disclosure']} 家，重大会计事项 {counts['accounting']} 家。股权扣分 {sum(s['equity_penalty']>0 for s in stocks)} 家，回购注销加分 {sum(s['buyback_bonus']>0 for s in stocks)} 家。各项可重叠。",'',
         '见[公告原文索引](../数据/治理公告索引.csv)及[逐项证据与阈值](../数据/公司治理风险核查.json)。披露筛查从2024年起，保留已查实的历史事项。债券与减持窗口从2025年12月21日起。标题筛查涵盖更正、警示、监管、处罚、融资券、票据、公司债、减持结果和权益变动。候选原文已提取文本，扣分事项按证据判断。仅在银行间市场披露的发行、未单独公告的交易或非标准标题可能遗漏。','',
-        '发债按已实施的融资计 4 分，同一公司年内只扣一次，银行豁免。注册额度、股东发债和无母公司责任的子公司融资排除。普通债计融资风险，不能据此认定已稀释股权。另核对半年报债券明细。','',
-        '高位减持扣 4 分，无金额或股数下限。核实重要股东及董监高成交价，对照交易起点前一年新浪未复权收盘价第 80 百分位。部分依据持股变化及区间价格推断，证据较弱。只公告计划、跨期无法确认成交、仅解除质押均不扣。','',
-        '近一年发行或转股扣 4 分，解禁、库存股出售或交付等流通增加扣 2 分，质押扣 2 分，司法拍卖扣 4 分。质押反映潜在处置风险，核对办理、展期或同一股东跨报告期质押增加。仅有余额不认定为年内发生。每类只扣一次，中性照扣，明确利好需记录依据。未发现可确认的司法拍卖。','',
-        '近半年单次市场回购实际注销达到注销前总股本 1% 加 4 分，最多一次。仅回购、拟注销、激励股回收不加分。下表股权事项列代表性原文，优先用实施日，未精确到日时以已确认发生在窗口内的报告或公告日期标识。候选数仅统计原有发债、减持、披露三项。','',
-        '披露更正计2分，重大会计问题计8分并与盈利压力取较高。零扣分只表示证据未达阈值。候选数量按发债、减持、披露排列，未计分的关注项不代表公司财报存在重大差错。','',
-        '|公司|索引数|候选数|核实事项与原文|治理扣分（含股权）|股权扣分|回购加分|','|---|---:|---|---|---:|---:|---:|']
+        '银行普通发债豁免。非银行按近一年已核实发行规模相对净资产分档。金额可能只是下限，未扣到期偿还。缺同口径金额时暂扣1分。普通债反映融资压力。','',
+        '高位减持按比例扣 0.5 至 5 分，无金额或股数下限。核实重要股东及董监高成交价，对照交易起点前一年新浪未复权收盘价第 80 百分位。部分依据持股变化及区间价格推断，证据较弱。只公告计划、跨期无法确认成交、仅解除质押均不扣。','',
+        '发行或转股、解禁及库存股释放、质押、司法拍卖按代表性证据相对股本分档。同类取最高档，与发债、高位减持合计最多扣6分。中性照扣，明确利好须记录依据。未核实司法拍卖。详见[分档表](../说明/模型说明.md)。','',
+        '近半年单次市场回购实际注销达到注销前总股本 1% 才按规模及均价加 1 至 5 分，最多一次。仅回购、拟注销、激励股回收不加分。下表股权事项列代表性原文，优先用实施日，未精确到日时以已确认发生在窗口内的报告或公告日期标识。候选数仅统计原有发债、减持、披露三项。','',
+        '披露更正计1至2分，严重偿债事项凭独立证据计4至8分，重大会计问题计8分并与盈利压力取较高。零扣分只表示证据未达阈值。候选数量按发债、减持、披露排列，未计分的关注项不代表公司财报存在重大差错。','',
+        '|公司|索引数|候选数|核实事项与原文|发债|减持|股权原值|普通封顶后|披露|偿债|治理合计|回购加分|','|---|---:|---|---|---:|---:|---:|---:|---:|---:|---:|---:|']
     for s in stocks:
         x = firms[s['code']]
         flags = []
@@ -151,10 +152,24 @@ def reports(data, emit, status):
             flags.append(tag+' '+e['note']+' '+refs)
         for event in s['capital_events']:
             comparison = f" [对比原文]({event['comparison_url']})" if event.get('comparison_url') else ''
+            pct = exposure_pct(event,s['shares'])
+            if pct is not None:
+                comparison += f'（基准股本占比 {pct:.5g}%）'
+            if event.get('average_price'):
+                comparison += f" 均价 {event['average_price']:.2f} 元，中性价 {s['val_central_final']:.2f} 元"
+                if event.get('price_url'):
+                    comparison += f" [成交依据]({event['price_url']})"
             flags.append(f"{event.get('date',event['published'])} [{event['kind']}]({event['url']}) {event.get('note',event['title'])}{comparison}")
         n = '/'.join(str(x['candidates'].get(k,0)) for k in ('发债','减持','披露'))
+        inputs = s['risk_inputs']
+        if s['bond_penalty']:
+            amount = inputs['bond_yi']
+            flags.append(f"发债核实口径 {amount:g} 亿元，占净资产 {100*amount/(s['asset']-s['liab']):.2f}%" if amount and s['asset']>s['liab'] else '缺可比融资比例，暂扣1分')
+        if inputs['sold_pct']:
+            flags.append(f"高位减持计分比例 {inputs['sold_pct']:.5g}%")
         detail = '；'.join(flags) or '未确认触发'
-        rows.append(f"|{s['name']} {s['code']}|{x['screened']}|{n}|{detail}|{s['conduct_penalty']}|{s['equity_penalty']}|{s['buyback_bonus']}|")
+        points = '|'.join(f'{s[k]:g}' for k in ('bond_penalty','reduction_penalty','equity_penalty','ordinary_penalty','disclosure_penalty','distress_penalty','conduct_penalty','buyback_bonus'))
+        rows.append(f"|{s['name']} {s['code']}|{x['screened']}|{n}|{detail}|{points}|")
     rows.extend(['','## 最终得分与入选核对','',
         '基础分加十年、A/H 和回购加分，再减总扣分。总扣分包含治理扣分和会计差错与盈利压力两者中的较高值。按未舍入结果执行最低分和行业名额。','',
         '|公司|行业|行业名次|基础分|十年|A/H|回购|总扣分|最终得分|入选状态|','|---|---|---:|---:|---:|---:|---:|---:|---:|---|'])

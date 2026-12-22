@@ -142,7 +142,7 @@ const rankedColumns=new Map(rankingColumns.map(col=>[col[0],col]));
 const sectorViewCols=[
   ...['sector','code','name','rank','full_rank','score'].map(k=>rankedColumns.get(k)),
   ['score_base','基础分',82,'num'],rankedColumns.get('bonus'),['ah_bonus','A/H 加分',90,'num'],
-  ['buyback_bonus','回购注销加分',106,'num'],rankedColumns.get('penalty'),['equity_penalty','其中股权扣分',108,'num'],
+  ['buyback_bonus','回购注销加分',106,'num'],rankedColumns.get('penalty'),['equity_penalty','股权扣分原值',108,'num'],
   ['risk_note','扣分依据',230],['selection_reason','入选状态',113],
   ...['price','fair_plo','fair_phi','price_status','fair_gap','pe','pb','div_yield'].map(k=>rankedColumns.get(k)),
   ...factorColumns,rankedColumns.get('coverage'),
@@ -154,7 +154,7 @@ const sectorViewCols=[
   ...Array.from({length:extras},(_,i)=>['extra'+i,'扩展因子 '+(i+1),120,'wide'])
 ];
 const sectorView=page("行业排名",Object.keys(sectors).length + " 个行业的公司优先级",[
-  "按行业和综合分排列。最终得分＝基础分＋十年加分＋A/H 加分＋回购注销加分－风险扣分。股权扣分已包含在风险扣分中。价格中值余量不计分。扩展因子 1–8 默认权重为 0、数值为空，对应列已隐藏；在「权重」表填入非零权重后启用，取消隐藏可查看。亏损、上市不足或基期为负时对应指标留空。"
+  "按行业和综合分排列。最终得分＝基础分＋十年加分＋A/H 加分＋回购注销加分－风险扣分。普通发债、减持及股权扣分原值合并封顶6分。价格中值余量不计分。扩展因子 1–8 默认权重为 0、数值为空，对应列已隐藏；在「权重」表填入非零权重后启用，取消隐藏可查看。亏损、上市不足或基期为负时对应指标留空。"
 ],sectorViewCols,last,{freeze:3});
 sectionBands(sectorView,[["排名与入选",14],["估值与收益",8],["因子得分",factorColumns.length+1],
   ["历史估值样本",11],["扩展因子",extras]]);
@@ -204,13 +204,13 @@ box(weights,40,1,4,3).values=[
 rule(editable(weights,40,2,3,1),"whole",0,20);
 rule(editable(weights,43,2,1,1),"decimal",-1,0);
 box(weights,43,2,1,1).setNumberFormat(format.pct);
-put(weights,44,1,"近一年发债扣分");
+put(weights,44,1,"发债扣分上限");
 put(weights,44,2,data.risk_settings.bond_penalty??0);
-put(weights,44,3,"近一年已发债按公司扣一次，银行豁免。股权扣分和半年内单次回购注销达 1% 的加分见财务指标。");
-put(weights,45,1,"近一年高位减持扣分");
+put(weights,44,3,"按融资规模分档，银行豁免。发债、减持及普通股权事项合计最多扣6分。");
+put(weights,45,1,"高位减持扣分上限");
 put(weights,45,2,data.risk_settings.reduction_penalty??0);
-put(weights,45,3,"控股股东、实控人、董监高或持股5%以上股东减持且价格处于高位区间时另行扣分。");
-put(weights,46,1,"披露数据更正／业绩预告修正扣分");
+put(weights,45,3,"按核实的高位成交占股本比例分档。调整上限按比例缩放，依据栏列示默认分值。");
+put(weights,46,1,"披露数据更正／业绩预告修正扣分上限");
 put(weights,46,2,data.risk_settings.disclosure_penalty??0);
 put(weights,46,3,"年报数据统计错误、公告数字重大笔误、业绩预告修正等低中度披露质量问题，低于会计差错重述的扣分。");
 rule(editable(weights,44,2,3,1),"whole",0,20);
@@ -557,6 +557,8 @@ const metricFields = [
  ['worst_period','最低增速报告期',130],['correction','已核实会计更正',126],
  ['correction_note','会计更正说明',330],['correction_url','会计更正公告',345],['bank_url','银行监管指标公告',345],
  ['disclosure_risk','披露数据更正／预告修正风险',172],['bond_risk','近一年发债风险',138],['reduction_risk','近一年高位减持风险',156],
+ ['bond_factor','发债扣分系数',112,'pct'],['reduction_factor','减持扣分系数',112,'pct'],
+ ['disclosure_factor','披露扣分系数',112,'pct'],['distress_penalty','严重偿债扣分',112,'num'],
  ['equity_penalty','股权事项扣分',112,'num'],['buyback_bonus','回购注销加分',112,'num'],
  ['risk_event_note','治理与股权事项',330],['risk_event_url','相关公告',345],
  ['f2_group_solvency','上市主体综合偿付率',142,'pct'],['f2_group_entity','上市主体名称',142],
@@ -569,7 +571,7 @@ const financeSections=[
   ['公司',['sector','code','name','period']],
   ['近三年盈利与现金流',['adj','parent','roe','roe3','adj3annual','annual2','annual1','annual0','fcf3','cfo3pct','ytd_cagr2','q_yoy']],
   ...data.audit_revision?[['现金归属与分红覆盖',['cash_net_ttm','cash_parent_share','cash_share_basis','payout_proxy','payout_flag']]]:[],
-  ['风险与长期记录',['worst_drop','worst_period','correction','years10','profitable10','correction_note','correction_url','disclosure_risk','bond_risk','reduction_risk','equity_penalty','buyback_bonus','risk_event_note','risk_event_url']],
+  ['风险与长期记录',['worst_drop','worst_period','correction','years10','profitable10','correction_note','correction_url','disclosure_risk','bond_risk','reduction_risk','bond_factor','reduction_factor','disclosure_factor','distress_penalty','equity_penalty','buyback_bonus','risk_event_note','risk_event_url']],
   ['五年辅助及估值锚',['roe5','adj5','fcf5','cfo5pct','roe_anchor','fcf_anchor','eps5','eps_anchor']],
 ];
 const firstMetrics=financeSections.flatMap(([,keys])=>keys);
@@ -1027,7 +1029,10 @@ box(rank,rowsStart,1+rk.indexOf("bonus"),stocks.length,3).formulas=stocks.map((_
   }):[];
   const shock=policy?'\'权重\'!$C$41*MAX('+shockItems.join(',')+')':"IF("+drop+",'权重'!$C$41,0)";
   const correction='IF('+correct+',\'权重\'!$C$42,0)';
-  const conduct='('+v('equity_penalty')+'+IF(AND('+v('bond_risk')+','+rcell("sector",rowsStart+i)+'<>"银行"),\'权重\'!$C$44,0)+IF('+v('reduction_risk')+',\'权重\'!$C$45,0)+IF('+v('disclosure_risk')+',\'权重\'!$C$46,0))';
+  const bond = "IF(AND("+v('bond_risk')+","+rcell("sector",rowsStart+i)+'<>"银行"),'+v('bond_factor')+"*'权重'!$C$44,0)";
+  const sale = "IF("+v('reduction_risk')+","+v('reduction_factor')+"*'权重'!$C$45,0)";
+  const disclosure = "IF("+v('disclosure_risk')+","+v('disclosure_factor')+"*'权重'!$C$46,0)";
+  const conduct = 'MIN(6,'+v('equity_penalty')+'+'+bond+'+'+sale+')+'+disclosure+'+'+v('distress_penalty');
   const baseNote=policy?'IF(AND('+correction+'>0,'+correction+'>='+shock+'),"重大会计差错，取较重项",IF('+shock+'>0,"按降幅与时间计算盈利压力",""))':
     'IF('+correct+',"已核实会计差错更正","")&IF(AND('+correct+','+drop+'),"；","")&IF('+drop+', "扣非骤降 "&'+v('worst_period')+',"")';
   const riskNote=v('risk_event_note');

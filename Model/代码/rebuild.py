@@ -137,7 +137,7 @@ def verify_snapshot(book, snapshot):
                            ('估值上限 元','fair_phi'), ('价格中值余量','fair_gap'),
                            ('近期扣非景气','factor7'), ('模型估值余量','factor6'),
                            ('现金转化／财务缓冲','factor2'), ('风险扣分','penalty'), ('十年加分','bonus'),
-                           ('A/H 加分','ah_bonus'), ('回购注销加分','buyback_bonus'), ('其中股权扣分','equity_penalty')):
+                           ('A/H 加分','ah_bonus'), ('回购注销加分','buyback_bonus'), ('股权扣分原值','equity_penalty')):
             value = ranking.cell(row, columns[label]).value
             expected = stock[key]
             assert (value in (None, '') if expected is None else

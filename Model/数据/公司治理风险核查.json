@@ -10,12 +10,12 @@
   "evidence_policy": "仅采用公司公告、监管机构文书或交易所公告；券商预测、未经证实的媒体/互动易传闻不计分。",
   "rules": {
     "accounting_correction": "正式财务报告/定期报告会计差错或重大数据更正：沿用 correction_penalty=8；2024年中报关联采购少计7.02亿元及2023年警示函计为重大财务数据问题。",
-    "disclosure_quality": "非报表重述的年报统计错误、公告金额重大笔误、业绩预告修正等低中度披露质量问题：disclosure_penalty=2。",
-    "high_level_reduction": "重要股东、董监高已实施高位减持扣4分，无规模下限。成交价对照交易起点前一年未复权收盘价第80百分位，定期报告推断另列依据。",
-    "aggregation": "同类去重，独立事项相加。会计与盈利扣分取较重项。最终得分统一用于名次和门槛。",
-    "bond": "年内发行债券扣4分，含超短融、中票、可转债和母公司无条件担保的子公司可换股债。银行发债豁免。注册、股东和无母公司责任的子公司融资不计。",
-    "equity": "实际发行或转股扣4分，解禁及库存股释放扣2分，质押扣2分，司法拍卖扣4分。中性照扣，有可核实的明确利好理由才豁免。",
-    "buyback": "半年内单次实际注销市场回购股达到注销前总股本1%加4分，限一次。"
+    "disclosure_quality": "一般更正1分，涉及监管警示、资金占用、报表指标的披露问题2分。",
+    "high_level_reduction": "重要股东及董监高高位成交按已核实减持比例分档，参照交易起点前一年收盘价第80百分位。",
+    "aggregation": "普通融资及股权合计最高6分。披露、严重偿债风险独立，重大会计差错与盈利压力取较重项。",
+    "bond": "普通非银行发债按已核实人民币规模与净资产比分档，银行豁免。严重偿债风险需独立证据。",
+    "equity": "按代表性公告股数与估值日总股本比值分档。同类取最高档，明确利好须有书面依据。",
+    "buyback": "近半年单次实际注销市场回购股份达到注销前总股本1%，按注销比例和回购均价分档。"
   },
   "companies": {
     "002463.SZ": {
@@ -28,7 +28,8 @@
         "flag": true,
         "note": "2025-11-28更正2022–2024年年度报告主要销售客户/供应商统计错误；三年供应商采购统计合计较更正前增加1.02亿元，未重述财务报表。",
         "url": "https://data.eastmoney.com/notices/detail/002463/AN202511271789433475.html",
-        "amount_yi": 1.0222
+        "amount_yi": 1.0222,
+        "material": false
       },
       "bond": {
         "flag": false,
@@ -53,7 +54,9 @@
           "title": "2026年半年度报告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-26/1225502252.PDF",
           "confirmed": true,
-          "note": "上半年行权 5,113,065 份，核对所有者权益变动表。"
+          "note": "上半年行权 5,113,065 份，核对所有者权益变动表。",
+          "shares_affected": 5113065,
+          "incentive": true
         }
       ]
     },
@@ -88,7 +91,9 @@
           "title": "2026年半年度报告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-27/1225512708.PDF",
           "confirmed": true,
-          "note": "1 月 28 日激励登记增加股本 14,425,800 股。"
+          "note": "1 月 28 日激励登记增加股本 14,425,800 股。",
+          "shares_affected": 14425800,
+          "incentive": true
         }
       ]
     },
@@ -127,7 +132,8 @@
           "title": "鹏鼎控股（深圳）股份有限公司关于2024年限制性股票激励计划第二个解除限售期解除限售股份上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-14/1225604043.PDF",
           "confirmed": true,
-          "date": "2026-10-16"
+          "date": "2026-10-16",
+          "shares_affected": 2659436
         }
       ]
     },
@@ -144,7 +150,8 @@
       "bond": {
         "flag": true,
         "note": "2 月 2 日实际发行可交换公司债券 20 亿元。广新集团另发的债券不计入公司融资。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-15/1225475783.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-15/1225475783.PDF",
+        "min_amount_yi": 20
       },
       "reduction": {
         "flag": true,
@@ -167,7 +174,8 @@
           "title": "生益科技关于2024年度限制性股票激励计划第二个解除限售期解除限售暨上市的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-17/1225428540.PDF",
           "confirmed": true,
-          "date": "2026-07-23"
+          "date": "2026-07-23",
+          "shares_affected": 17247313
         }
       ]
     },
@@ -198,17 +206,20 @@
       "capital_events": [
         {
           "kind": "质押",
-          "published": "2026-06-05",
+          "published": "2026-06-03",
           "title": "关于公司控股股东部分股份质押及解除质押的公告",
-          "url": "https://static.cninfo.com.cn/finalpage/2026-06-05/1225352291.PDF",
-          "confirmed": true
+          "url": "https://static.cninfo.com.cn/finalpage/2026-06-03/1225345369.PDF",
+          "confirmed": true,
+          "shares_affected": 11425000,
+          "date": "2026-06-01"
         },
         {
           "kind": "发行或转股",
           "published": "2026-10-29",
           "title": "关于境外上市股份（H股）挂牌并上市交易的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-29/1225632939.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 113783200
         }
       ]
     },
@@ -221,7 +232,8 @@
       "disclosure": {
         "flag": true,
         "note": "2024-04-19更正2023年度利润分配预案：将现金分红总额16.33亿元误写为16.33亿元的10倍（原文1,632,643,358.20元，应为163,264,335.82元），当日更正，不涉及财务报表。",
-        "url": "https://data.eastmoney.com/notices/detail/300476/AN202404191630634906.html"
+        "url": "https://data.eastmoney.com/notices/detail/300476/AN202404191630634906.html",
+        "material": false
       },
       "bond": {
         "flag": false,
@@ -243,7 +255,8 @@
           "published": "2026-08-12",
           "title": "关于控股股东之一致行动人解除质押及部分股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-12/1225470075.pdf",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 890000
         },
         {
           "kind": "流通增加",
@@ -251,14 +264,16 @@
           "title": "关于向特定对象发行股票解除限售并上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-21/1225128778.PDF",
           "confirmed": true,
-          "date": "2026-04-23"
+          "date": "2026-04-23",
+          "shares_affected": 7660672
         },
         {
           "kind": "发行或转股",
           "published": "2026-04-21",
           "title": "关于境外上市外资股（H股）挂牌并上市交易的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-21/1225142558.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 95850000
         },
         {
           "kind": "发行或转股",
@@ -266,7 +281,9 @@
           "title": "关于2022年限制性股票激励计划首次授予部分第三个归属期第二批次归属结果暨股份上市的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-02-05/1224968742.PDF",
           "confirmed": true,
-          "date": "2026-02-09"
+          "date": "2026-02-09",
+          "ratio_pct": 0.2537,
+          "incentive": true
         }
       ]
     },
@@ -280,7 +297,8 @@
         "flag": true,
         "note": "2025-08-14修正2025年半年度业绩预告：归母由1,500–2,250万元上修至6,500–7,500万元（中值约+5,125万元、约0.51亿元），主要来自上海金板股权处置和7,000万元业绩补偿，扣非不变；2023-04-15另有2022年度业绩预告修正。2024年警示函对象为业绩承诺方而非公司。",
         "url": "http://static.cninfo.com.cn/finalpage/2025-08-14/1224473289.PDF",
-        "amount_yi": 0.5125
+        "amount_yi": 0.5125,
+        "material": false
       },
       "bond": {
         "flag": false,
@@ -293,7 +311,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2025-12-26/1224899306.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-07-08/1225413595.PDF"
-        ]
+        ],
+        "observed_pct": 0.122
       },
       "summary": "2025半年度业绩预告上修约0.51亿元（主因资产处置及业绩补偿），2023年另有2022年度预告修正；非会计重述；宁波金禾与独董高位减持，均价分别为 16.38 元、98.33 元。",
       "url": "http://static.cninfo.com.cn/finalpage/2025-08-14/1224473289.PDF",
@@ -349,7 +368,8 @@
       "bond": {
         "flag": true,
         "note": "两期科创债共 5 亿元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225527099.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225527099.PDF",
+        "min_amount_yi": 5
       },
       "reduction": {
         "flag": true,
@@ -373,7 +393,8 @@
           "title": "通富微电子股份有限公司向特定对象发行A股股票上市公告书",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-12/1225560523.PDF",
           "confirmed": true,
-          "date": "2026-09-16"
+          "date": "2026-09-16",
+          "shares_affected": 76200794
         }
       ]
     },
@@ -411,7 +432,8 @@
           "title": "天水华天科技股份有限公司发行股份及支付现金购买资产并募集配套资金暨关联交易之向特定对象发行股份募集配套资金上市公告书",
           "url": "https://static.cninfo.com.cn/finalpage/2026-12-02/1225700384.PDF",
           "confirmed": true,
-          "date": "2026-12-03"
+          "date": "2026-12-03",
+          "shares_affected": 31152647
         }
       ]
     },
@@ -454,7 +476,8 @@
           "published": "2026-08-18",
           "title": "中国巨石股份质押公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-18/1225476436.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 126680000
         }
       ]
     },
@@ -471,7 +494,8 @@
       "bond": {
         "flag": true,
         "note": "26中材科技SCP001、002 超短融。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-18/1225476377.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-18/1225476377.PDF",
+        "min_amount_yi": 10
       },
       "reduction": {
         "flag": false,
@@ -490,7 +514,8 @@
           "title": "中材科技股份有限公司2025年向特定对象发行A股股票并在主板上市之上市公告书",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-20/1225610594.PDF",
           "confirmed": true,
-          "date": "2026-10-21"
+          "date": "2026-10-21",
+          "shares_affected": 87181891
         }
       ]
     },
@@ -513,7 +538,8 @@
       "reduction": {
         "flag": true,
         "note": "已披露成交价或区间下沿 54.43 元，高于 2026-06-01 前一年 241 个交易日未复权收盘价第 80 百分位 33.72 元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-09-01/1225535937.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-09-01/1225535937.PDF",
+        "observed_pct": 0.0236
       },
       "summary": "2026年6月发行圣泉转债2,500万张，募资25亿元；高位减持：已披露成交价或区间下沿 54.43 元，高于 2026-06-01 前一年 241 个交易日未复权收盘价第 80 百分位 33.72 元。",
       "url": "https://static.cninfo.com.cn/finalpage/2026-07-01/1225400579.PDF",
@@ -529,7 +555,8 @@
           "published": "2026-11-20",
           "title": "圣泉集团关于控股股东、实际控制人之一致行动人部分股份补充质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-20/1225678856.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 605000
         },
         {
           "kind": "流通增加",
@@ -537,7 +564,8 @@
           "title": "圣泉集团关于公司2022年限制性股票激励计划预留授予部分第三个解除限售期解除限售暨上市公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-30/1225587954.PDF",
           "confirmed": true,
-          "date": "2026-10-13"
+          "date": "2026-10-13",
+          "shares_affected": 451500
         }
       ]
     },
@@ -574,7 +602,8 @@
           "published": "2026-12-17",
           "title": "关于控股股东部分股份解除质押及质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-12-17/1225732018.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 28600000
         },
         {
           "kind": "发行或转股",
@@ -582,7 +611,9 @@
           "title": "关于第六期限制性股票激励计划第二个归属期归属结果暨股份上市提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-05/1225659427.PDF",
           "confirmed": true,
-          "date": "2026-11-09"
+          "date": "2026-11-09",
+          "shares_affected": 34437425,
+          "incentive": true
         },
         {
           "kind": "发行或转股",
@@ -590,7 +621,8 @@
           "title": "关于2026年第一季度可转换公司债券转股情况的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-02/1225072368.PDF",
           "confirmed": true,
-          "note": "一季度转股 1,942,000 股"
+          "note": "一季度转股 1,942,000 股",
+          "shares_affected": 1942000
         }
       ]
     },
@@ -622,7 +654,8 @@
           "published": "2026-03-25",
           "title": "关于股东部分股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-03-25/1225027633.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 10450000
         }
       ]
     },
@@ -718,7 +751,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-07-24/1225438958.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-07-24/1225438958.PDF"
-        ]
+        ],
+        "min_amount_yi": 100.0
       },
       "disclosure": {
         "flag": false,
@@ -797,7 +831,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-11/1225718653.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-08-21/1225485226.PDF"
-        ]
+        ],
+        "min_amount_yi": 20.0
       },
       "disclosure": {
         "flag": true,
@@ -805,7 +840,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-12-04/1225706703.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-04/1225706703.PDF"
-        ]
+        ],
+        "material": true
       },
       "reduction": {
         "flag": false,
@@ -825,7 +861,8 @@
           "published": "2026-02-07",
           "title": "关于境外上市外资股（H 股）挂牌并上市交易的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-02-07/1224970647.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 273951400
         },
         {
           "kind": "发行或转股",
@@ -833,14 +870,16 @@
           "title": "关于2026年第三季度可转换公司债券转股情况的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-10/1225599471.PDF",
           "confirmed": true,
-          "note": "三季度转股 69 股"
+          "note": "三季度转股 69 股",
+          "shares_affected": 69
         },
         {
           "kind": "流通增加",
           "published": "2026-09-16",
           "title": "关于2025年持股计划第一个锁定期届满暨解锁条件成就的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-16/1225565666.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 17623890
         }
       ]
     },
@@ -875,7 +914,8 @@
           "title": "关于部分限售股份上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-07/1225413556.PDF",
           "confirmed": true,
-          "date": "2026-07-09"
+          "date": "2026-07-09",
+          "shares_affected": 472749
         },
         {
           "kind": "流通增加",
@@ -883,7 +923,8 @@
           "title": "关于公司第四期限制性股票激励计划第二类限制性股票首次授予部分第三个归属期、预留授予部分第二个归属期限制性股票归属结果暨股份上市的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-06-15/1225368816.PDF",
           "confirmed": true,
-          "note": "归属股份来自回购账户。"
+          "note": "归属股份来自回购账户。",
+          "shares_affected": 57702223
         },
         {
           "kind": "发行或转股",
@@ -891,7 +932,8 @@
           "title": "2026年第三季度可转换公司债券转股情况公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-08/1225596193.PDF",
           "confirmed": true,
-          "note": "三季度转股 124 股"
+          "note": "三季度转股 124 股",
+          "shares_affected": 124
         }
       ]
     },
@@ -923,7 +965,8 @@
           "published": "2026-11-14",
           "title": "恒瑞医药关于2025年A股员工持股计划第一个锁定期解锁执行完毕的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-14/1225670615.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 4713700
         },
         {
           "kind": "质押",
@@ -932,7 +975,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-28/1225629197.PDF",
           "confirmed": true,
           "note": "连云港市金融控股集团质押数量由中报 38,000,000 股升至三季报 48,000,000 股。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-20/1225483600.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-20/1225483600.PDF",
+          "shares_affected": 10000000
         }
       ]
     },
@@ -967,7 +1011,9 @@
           "title": "百济神州有限公司2026年半年度报告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-27/1225512422.PDF",
           "confirmed": true,
-          "note": "上半年因股权激励执行，境外已发行普通股增加 28,203,197 股。"
+          "note": "上半年因股权激励执行，境外已发行普通股增加 28,203,197 股。",
+          "shares_affected": 28203197,
+          "incentive": true
         }
       ]
     },
@@ -983,7 +1029,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-09-28/1225584204.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-09-28/1225584204.PDF"
-        ]
+        ],
+        "min_amount_yi": 50.0
       },
       "disclosure": {
         "flag": false,
@@ -995,7 +1042,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-04-23/1225173665.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-04-23/1225173665.PDF"
-        ]
+        ],
+        "observed_pct": 1.27
       },
       "summary": "窗口内已发行债券至少50亿元；宁波联创询价转让1.27%，每股410.34元，2026-04-17前一年242个交易日收盘分位96.3%",
       "url": "https://static.cninfo.com.cn/finalpage/2026-04-23/1225173665.PDF",
@@ -1011,14 +1059,17 @@
           "title": "关于2022年股票期权与限制性股票激励计划第四个归属期归属结果暨股份上市的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-11/1225561268.PDF",
           "confirmed": true,
-          "date": "2026-09-16"
+          "date": "2026-09-16",
+          "shares_affected": 422839,
+          "incentive": true
         },
         {
           "kind": "发行或转股",
           "published": "2026-04-30",
           "title": "关于完成配售H股的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-30/1225274804.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 62385000
         },
         {
           "kind": "质押",
@@ -1027,7 +1078,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-21/1225613175.PDF",
           "confirmed": true,
           "note": "李平质押数量由中报 20,420,000 股升至三季报 24,550,000 股。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-07-25/1225441586.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-07-25/1225441586.PDF",
+          "shares_affected": 4130000
         }
       ]
     },
@@ -1044,7 +1096,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-03-27/1225034804.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-03-26/1225030664.PDF"
-        ]
+        ],
+        "min_amount_yi": 25.0
       },
       "disclosure": {
         "flag": false,
@@ -1069,7 +1122,8 @@
           "published": "2026-11-06",
           "title": "万华化学关于持股5%以上股东部分股份质押公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-06/1225658989.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 27200000
         }
       ]
     },
@@ -1086,7 +1140,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-03-13/1225006043.PDF",
           "https://static.cninfo.com.cn/finalpage/2025-12-27/1224900057.PDF"
-        ]
+        ],
+        "min_amount_yi": 20.0
       },
       "disclosure": {
         "flag": false,
@@ -1110,7 +1165,8 @@
           "published": "2026-06-02",
           "title": "关于公司股东股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-06-02/1225342159.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 2790000
         }
       ]
     },
@@ -1146,7 +1202,9 @@
           "title": "金发科技关于2026年限制性股票激励计划限制性股票授予结果公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-05-30/1225338017.PDF",
           "confirmed": true,
-          "date": "2026-05-27"
+          "date": "2026-05-27",
+          "shares_affected": 38472338,
+          "incentive": true
         },
         {
           "kind": "回购注销",
@@ -1179,7 +1237,8 @@
       "reduction": {
         "flag": true,
         "note": "已披露成交价或区间下沿 41.89 元，高于 2026-02-12 前一年 248 个交易日未复权收盘价第 80 百分位 40.21 元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225061821.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225061821.PDF",
+        "observed_pct": 0.0049
       },
       "summary": "高位减持：已披露成交价或区间下沿 41.89 元，高于 2026-02-12 前一年 248 个交易日未复权收盘价第 80 百分位 40.21 元。",
       "url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225061821.PDF",
@@ -1194,14 +1253,17 @@
           "title": "关于公司2024年股票期权激励计划首次授予部分第一个行权期集中行权结果暨股份上市的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225034477.PDF",
           "confirmed": true,
-          "date": "2026-03-30"
+          "date": "2026-03-30",
+          "shares_affected": 4670157,
+          "incentive": true
         },
         {
           "kind": "流通增加",
           "published": "2026-03-10",
           "title": "关于2024年员工持股计划首次授予部分第一个锁定期届满暨解锁条件成就的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-03-10/1225002128.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 2027846
         }
       ]
     },
@@ -1309,14 +1371,16 @@
           "published": "2026-08-08",
           "title": "关于持股5%以上股东部分股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-08/1225463738.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 17000000
         },
         {
           "kind": "流通增加",
           "published": "2026-07-03",
           "title": "关于第二期员工持股计划第一批解锁条件成就暨首次受让部分第一个锁定期届满的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-03/1225407234.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 3444000
         }
       ]
     },
@@ -1349,7 +1413,8 @@
           "title": "华鲁恒升2021年限制性股票激励计划预留授予限制性股票第三个限售期解除限售股票上市公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-18/1225570324.PDF",
           "confirmed": true,
-          "date": "2026-09-23"
+          "date": "2026-09-23",
+          "shares_affected": 364002
         }
       ]
     },
@@ -1406,7 +1471,8 @@
           "https://static.cninfo.com.cn/finalpage/2026-07-31/1225448789.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-03-25/1225027605.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-01-30/1224955747.PDF"
-        ]
+        ],
+        "min_amount_yi": 31.7
       },
       "disclosure": {
         "flag": false,
@@ -1434,7 +1500,8 @@
           "title": "关于出售已回购股份结果、股份变动及注销已回购股份的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-21/1225682575.PDF",
           "confirmed": true,
-          "note": "库存股已出售，剩余拟注销不加分。"
+          "note": "库存股已出售，剩余拟注销不加分。",
+          "shares_affected": 6945200
         },
         {
           "kind": "发行或转股",
@@ -1442,7 +1509,9 @@
           "title": "2026年半年度报告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-25/1225497260.PDF",
           "confirmed": true,
-          "note": "上半年行权增加股本 1,102,030 股。"
+          "note": "上半年行权增加股本 1,102,030 股。",
+          "shares_affected": 1102030,
+          "incentive": true
         },
         {
           "kind": "质押",
@@ -1451,7 +1520,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225645012.PDF",
           "confirmed": true,
           "note": "石河子三和股权投资合伙企业质押数量由中报 22,200,000 股升至三季报 22,780,000 股。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-25/1225497260.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-25/1225497260.PDF",
+          "shares_affected": 580000
         }
       ]
     },
@@ -1483,7 +1553,8 @@
           "published": "2026-10-12",
           "title": "关于控股股东部分股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-12/1225600769.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 4300000
         }
       ]
     },
@@ -1516,7 +1587,8 @@
           "title": "联影医疗关于2025年限制性股票激励计划首次授予部分第一个归属期归属结果的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-24/1225619035.PDF",
           "confirmed": true,
-          "note": "归属股份来自回购账户。"
+          "note": "归属股份来自回购账户。",
+          "shares_affected": 1214880
         }
       ]
     },
@@ -1532,7 +1604,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-09-02/1225544321.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-09-02/1225544321.PDF"
-        ]
+        ],
+        "min_amount_yi": 21.8
       },
       "disclosure": {
         "flag": false,
@@ -1544,7 +1617,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-10-15/1225606939.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-10-15/1225606939.PDF"
-        ]
+        ],
+        "observed_pct": 1
       },
       "summary": "窗口内已发行债券至少21.8亿元；实控人一致行动人询价转让1%，每股38.89元，2026-10-12前一年241个交易日收盘分位80.5%",
       "url": "https://static.cninfo.com.cn/finalpage/2026-10-15/1225606939.PDF",
@@ -1559,14 +1633,16 @@
           "published": "2026-04-29",
           "title": "关于公司实际控制人股份质押及解除质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-29/1225254951.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 11000000
         },
         {
           "kind": "发行或转股",
           "published": "2026-01-22",
           "title": "关于根据一般发行授权完成配售新H股的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-01-22/1224946018.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 58440762
         },
         {
           "kind": "发行或转股",
@@ -1574,7 +1650,9 @@
           "title": "关于2022年A股限制性股票激励计划第三个归属期归属结果暨股份上市的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-01-27/1224951926.PDF",
           "confirmed": true,
-          "date": "2026-01-29"
+          "date": "2026-01-29",
+          "shares_affected": 565698,
+          "incentive": true
         }
       ]
     },
@@ -1586,8 +1664,9 @@
       },
       "bond": {
         "flag": true,
-        "note": "本期发行 2027 年到期美元结算零息可转换债券。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-04/1225455027.PDF"
+        "note": "本期发行 2027 年到期美元结算零息可转换债券。按半年报发债现金流入估计人民币规模。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-04/1225455027.PDF",
+        "min_amount_yi": 69.44452
       },
       "disclosure": {
         "flag": false,
@@ -1623,7 +1702,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-27/1225624435.PDF",
           "confirmed": true,
           "note": "三季度末股本 3,034,904,066 股，较中期 2,983,757,155 股增加 51,146,911 股。按实际扩股计，不推断具体融资方式。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-04/1225455027.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-04/1225455027.PDF",
+          "shares_affected": 51146911
         }
       ]
     },
@@ -1635,11 +1715,12 @@
       },
       "bond": {
         "flag": true,
-        "note": "窗口内已发行债券至少172.48亿港元",
+        "note": "窗口内已发行债券至少172.48亿港元，按同日每港元0.85618元折算",
         "url": "https://static.cninfo.com.cn/finalpage/2026-05-14/1225304414.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-05-14/1225304414.PDF"
-        ]
+        ],
+        "min_amount_yi": 147.67393
       },
       "disclosure": {
         "flag": false,
@@ -1662,7 +1743,8 @@
           "title": "关于2023年限制性股票激励计划的第三次解除限售期解锁上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-16/1225426703.PDF",
           "confirmed": true,
-          "date": "2026-07-20"
+          "date": "2026-07-20",
+          "shares_affected": 4395925
         },
         {
           "kind": "发行或转股",
@@ -1670,7 +1752,9 @@
           "title": "2026年半年度报告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531404.PDF",
           "confirmed": true,
-          "note": "上半年股份支付激励增加股本 16,294,000 股。"
+          "note": "上半年股份支付激励增加股本 16,294,000 股。",
+          "shares_affected": 16294000,
+          "incentive": true
         },
         {
           "kind": "回购注销",
@@ -1682,7 +1766,8 @@
           "cancelled": 148497601,
           "before": 7630616411,
           "date": "2026-12-10",
-          "note": "148,497,601 股，占注销前总股本 1.9461%。"
+          "note": "148,497,601 股，占注销前总股本 1.9461%。",
+          "average_price": 81.52
         }
       ]
     },
@@ -1717,7 +1802,8 @@
           "published": "2026-07-16",
           "title": "关于持股5%以上股东股份补充质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-16/1225426975.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 68909674
         }
       ]
     },
@@ -1798,7 +1884,8 @@
           "title": "潍柴动力股份有限公司关于公司2023年A股限制性股票激励计划第一个解除限售期解除限售股份上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2025-12-25/1224895625.PDF",
           "confirmed": true,
-          "date": "2025-12-26"
+          "date": "2025-12-26",
+          "shares_affected": 21949800
         }
       ]
     },
@@ -1811,7 +1898,8 @@
       "bond": {
         "flag": true,
         "note": "半年报列示 3 月发行科创债，另有 26比亚迪MTN002。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531835.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531835.PDF",
+        "min_amount_yi": 50
       },
       "disclosure": {
         "flag": false,
@@ -1833,7 +1921,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225641442.PDF",
           "confirmed": true,
           "note": "融捷投资控股集团质押数量由中报 41,200,000 股升至三季报 44,510,000 股。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531835.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531835.PDF",
+          "shares_affected": 3310000
         }
       ]
     },
@@ -1905,7 +1994,8 @@
           "https://static.cninfo.com.cn/finalpage/2026-07-24/1225439210.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-07-08/1225413531.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-06-10/1225359606.PDF"
-        ]
+        ],
+        "min_amount_yi": 23.5
       },
       "disclosure": {
         "flag": false,
@@ -1939,7 +2029,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2025-01-15/1222332694.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2025-01-15/1222332694.PDF"
-        ]
+        ],
+        "material": false
       },
       "reduction": {
         "flag": false,
@@ -1957,7 +2048,9 @@
           "published": "2026-12-02",
           "title": "长城汽车股份有限公司关于可转换公司债券转股及2023年股票期权激励计划自主行权结果暨股份变动公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-12-02/1225701506.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 50,
+          "incentive": true
         },
         {
           "kind": "发行或转股",
@@ -1965,14 +2058,17 @@
           "title": "长城汽车股份有限公司2026年限制性股票激励计划授予结果公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-08/1225463755.PDF",
           "confirmed": true,
-          "date": "2026-08-06"
+          "date": "2026-08-06",
+          "shares_affected": 31983900,
+          "incentive": true
         },
         {
           "kind": "流通增加",
           "published": "2026-04-11",
           "title": "长城汽车股份有限公司关于2023年第二期员工持股计划第二个锁定期符合解锁条件的股份非交易过户完成的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-11/1225092291.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 1122029
         }
       ]
     },
@@ -1985,7 +2081,8 @@
       "bond": {
         "flag": true,
         "note": "半年报列明 26中石化MTN001 等科创债。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-24/1225493867.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-24/1225493867.PDF",
+        "min_amount_yi": 460
       },
       "disclosure": {
         "flag": false,
@@ -2083,21 +2180,24 @@
           "title": "中国神华关于发行股份及支付现金购买资产并募集配套资金暨关联交易之部分限售股解除限售上市流通的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-24/1225579956.PDF",
           "confirmed": true,
-          "date": "2026-10-08"
+          "date": "2026-10-08",
+          "shares_affected": 457665903
         },
         {
           "kind": "发行或转股",
           "published": "2026-04-09",
           "title": "中国神华能源股份有限公司发行股份及支付现金购买资产并募集配套资金暨关联交易实施情况暨新增股份上市公告书",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-09/1225086586.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 457665903
         },
         {
           "kind": "发行或转股",
           "published": "2026-12-02",
           "title": "中国神华关于完成根据一般性授权配售新H股的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-12-02/1225700259.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 177000000
         }
       ]
     },
@@ -2137,7 +2237,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-04-22/1225137343.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-04-22/1225137343.PDF"
-        ]
+        ],
+        "min_amount_yi": 30.0
       },
       "disclosure": {
         "flag": false,
@@ -2172,7 +2273,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2025-08-01/1224353374.PDF",
           "https://static.cninfo.com.cn/finalpage/2024-07-06/1220540630.PDF"
-        ]
+        ],
+        "material": true
       },
       "reduction": {
         "flag": false,
@@ -2191,7 +2293,8 @@
           "title": "内蒙古电投能源股份有限公司发行股份及支付现金购买资产并募集配套资金暨关联交易实施情况暨新增股份上市公告书",
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-15/1225423690.PDF",
           "confirmed": true,
-          "date": "2026-07-17"
+          "date": "2026-07-17",
+          "shares_affected": 173076921
         }
       ]
     },
@@ -2208,7 +2311,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-10/1225715563.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-12-08/1225711029.PDF"
-        ]
+        ],
+        "min_amount_yi": 20.0
       },
       "disclosure": {
         "flag": false,
@@ -2231,7 +2335,8 @@
           "published": "2026-10-09",
           "title": "关于2026年第三季度可转债转股结果暨股份变动公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-09/1225596670.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 18606
         }
       ]
     },
@@ -2247,7 +2352,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-11-18/1225675836.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-11-18/1225675836.PDF"
-        ]
+        ],
+        "min_amount_yi": 20.0
       },
       "disclosure": {
         "flag": false,
@@ -2277,7 +2383,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-12-11/1225718381.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-11/1225718381.PDF"
-        ]
+        ],
+        "min_amount_yi": 20.0
       },
       "disclosure": {
         "flag": false,
@@ -2301,7 +2408,8 @@
           "title": "关于向特定对象发行股票限售股上市流通公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-10/1225087595.PDF",
           "confirmed": true,
-          "date": "2026-04-15"
+          "date": "2026-04-15",
+          "shares_affected": 631094257
         }
       ]
     },
@@ -2314,7 +2422,8 @@
       "bond": {
         "flag": true,
         "note": "26川投能源MTN001（并购）。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-15/1225475192.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-15/1225475192.PDF",
+        "min_amount_yi": 20
       },
       "disclosure": {
         "flag": false,
@@ -2338,7 +2447,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-14/1225603574.PDF",
           "confirmed": true,
           "note": "北京大地远通质押数量由中报 129,800,000 股升至三季报 132,000,000 股。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-15/1225475192.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-15/1225475192.PDF",
+          "shares_affected": 2200000
         }
       ]
     },
@@ -2351,7 +2461,8 @@
       "bond": {
         "flag": true,
         "note": "26国电CP001 及中期票据。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-18/1225477101.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-18/1225477101.PDF",
+        "min_amount_yi": 80
       },
       "disclosure": {
         "flag": false,
@@ -2376,7 +2487,8 @@
       "bond": {
         "flag": true,
         "note": "4 月发行可续期公司债 26电力Y1。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225520619.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225520619.PDF",
+        "min_amount_yi": 4
       },
       "disclosure": {
         "flag": false,
@@ -2403,7 +2515,8 @@
       "bond": {
         "flag": true,
         "note": "2 月发行科技创新公司债 26长电K1。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-31/1225534923.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-31/1225534923.PDF",
+        "min_amount_yi": 105
       },
       "disclosure": {
         "flag": false,
@@ -2426,7 +2539,8 @@
           "title": "长江电力关于重大资产重组之部分限售股份上市流通的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-01-29/1224954342.PDF",
           "confirmed": true,
-          "date": "2026-02-03"
+          "date": "2026-02-03",
+          "shares_affected": 460961213
         },
         {
           "kind": "质押",
@@ -2435,7 +2549,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225648852.PDF",
           "confirmed": true,
           "note": "中国长江三峡集团质押数量由中报 745,630,484 股升至三季报 763,987,545 股。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-31/1225534923.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-08-31/1225534923.PDF",
+          "shares_affected": 18357061
         }
       ]
     },
@@ -2448,7 +2563,8 @@
       "bond": {
         "flag": true,
         "note": "5 月发行科技创新公司债 26核电K2。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531682.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531682.PDF",
+        "min_amount_yi": 40
       },
       "disclosure": {
         "flag": false,
@@ -2480,7 +2596,8 @@
           "https://static.cninfo.com.cn/finalpage/2026-10-30/1225643184.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-03-18/1225014308.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-01-15/1224934109.PDF"
-        ]
+        ],
+        "min_amount_yi": 25.0
       },
       "disclosure": {
         "flag": false,
@@ -2516,7 +2633,8 @@
           "title": "特变电工股份有限公司关于股东股票质押延期购回的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-03-18/1225014307.PDF",
           "confirmed": true,
-          "note": "新疆宏联 4,580 万股办理质押延期购回，后已解除。"
+          "note": "新疆宏联 4,580 万股办理质押延期购回，后已解除。",
+          "shares_affected": 45800000
         }
       ]
     },
@@ -2561,7 +2679,8 @@
       "reduction": {
         "flag": true,
         "note": "已披露成交价或区间下沿 40.48 元，高于 2026-05-06 前一年 242 个交易日未复权收盘价第 80 百分位 32.58 元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-08/1225462992.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-08/1225462992.PDF",
+        "observed_pct": 0.00044823597455176406
       },
       "summary": "高位减持：已披露成交价或区间下沿 40.48 元，高于 2026-05-06 前一年 242 个交易日未复权收盘价第 80 百分位 32.58 元。",
       "url": "https://static.cninfo.com.cn/finalpage/2026-08-08/1225462992.PDF",
@@ -2600,7 +2719,8 @@
           "title": "关于2021年限制性股票激励计划预留部分第三个解除限售期解除限售股份上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-23/1225576512.PDF",
           "confirmed": true,
-          "date": "2026-09-28"
+          "date": "2026-09-28",
+          "shares_affected": 100900
         }
       ]
     },
@@ -2708,7 +2828,9 @@
           "published": "2026-10-10",
           "title": "中远海运控股股份有限公司股票期权激励计划2026年第三季度自主行权结果暨股份变动公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-10/1225599802.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 219179,
+          "incentive": true
         }
       ]
     },
@@ -2721,7 +2843,8 @@
       "bond": {
         "flag": true,
         "note": "26中远海能MTN001 中期票据 25 亿元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225525952.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225525952.PDF",
+        "min_amount_yi": 25
       },
       "disclosure": {
         "flag": false,
@@ -2730,7 +2853,8 @@
       "reduction": {
         "flag": true,
         "note": "已披露成交价或区间下沿 22.39 元，高于 2026-05-12 前一年 242 个交易日未复权收盘价第 80 百分位 20.50 元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-12/1225467855.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-12/1225467855.PDF",
+        "observed_pct": 0.00046973
       },
       "summary": "发债：26中远海能MTN001 中期票据 25 亿元；高位减持：已披露成交价或区间下沿 22.39 元，高于 2026-05-12 前一年 242 个交易日未复权收盘价第 80 百分位 20.50 元。",
       "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225525952.PDF",
@@ -2746,14 +2870,17 @@
           "title": "中远海能向特定对象发行A股股票限售股上市流通公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-16/1225107579.PDF",
           "confirmed": true,
-          "date": "2026-04-22"
+          "date": "2026-04-22",
+          "shares_affected": 347222222
         },
         {
           "kind": "发行或转股",
           "published": "2026-10-09",
           "title": "中远海能2023年股票期权激励计划2026年第三季度自主行权结果暨股份变动公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-09/1225597534.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 44749,
+          "incentive": true
         }
       ]
     },
@@ -2766,7 +2893,8 @@
       "bond": {
         "flag": true,
         "note": "10 月 22 日发行 15 亿元中期票据，期限 10 年。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-10-24/1225619500.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-10-24/1225619500.PDF",
+        "min_amount_yi": 15
       },
       "disclosure": {
         "flag": false,
@@ -2789,7 +2917,8 @@
           "title": "中远海运特种运输股份有限公司关于向特定对象发行股票限售股上市流通的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-09-16/1225565501.PDF",
           "confirmed": true,
-          "date": "2026-09-21"
+          "date": "2026-09-21",
+          "shares_affected": 298634812
         }
       ]
     },
@@ -2825,7 +2954,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-25/1225440236.PDF",
           "confirmed": true,
           "note": "龚虹嘉质押由一季度末 270,368,200 股升至中期末 272,630,000 股，三季度末回落。",
-          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-04-18/1225123071.PDF"
+          "comparison_url": "https://static.cninfo.com.cn/finalpage/2026-04-18/1225123071.PDF",
+          "shares_affected": 2261800
         }
       ]
     },
@@ -2888,7 +3018,9 @@
           "title": "中国移动：2026年半年度报告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-14/1225472195.PDF",
           "confirmed": true,
-          "note": "上半年港股期权行权增发 39,089,711 股。"
+          "note": "上半年港股期权行权增发 39,089,711 股。",
+          "shares_affected": 39089711,
+          "incentive": true
         }
       ]
     },
@@ -2928,7 +3060,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-11-18/1225675080.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-11-18/1225675080.PDF"
-        ]
+        ],
+        "min_amount_yi": 400.0
       },
       "disclosure": {
         "flag": false,
@@ -2958,7 +3091,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-12-17/1225730638.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-17/1225730638.PDF"
-        ]
+        ],
+        "min_amount_yi": 150.0
       },
       "disclosure": {
         "flag": false,
@@ -2988,7 +3122,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-12-08/1225711907.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-08/1225711907.PDF"
-        ]
+        ],
+        "min_amount_yi": 230.0
       },
       "disclosure": {
         "flag": false,
@@ -3018,7 +3153,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-10-23/1225615479.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-10-23/1225615479.PDF"
-        ]
+        ],
+        "min_amount_yi": 200.0
       },
       "disclosure": {
         "flag": false,
@@ -3048,7 +3184,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-06-06/1225355093.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-06-06/1225355093.PDF"
-        ]
+        ],
+        "min_amount_yi": 400.0
       },
       "disclosure": {
         "flag": false,
@@ -3070,7 +3207,8 @@
           "published": "2026-10-09",
           "title": "兴业银行关于可转债转股结果暨股份变动的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-09/1225597389.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 5152
         }
       ]
     },
@@ -3086,7 +3224,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-12-04/1225705787.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-04/1225705787.PDF"
-        ]
+        ],
+        "min_amount_yi": 200.0
       },
       "disclosure": {
         "flag": false,
@@ -3117,7 +3256,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-07-24/1225439094.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-07-24/1225439094.PDF"
-        ]
+        ],
+        "min_amount_yi": 400.0
       },
       "disclosure": {
         "flag": false,
@@ -3148,7 +3288,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-12-08/1225711728.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-08/1225711728.PDF"
-        ]
+        ],
+        "min_amount_yi": 200.0
       },
       "disclosure": {
         "flag": false,
@@ -3179,7 +3320,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-11-10/1225663595.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-11-10/1225663595.PDF"
-        ]
+        ],
+        "min_amount_yi": 300.0
       },
       "disclosure": {
         "flag": false,
@@ -3202,7 +3344,8 @@
           "title": "中国邮政储蓄银行股份有限公司非公开发行A股股票限售股上市流通公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-03-19/1225016601.PDF",
           "confirmed": true,
-          "date": "2026-03-25"
+          "date": "2026-03-25",
+          "shares_affected": 5405405405
         }
       ]
     },
@@ -3218,7 +3361,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-10-23/1225616828.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-10-23/1225616828.PDF"
-        ]
+        ],
+        "min_amount_yi": 550.0
       },
       "disclosure": {
         "flag": false,
@@ -3248,7 +3392,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-12-09/1225714710.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-12-09/1225714710.PDF"
-        ]
+        ],
+        "min_amount_yi": 390.0
       },
       "disclosure": {
         "flag": false,
@@ -3278,7 +3423,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-11-11/1225665266.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-11-11/1225665266.PDF"
-        ]
+        ],
+        "min_amount_yi": 150.0
       },
       "disclosure": {
         "flag": false,
@@ -3362,7 +3508,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225644498.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-10-30/1225644498.PDF"
-        ]
+        ],
+        "min_amount_yi": 35.0
       },
       "disclosure": {
         "flag": false,
@@ -3385,7 +3532,8 @@
           "published": "2026-11-20",
           "title": "内蒙古伊利实业集团股份有限公司关于股东股份解除质押及再质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-20/1225679755.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 10370000
         }
       ]
     },
@@ -3445,7 +3593,8 @@
           "published": "2026-02-04",
           "title": "东鹏饮料（集团）股份有限公司关于H股挂牌并上市交易的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-02-04/1224965381.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 40889900
         }
       ]
     },
@@ -3463,7 +3612,8 @@
           "https://static.cninfo.com.cn/finalpage/2026-11-07/1225661132.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-09-03/1225543279.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-08-13/1225469575.PDF"
-        ]
+        ],
+        "min_amount_yi": 22.9
       },
       "disclosure": {
         "flag": false,
@@ -3487,7 +3637,8 @@
           "title": "股改限售股上市流通公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-06/1225660135.PDF",
           "confirmed": true,
-          "date": "2026-11-12"
+          "date": "2026-11-12",
+          "shares_affected": 1081100
         }
       ]
     },
@@ -3499,11 +3650,13 @@
       },
       "bond": {
         "flag": true,
-        "note": "窗口内已发行债券至少15亿美元",
+        "note": "窗口内已发行债券至少15亿美元 按半年报美元汇率6.8109折人民币。",
         "url": "https://static.cninfo.com.cn/finalpage/2026-02-06/1224968949.PDF",
         "evidence": [
-          "https://static.cninfo.com.cn/finalpage/2026-02-06/1224968949.PDF"
-        ]
+          "https://static.cninfo.com.cn/finalpage/2026-02-06/1224968949.PDF",
+          "https://static.cninfo.com.cn/finalpage/2026-08-22/1225550244.PDF"
+        ],
+        "min_amount_yi": 102.1635
       },
       "disclosure": {
         "flag": false,
@@ -3530,7 +3683,9 @@
           "published": "2026-04-03",
           "title": "紫金矿业集团股份有限公司关于2023年股票期权激励计划第一个行权期自主行权完毕暨股份变动公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-03/1225075985.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 13100000,
+          "incentive": true
         }
       ]
     },
@@ -3542,8 +3697,13 @@
       },
       "bond": {
         "flag": true,
-        "note": "境外子公司发行 12 亿美元可换股债，上市公司无条件且不可撤销担保，涉及公司 H 股。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-01-27/1224951180.PDF"
+        "note": "境外子公司发行 12 亿美元可换股债，上市公司无条件且不可撤销担保，涉及公司 H 股。 按半年报美元汇率6.8109折人民币。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-01-27/1224951180.PDF",
+        "min_amount_yi": 81.7308,
+        "evidence": [
+          "https://static.cninfo.com.cn/finalpage/2026-01-27/1224951180.PDF",
+          "https://static.cninfo.com.cn/finalpage/2026-08-20/1225482748.PDF"
+        ]
       },
       "disclosure": {
         "flag": true,
@@ -3551,7 +3711,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-04-25/1225189278.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-04-25/1225189278.PDF"
-        ]
+        ],
+        "material": false
       },
       "reduction": {
         "flag": false,
@@ -3580,7 +3741,8 @@
           "https://static.cninfo.com.cn/finalpage/2026-08-28/1225516887.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-08-15/1225473459.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-07-30/1225446144.PDF"
-        ]
+        ],
+        "min_amount_yi": 25.0
       },
       "disclosure": {
         "flag": false,
@@ -3611,8 +3773,9 @@
       },
       "bond": {
         "flag": true,
-        "note": "H 股配售同时完成可转债发行。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-02-12/1224977499.PDF"
+        "note": "H 股配售同时完成可转债发行。 本金26亿元。",
+        "url": "https://static.cninfo.com.cn/finalpage/2026-02-12/1224977499.PDF",
+        "min_amount_yi": 26
       },
       "disclosure": {
         "flag": false,
@@ -3633,14 +3796,16 @@
           "title": "关于2024年A股限制性股票激励计划第一个解除限售期解除限售股份上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-05-15/1225306028.PDF",
           "confirmed": true,
-          "date": "2026-05-19"
+          "date": "2026-05-19",
+          "shares_affected": 92958
         },
         {
           "kind": "发行或转股",
           "published": "2026-02-12",
           "title": "关于新H股配售完成及可转换公司债券发行完成的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-02-12/1224977499.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 65050000
         }
       ]
     },
@@ -3659,7 +3824,8 @@
           "https://static.cninfo.com.cn/finalpage/2026-04-28/1225210074.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-01-29/1224954065.PDF",
           "https://static.cninfo.com.cn/finalpage/2025-12-24/1224893239.PDF"
-        ]
+        ],
+        "min_amount_yi": 22.1
       },
       "disclosure": {
         "flag": false,
@@ -3687,7 +3853,8 @@
           "published": "2026-12-10",
           "title": "关于股东部分股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-12-10/1225717036.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 20000000
         },
         {
           "kind": "流通增加",
@@ -3695,7 +3862,8 @@
           "title": "2026年半年度报告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225528829.PDF",
           "confirmed": true,
-          "note": "行权使回购专户减少 118,050 股 H 股及 279,326 股 A 股。"
+          "note": "行权使回购专户减少 118,050 股 H 股及 279,326 股 A 股。",
+          "shares_affected": 397376
         }
       ]
     },
@@ -3731,7 +3899,8 @@
           "title": "山东宏创铝业控股股份有限公司发行股份购买资产暨关联交易实施情况暨新增股份上市公告书",
           "url": "https://static.cninfo.com.cn/finalpage/2026-01-10/1224927616.PDF",
           "confirmed": true,
-          "date": "2026-01-13"
+          "date": "2026-01-13",
+          "shares_affected": 11894744449
         }
       ]
     },
@@ -3744,7 +3913,8 @@
       "bond": {
         "flag": true,
         "note": "26中铝MTN001 科创债。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225520152.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225520152.PDF",
+        "min_amount_yi": 10
       },
       "disclosure": {
         "flag": false,
@@ -3753,7 +3923,8 @@
       "reduction": {
         "flag": true,
         "note": "已披露成交价或区间下沿 12.31 元，高于 2025-12-31 前一年 243 个交易日未复权收盘价第 80 百分位 9.08 元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-03-07/1225000044.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-03-07/1225000044.PDF",
+        "observed_pct": 0.00012
       },
       "summary": "发债：26中铝MTN001 科创债；高位减持：已披露成交价或区间下沿 12.31 元，高于 2025-12-31 前一年 243 个交易日未复权收盘价第 80 百分位 9.08 元。",
       "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225520152.PDF",
@@ -3769,7 +3940,8 @@
           "title": "中国铝业关于2021年限制性股票激励计划首次授予部分第三个解除限售期解锁暨上市的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-06-17/1225373396.PDF",
           "confirmed": true,
-          "date": "2026-06-23"
+          "date": "2026-06-23",
+          "shares_affected": 29974734
         }
       ]
     },
@@ -3817,7 +3989,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-01-14/1224932547.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-01-14/1224932547.PDF"
-        ]
+        ],
+        "observed_pct": 1
       },
       "summary": "实控人合计减持1%，每股17.78元，2026-01-05前一年241个交易日收盘分位100.0%",
       "url": "https://static.cninfo.com.cn/finalpage/2026-01-14/1224932547.PDF",
@@ -3832,7 +4005,8 @@
           "published": "2026-11-28",
           "title": "控股股东股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-28/1225692018.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 15000000
         }
       ]
     },
@@ -3868,7 +4042,8 @@
           "published": "2026-10-23",
           "title": "山东南山铝业股份有限公司关于控股股东的一致行动人所持部分股份解除质押及再质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-23/1225616524.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 240000000
         },
         {
           "kind": "回购注销",
@@ -3880,7 +4055,9 @@
           "cancelled": 120860400,
           "before": 11483701559,
           "date": "2026-11-27",
-          "note": "120,860,400 股，占注销前总股本 1.0525%。"
+          "note": "120,860,400 股，占注销前总股本 1.0525%。",
+          "average_price": 4.96372112528173,
+          "price_url": "https://static.cninfo.com.cn/finalpage/2026-11-27/1225689899.PDF"
         }
       ]
     },
@@ -3897,7 +4074,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-10-21/1225612214.PDF",
           "https://static.cninfo.com.cn/finalpage/2026-09-16/1225565221.PDF"
-        ]
+        ],
+        "min_amount_yi": 22.0
       },
       "disclosure": {
         "flag": false,
@@ -3920,7 +4098,8 @@
           "published": "2026-11-07",
           "title": "华友钴业关于控股股东部分股份质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-11-07/1225661423.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 19909994
         },
         {
           "kind": "流通增加",
@@ -3928,7 +4107,8 @@
           "title": "华友钴业关于2024年限制性股票激励计划首次授予部分第一个解除限售期限售股份上市流通的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-04-16/1225105951.PDF",
           "confirmed": true,
-          "date": "2026-04-21"
+          "date": "2026-04-21",
+          "shares_affected": 3528280
         },
         {
           "kind": "发行或转股",
@@ -3936,7 +4116,9 @@
           "title": "华友钴业关于2024年限制性股票激励计划预留授予结果公告",
           "url": "https://static.cninfo.com.cn/finalpage/2025-12-27/1224899905.PDF",
           "confirmed": true,
-          "date": "2025-12-25"
+          "date": "2025-12-25",
+          "shares_affected": 630200,
+          "incentive": true
         }
       ]
     },
@@ -3949,7 +4131,8 @@
       "bond": {
         "flag": true,
         "note": "第一期超短融、第一期科创债各 5 亿元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-20/1225483017.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-20/1225483017.PDF",
+        "min_amount_yi": 10
       },
       "disclosure": {
         "flag": true,
@@ -3957,7 +4140,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2025-10-14/1224709421.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2025-10-14/1224709421.PDF"
-        ]
+        ],
+        "material": true
       },
       "reduction": {
         "flag": false,
@@ -4007,7 +4191,8 @@
       "bond": {
         "flag": true,
         "note": "2 月发行 26中证K1 等。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-21/1225486473.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-21/1225486473.PDF",
+        "min_amount_yi": 40
       },
       "disclosure": {
         "flag": false,
@@ -4034,7 +4219,8 @@
           "published": "2026-08-07",
           "title": "中信证券股份有限公司关于完成向特定对象发行H股股票暨股本变动的提示性公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-07/1225462378.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 803725383
         }
       ]
     },
@@ -4047,7 +4233,8 @@
       "bond": {
         "flag": true,
         "note": "1 月发行公司债 26GTHT01 等。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-08-19/1225480560.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-08-19/1225480560.PDF",
+        "min_amount_yi": 56
       },
       "disclosure": {
         "flag": false,
@@ -4069,7 +4256,8 @@
           "url": "https://static.cninfo.com.cn/finalpage/2026-02-06/1224968617.PDF",
           "confirmed": true,
           "date": "2026-02-12",
-          "note": "解除限售 2,916,898 股。"
+          "note": "解除限售 2,916,898 股。",
+          "shares_affected": 2916898
         },
         {
           "kind": "回购注销",
@@ -4097,7 +4285,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-10-24/1225620150.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-10-24/1225620150.PDF"
-        ]
+        ],
+        "min_amount_yi": 40.0
       },
       "disclosure": {
         "flag": false,
@@ -4121,7 +4310,9 @@
           "title": "东方财富信息股份有限公司关于2024年限制性股票激励计划首次授予限制性股票第二个归属期归属结果暨股份上市的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-05-29/1225339310.PDF",
           "confirmed": true,
-          "date": "2026-06-02"
+          "date": "2026-06-02",
+          "shares_affected": 18162200,
+          "incentive": true
         }
       ]
     },
@@ -4142,7 +4333,8 @@
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-04-30/1225262917.PDF",
           "https://static.cninfo.com.cn/finalpage/2025-08-29/1224605979.PDF"
-        ]
+        ],
+        "material": true
       },
       "reduction": {
         "flag": false,
@@ -4160,7 +4352,8 @@
           "published": "2026-03-28",
           "title": "海澜之家集团股份有限公司关于控股股东部分股份解除质押及质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-03-28/1225042726.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 100000000
         }
       ]
     },
@@ -4207,7 +4400,8 @@
       "reduction": {
         "flag": true,
         "note": "已披露成交价或区间下沿 24.90 元，高于 2026-01-20 前一年 242 个交易日未复权收盘价第 80 百分位 23.92 元。",
-        "url": "https://static.cninfo.com.cn/finalpage/2026-01-31/1224959780.PDF"
+        "url": "https://static.cninfo.com.cn/finalpage/2026-01-31/1224959780.PDF",
+        "observed_pct": 0.056
       },
       "summary": "高位减持：已披露成交价或区间下沿 24.90 元，高于 2026-01-20 前一年 242 个交易日未复权收盘价第 80 百分位 23.92 元。",
       "url": "https://static.cninfo.com.cn/finalpage/2026-01-31/1224959780.PDF",
@@ -4227,14 +4421,16 @@
           "published": "2026-10-10",
           "title": "中创智领（郑州）工业技术集团股份有限公司关于控股股东部分股份补充质押的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-10-10/1225598860.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 10010000
         },
         {
           "kind": "流通增加",
           "published": "2026-07-09",
           "title": "中创智领（郑州）工业技术集团股份有限公司关于公司2025年员工持股计划第一个锁定期届满暨解锁条件成就的公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-07-09/1225415231.PDF",
-          "confirmed": true
+          "confirmed": true,
+          "shares_affected": 18234520
         }
       ]
     },
@@ -4250,7 +4446,8 @@
         "url": "https://static.cninfo.com.cn/finalpage/2026-08-21/1225486465.PDF",
         "evidence": [
           "https://static.cninfo.com.cn/finalpage/2026-08-21/1225486465.PDF"
-        ]
+        ],
+        "min_amount_yi": 20.0
       },
       "disclosure": {
         "flag": false,
@@ -4273,7 +4470,8 @@
           "title": "上港集团关于A股限制性股票激励计划首次授予部分第三个限售期及预留授予部分第二个限售期解除限售暨股票上市流通公告",
           "url": "https://static.cninfo.com.cn/finalpage/2026-08-21/1225486458.PDF",
           "confirmed": true,
-          "date": "2026-08-31"
+          "date": "2026-08-31",
+          "shares_affected": 31601928
         }
       ]
     },

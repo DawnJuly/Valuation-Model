@@ -148,6 +148,11 @@ def apply_governance(stock, governance):
     stock['bond_risk'] = bool((event.get('bond') or {}).get('flag'))
     stock['reduction_risk'] = bool((event.get('reduction') or {}).get('flag'))
     stock['disclosure_risk'] = bool((event.get('disclosure') or {}).get('flag'))
+    b, r = event['bond'], event['reduction']
+    stock['risk_inputs'] = dict(bond_yi=b.get('amount_yi') or b.get('min_amount_yi'),
+                                sold_pct=r.get('ratio_pct') or r.get('observed_pct'),
+                                material=event['disclosure'].get('material', False),
+                                debt_distress=event.get('debt_distress'))
     stock['capital_events'] = event.get('capital_events', [])
     stock['governance_note'] = (event.get('summary') or '').strip()
     stock['risk_event_note'] = stock['governance_note']
@@ -220,8 +225,8 @@ def build(args):
         data['leader_members'].pop(track, None)
     data['industry_valuation'] = profiles
     data.setdefault('audit_revision', True)
-    data['risk_settings'].setdefault('bond_penalty', 4)
-    data['risk_settings'].setdefault('reduction_penalty', 4)
+    data['risk_settings']['bond_penalty'] = 3
+    data['risk_settings']['reduction_penalty'] = 5
     data['risk_settings'].setdefault('disclosure_penalty', 2)
 
     notices = notices_by_code(manifest_rows())

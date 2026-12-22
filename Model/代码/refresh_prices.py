@@ -84,8 +84,19 @@ def multiple_cases(data, sector, roe, anchor, corrected_ps):
     return cases
 
 
-def capital_adjustments(events, asof):
-    """按发生日与公告日筛选证据。同类风险每家公司只扣一次。"""
+def tier_points(pct, cutoffs, points):
+    """Thresholds are inclusive lower bounds in percentage points."""
+    from bisect import bisect_right
+    return points[bisect_right(cutoffs, pct)]
+
+
+def exposure_pct(event, shares):
+    if event.get('shares_affected') and shares:
+        return event['shares_affected'] / (shares * 1e6)  # 总股本单位为亿股，结果为百分点
+    return event.get('ratio_pct')
+
+
+def capital_adjustments(events, asof, shares=None, central=None):
     from calendar import monthrange
 
     end = date.fromisoformat(asof)
@@ -95,7 +106,13 @@ def capital_adjustments(events, asof):
         return date(y, m+1, min(end.day, monthrange(y, m+1)[1]))
 
     annual, half = start(12), start(6)
-    costs = {'发行或转股': 4, '流通增加': 2, '质押': 2, '司法拍卖': 4}
+    bands = {
+        '发行或转股': ([.5, 2, 5, 10], [.5, 1, 2, 4, 6]),
+        '激励': ([.1, .5], [.25, .5, 1]),
+        '流通增加': ([.5, 2, 5], [.25, .5, 1, 2]),
+        '质押': ([.5, 2, 5], [.5, 1, 2, 4]),
+        '司法拍卖': ([1, 5], [2, 4, 6]),
+    }
     applied, bonus = {}, 0
     for event in events:
         kind = event['kind']
@@ -104,14 +121,76 @@ def capital_adjustments(events, asof):
         if not event.get('url') or not event.get('confirmed') or disclosed > end or not annual <= when <= end:
             continue
         if kind == '回购注销':
-            # 核对单次实际注销量，避免合计重复公告或把激励回收算成股东回报。
             if (when >= half and event.get('date') and event.get('market_buyback')
                     and event.get('cancelled') and event.get('before', 0) > 0
                     and event['before'] <= 100 * event['cancelled'] <= 100 * event['before']):
-                bonus = 4
+                size = 100 * event['cancelled'] / event['before']
+                price = event.get('average_price')
+                value = tier_points(size, [2, 3], [2, 3, 4])
+                if pos(price) and pos(central):
+                    value += 1 if price <= .8*central else -1 if price > central else 0
+                else:
+                    value = 1
+                bonus = max(bonus, value)
         elif not (event.get('clearly_positive') and event.get('reason', '').strip()):
-            applied[kind] = costs[kind]
+            pct = exposure_pct(event, shares)
+            band = '激励' if kind=='发行或转股' and event.get('incentive') and pct is not None and pct<2 else kind
+            points = tier_points(pct or 0, *bands[band])
+            applied[kind] = max(applied.get(kind, 0), points)
     return applied, bonus
+
+
+def governance_score(s, risk, asof):
+    """Keep accounting, disclosure and documented debt distress outside the ordinary cap."""
+    charges, bonus = capital_adjustments(s.get('capital_events', []), asof, s.get('shares'), s.get('val_central_final'))
+    equity = sum(charges.values())
+    inputs = s.get('risk_inputs', {})
+    distress = inputs.get('debt_distress') or {}
+    severe = distress.get('points', 0)
+    if severe and (severe not in (4,6,8) or not distress.get('url') or not distress.get('reason')):
+        raise ValueError('严重偿债风险需要公告依据及4、6或8分的分级')
+    notes = [s.get('governance_note','')]
+    bond = reduction = disclosure = 0
+    if severe:
+        notes.append(f"偿债压力 −{severe} {distress['reason']}")
+    elif s.get('bond_risk'):
+        if s['sector']=='银行':
+            notes.append('银行发债豁免')
+        else:
+            amount = inputs.get('bond_yi')
+            net = s['asset'] - s['liab']
+            if amount and net>0:
+                size = 100*amount/net
+                bond = tier_points(size, [2,5,10,20], [.5,1,1.5,2,3])
+                notes.append(f'核实发债额占净资产 {size:.2f}%')
+            else:
+                bond = 1
+                notes.append('缺可比融资比例，暂计1分')
+    if s.get('reduction_risk'):
+        pct = inputs.get('sold_pct')
+        reduction = tier_points(pct or 0, [.1,.5,1,2,5], [.5,1,2,3,4,5])
+        notes.append(f'核实高位减持 {pct:.5g}%' if pct else '减持比例待核')
+    if s.get('disclosure_risk'):
+        disclosure = 2 if inputs.get('material') else 1
+    # Excel uses these same unit exposures, scaled by the adjustable category maxima.
+    s.update(bond_factor=bond/3, reduction_factor=reduction/5, disclosure_factor=disclosure/2)
+    bond = risk['bond_penalty'] * s['bond_factor']
+    reduction = risk['reduction_penalty'] * s['reduction_factor']
+    disclosure = risk['disclosure_penalty'] * s['disclosure_factor']
+    raw = equity + bond + reduction
+    ordinary = min(6, raw)
+    s.update(bond_penalty=bond, reduction_penalty=reduction, disclosure_penalty=disclosure,
+             equity_penalty=equity, buyback_bonus=bonus, distress_penalty=severe,
+             ordinary_raw=raw, ordinary_penalty=ordinary, conduct_penalty=ordinary+disclosure+severe)
+    notes.extend(f'{name} −{points:g}' for name,points in
+                 [*charges.items(),('发债',bond),('高位减持',reduction)] if points)
+    if raw>ordinary:
+        notes.append(f'普通风险合计 {raw:g}，封顶6分')
+    if disclosure:
+        notes.append(f'披露 −{disclosure:g}')
+    if bonus:
+        notes.append(f'大规模回购注销 +{bonus}')
+    s['risk_event_note']='；'.join(filter(None,notes)).replace('。；','；')
 
 
 def model_ranks(d):
@@ -270,22 +349,7 @@ def update_prices_and_scores(d, eligibility_date):
        s['bonus']=risk['long_bonus']*(3 if positive==observed==10 else 2 if observed>=8 and positive/observed>=.9
                                      else 1 if observed>=8 and positive/observed>=.8 else 0)/3
        correction=risk['correction_penalty'] if s['correction'] else 0
-       bond=risk.get('bond_penalty',0) if s.get('bond_risk') and s['sector']!='银行' else 0
-       reduction=risk.get('reduction_penalty',0) if s.get('reduction_risk') else 0
-       disclosure=risk.get('disclosure_penalty',0) if s.get('disclosure_risk') else 0
-       s['bond_penalty']=bond
-       s['reduction_penalty']=reduction
-       s['disclosure_penalty']=disclosure
-       charges,s['buyback_bonus']=capital_adjustments(s.get('capital_events',[]),d['asof'])
-       s['equity_penalty']=sum(charges.values())
-       s['conduct_penalty']=bond+reduction+disclosure+s['equity_penalty']
-       notes=[s.get('governance_note','')]
-       if s.get('bond_risk') and s['sector']=='银行':
-        notes.append('银行发债豁免')
-       notes.extend(f'{name} −{points}' for name,points in charges.items())
-       if s['buyback_bonus']:
-        notes.append('半年内大规模回购注销 +4')
-       s['risk_event_note']='；'.join(filter(None,notes))
+       governance_score(s,risk,d['asof'])
        if policy:
         width=policy['shock_saturation_width']
         scored=[max(0,min(1,(risk['earnings_cutoff']-row['drop'])/width))*row['age_weight'] for row in s['risk_history']]
