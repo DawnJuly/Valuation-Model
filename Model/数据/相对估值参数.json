@@ -18,76 +18,6 @@
     }
   ],
   "估值参数": {
-    "002714.SZ": {
-      "method": "ev_ebitda",
-      "multiples": [
-        8,
-        10,
-        12
-      ],
-      "margin_source": "five_year_median",
-      "rationale": "生猪养殖处于亏损低谷，负PE和FCF不具代表性。以2021–2025年EBIT率的五年中位（约13.3%）加回2025年折旧摊销得到正常化EBITDA；按养殖业跨周期EV/EBITDA 8–12倍，扣净债务和少数股东权益。对应周期正常化而非当期亏损外推。"
-    },
-    "300498.SZ": {
-      "method": "ev_ebitda",
-      "multiples": [
-        8,
-        10,
-        12
-      ],
-      "margin_source": "five_year_median",
-      "rationale": "生猪周期低谷，扣非为负，PE失效。用2021–2025年EBIT率中位（约5.9%）、2025年D&A和净债务重建正常化EV/EBITDA；8–12倍反映养殖周期与轻资产代养模式的混合风险。"
-    },
-    "600143.SH": {
-      "method": "ev_ebitda",
-      "multiples": [
-        9,
-        11,
-        13
-      ],
-      "margin_source": "forecast_anchor",
-      "rationale": "改性塑料毛利率薄、当前盈利处于低位，DCF被高杠杆和营运资本放大。使用既有企业模型经周期调整的EBIT率锚3.5%、2025年折旧摊销和净债务；EV/EBITDA 9–13倍以基础化工与化工新材料可比为参照，避免把折旧前利润误当自由现金流。"
-    },
-    "600160.SH": {
-      "method": "ev_ebitda",
-      "multiples": [
-        12,
-        15,
-        18
-      ],
-      "margin_source": "forecast_anchor",
-      "rationale": "氟化工高景气使正常化DCF被旧五年低谷拉低；既有企业模型已对连续两期高利润率给当前25%权重，EBIT率锚12.0%。加回2025年D&A并用12–18倍EV/EBITDA，反映制冷冷媒配额和高端含氟材料的成长性，同时保留12倍压力。"
-    },
-    "300759.SZ": {
-      "method": "ev_ebitda",
-      "multiples": [
-        20,
-        24,
-        28
-      ],
-      "margin_source": "five_year_median",
-      "rationale": "CRO/CDMO研发资本化与产能爬坡压低会计现金FCF，收入DCF对当期负现金率过度敏感。以2021–2025年EBIT率中位16.4%、2025年D&A得到正常化EBITDA；20–28倍对应A股高成长医药研发服务龙头，高于海外医疗支持服务中位，故保留压力20倍。"
-    },
-    "600025.SH": {
-      "method": "ev_ebitda",
-      "multiples": [
-        12,
-        14,
-        16
-      ],
-      "margin_source": "five_year_median",
-      "rationale": "水电来水有年度波动，五年及可用十年 EBIT 率中位按60%和40%合成，采用12至16倍交叉检验。"
-    },
-    "600875.SH": {
-      "method": "ev_ebitda",
-      "multiples": [
-        12,
-        15,
-        18
-      ],
-      "margin_source": "five_year_median",
-      "rationale": "发电与重型装备订单周期、R&D和营运资本使收入DCF的现金率长期偏低；以2021–2025年EBIT率中位4.8%、2025年D&A及净现金重建EV/EBITDA。电气设备全球可比较高（美国行业样本中位约20x），本模型取12–18倍较保守，净现金按面值加回。"
-    },
     "600026.SH": {
       "method": "ev_ebitda",
       "multiples": [
@@ -97,54 +27,6 @@
       ],
       "margin_source": "forecast_anchor",
       "rationale": "油运是运价周期，单年TCE高位不能永续，但船队重置价值和周期EBITDA比净利更稳定。使用既有企业模型的周期EBIT率锚20.0%、2025年D&A和净债务；8–12倍EV/EBITDA对应运输行业周期区间并反映油运船队更新约束。"
-    },
-    "600428.SH": {
-      "method": "ev_ebitda",
-      "multiples": [
-        7,
-        9,
-        11
-      ],
-      "margin_source": "forecast_anchor",
-      "rationale": "中远海特是多用途/重吊/汽车船等特种航运，利润随运价和新增运力波动。使用既有企业模型锚9.9% EBIT率、2025年D&A及净债务，7–11倍EV/EBITDA反映较高成长与运力周期风险并存。"
-    },
-    "600111.SH": {
-      "method": "ev_ebitda",
-      "multiples": [
-        14,
-        18,
-        22
-      ],
-      "margin_source": "five_year_median",
-      "rationale": "稀土配额与价格波动，五年及可用十年 EBIT 率中位按60%和40%合成，14至22倍保留价格回落风险。"
-    },
-    "000831.SZ": {
-      "method": "ev_ebitda",
-      "multiples": [
-        14,
-        18,
-        22
-      ],
-      "margin_source": "five_year_median",
-      "rationale": "以五年及可用十年 EBIT 率中位按60%和40%合成，不计未落实的注入。14至22倍仍难解释市场定价。"
-    },
-    "002460.SZ": {
-      "method": "normalized_pe",
-      "multiples": [
-        18,
-        24,
-        30
-      ],
-      "rationale": "锂价2024–2025低谷导致2025年扣非-3.9亿元，单年PE失效。按2025年年度与2026TTM扣非各半得到正常化归母24.0亿元（与既有有色正常化锚一致）；18–30倍对应锂资源成本曲线和成长性，30倍为复苏上限。"
-    },
-    "600177.SH": {
-      "method": "book_nav",
-      "multiples": [
-        0.85,
-        1,
-        1.15
-      ],
-      "rationale": "雅戈尔是品牌服饰、房地产与宁波银行等长期投资并存的控股型公司；缺少公平值逐项披露，按2026Q3归母净资产/股本9.31元做NAV/PB估值，0.85–1.15倍覆盖控股折价到资产价值。此方法避免把投资归母当作永续PE利润，也避免对地产利润给正倍数。"
     },
     "600018.SH": {
       "method": "sotp_core_investments",

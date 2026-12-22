@@ -360,7 +360,7 @@ function industryWorkbook(sector,companies){
   const coverageRows=[];
   companies.forEach(company=>{
     model.years.forEach(year=>{
-      const states=ends.map(suffix=>company.periods[year+'-'+suffix].status);
+      const states=ends.map(suffix=>company.periods[year+'-'+suffix]?.status ?? '未采集');
       const downloads=names.filter(kind=>pdfIndex.get(company.symbol+'/'+year+'/'+kind)?.downloaded).length;
       coverageRows.push([company.name,company.symbol,year,...states,downloads]);
     });
@@ -378,7 +378,7 @@ function industryWorkbook(sector,companies){
       sourceLink(source,'C'+inputRow,thsUrl(company),'同花顺 F10');
       inputRow++;
       for(const label of peerAmounts){
-        const amounts=fiscalYears.map(year=>company.periods[year+'-'+suffix].values[label]??null);
+        const amounts=fiscalYears.map(year=>company.periods[year+'-'+suffix]?.values?.[label]??null);
         grid(source,inputRow,2,1,2+amounts.length).values=[[label,company.symbol,...amounts]];
         const raw=grid(source,inputRow,4,1,amounts.length);
         raw.setNumberFormat(auditNumber);

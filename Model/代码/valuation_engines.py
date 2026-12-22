@@ -9,6 +9,8 @@ def prepare(data, cache):
     from forecast import ForecastEnv, cash_bridge
 
     for name, model in models().items():
+        if name not in data['industry_valuation']:
+            continue
         if not data.get('forecast_revision') and model.legacy_range:
             data['sectors'][name][1:3] = list(model.legacy_range)
         data['industry_valuation'][name]['method'] = model.method

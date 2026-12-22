@@ -70,6 +70,28 @@ def verify_quotes(session, codes, asof, values):
         if index % 20 == 0:
             print(f'行情核验 {index}/{len(codes)}', flush=True)
         time.sleep(.2)
+    # 东方财富连接不可用时，用新浪同日收盘进行独立补核。
+    for offset in range(0, len(codes), 30):
+        batch = codes[offset:offset+30]
+        symbols = ','.join(code[-2:].lower()+code[:6] for code in batch)
+        try:
+            response = session.get('https://hq.sinajs.cn/list='+symbols, headers={'Referer': 'https://finance.sina.com.cn/', 'User-Agent': 'Mozilla/5.0'}, timeout=20)
+            response.raise_for_status()
+            for line in response.text.splitlines():
+                if '="' not in line:
+                    continue
+                key, payload = line.split('="', 1)
+                fields = payload.split(',')
+                symbol = key[-6:]
+                if symbol not in values or len(fields) < 32 or fields[30] != asof:
+                    continue
+                row = values[symbol]
+                row['sina_close'] = float(fields[3])
+                if abs(row['sina_close']-row['price']) > .005:
+                    row['quote_errors'].append('新浪同日收盘存在差异')
+                row['quote_verified'] = (row['quote_verified'] or (row['ths_close'] is not None and abs(row['sina_close']-row['price']) <= .005)) and not any('差异' in x for x in row['quote_errors'])
+        except (requests.RequestException, ValueError):
+            continue
     return values
 
 

@@ -8,10 +8,10 @@
 | --- | --- |
 | [assemble_model.py](assemble_model.py) | 从财报缓存、行情股本、公告及研究输入组装快照 |
 | [registry.py](registry.py)、[industry_valuation.py](industry_valuation.py) | 注册行业、选择估值方法、生成三情景结果 |
-| [valuation_engines.py](valuation_engines.py)、[forecast.py](forecast.py) | 运行分行业预测、现金流折现、创新药管线与资本回报模型 |
+| [valuation_engines.py](valuation_engines.py)、[forecast.py](forecast.py) | 运行分行业预测、现金流折现与资本回报模型 |
 | [operations.py](operations.py)、[segment_fcff.py](segment_fcff.py) | 经营情景、有效产能、结构单价、六年分部 FCFF 与第三年退出 EV/EBITDA |
 | [relative_valuation.py](relative_valuation.py) | 正常化 PE、EV/EBITDA、NAV/PB 和 SOTP |
-| [financials.py](financials.py)、[infrastructure.py](infrastructure.py)、[materials.py](materials.py)、[manufacturing.py](manufacturing.py)、[consumer.py](consumer.py)、[healthcare.py](healthcare.py)、[specialized.py](specialized.py) | 按金融、基础设施、材料、制造、消费、医疗等商业模式定义行业规则 |
+| [financials.py](financials.py)、[infrastructure.py](infrastructure.py)、[materials.py](materials.py)、[manufacturing.py](manufacturing.py)、[consumer.py](consumer.py)、[specialized.py](specialized.py) | 按金融、基础设施、材料、制造、消费等商业模式定义行业规则 |
 | [base.py](base.py)、[common.py](common.py) | 共享行业接口、数学和财务辅助函数 |
 | [history.py](history.py)、[refresh_prices.py](refresh_prices.py) | 读取财报历史、按披露时点回算、更新收盘、风险扣分与研究池排序 |
 | [screen_latest.py](screen_latest.py) | 按指定日期更新收盘、实际派息率及总市值，重新计算 TTM 毛利率、每股经营现金流并输出筛选原因。银行、保险、证券毛利率留空。 |

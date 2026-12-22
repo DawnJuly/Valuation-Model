@@ -1,15 +1,4 @@
 {
-  "000538.SZ": {
-    "name": "云南白药",
-    "dimension": 0,
-    "supported": false,
-    "fact": "养元青防脱产品持有特妆证和发明专利，销售收入4.6亿元，同比增长近10%。",
-    "boundary": "继续跟踪毛利及专利届满后的销售。",
-    "period": "2025-12-31",
-    "page": 18,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-01/1225067975.PDF#page=18",
-    "path": "财报归档\\中药\\000538云南白药\\2025\\年报.pdf"
-  },
   "601319.SH": {
     "name": "中国人保",
     "dimension": 3,
@@ -42,83 +31,6 @@
     "page": 42,
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225035569.PDF#page=42",
     "path": "财报归档\\保险\\601601中国太保\\2025\\年报.pdf"
-  },
-  "002714.SZ": {
-    "name": "牧原股份",
-    "dimension": 3,
-    "supported": false,
-    "fact": "生猪养殖完全成本约12元/公斤，同比下降约2元。",
-    "boundary": "跟踪饲料价格、疫病和同业完全成本。",
-    "period": "2025-12-31",
-    "page": 14,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-28/1225042507.PDF#page=14",
-    "path": "财报归档\\养殖\\002714牧原股份\\2025\\年报.pdf"
-  },
-  "300498.SZ": {
-    "name": "温氏股份",
-    "dimension": 3,
-    "supported": false,
-    "fact": "毛鸡出栏完全成本约5.7元/斤，年度表现稳定。",
-    "boundary": "按相同畜种、出栏体重及期间比较。",
-    "period": "2025-12-31",
-    "page": 31,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-22/1225137588.PDF#page=31",
-    "path": "财报归档\\养殖\\300498温氏股份\\2025\\年报.pdf"
-  },
-  "600276.SH": {
-    "name": "恒瑞医药",
-    "dimension": 0,
-    "supported": false,
-    "fact": "艾玛昔替尼于2025年3月获批，年报列明靶点和适应症。",
-    "boundary": "核对保护期限、实际销售与竞品。",
-    "period": "2025-12-31",
-    "page": 16,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-26/1225032585.PDF#page=16",
-    "path": "财报归档\\创新药\\600276恒瑞医药\\2025\\年报.pdf"
-  },
-  "002223.SZ": {
-    "name": "鱼跃医疗",
-    "dimension": 0,
-    "supported": false,
-    "fact": "持续葡萄糖监测系统于2025年取得医疗器械注册证。",
-    "boundary": "准入的商业价值取决于耗材销量和毛利。",
-    "period": "2025-12-31",
-    "page": 63,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-25/1225185114.PDF#page=63",
-    "path": "财报归档\\医疗器械\\002223鱼跃医疗\\2025\\年报.pdf"
-  },
-  "002432.SZ": {
-    "name": "九安医疗",
-    "dimension": 0,
-    "supported": false,
-    "fact": "披露全球多地区产品注册。",
-    "boundary": "须逐一验证主要获批产品和持续销售。",
-    "period": "2025-12-31",
-    "page": 18,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-29/1225246455.PDF#page=18",
-    "path": "财报归档\\医疗器械\\002432九安医疗\\2025\\年报.pdf"
-  },
-  "300760.SZ": {
-    "name": "迈瑞医疗",
-    "dimension": 0,
-    "supported": false,
-    "fact": "期末医疗器械注册证1547个，上年同期1389个。",
-    "boundary": "注册证数仅反映准入范围。",
-    "period": "2025-12-31",
-    "page": 112,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225059012.PDF#page=112",
-    "path": "财报归档\\医疗器械\\300760迈瑞医疗\\2025\\年报.pdf"
-  },
-  "603259.SH": {
-    "name": "药明康德",
-    "dimension": 1,
-    "supported": false,
-    "fact": "持续经营业务期末在手订单580亿元，同比增长28.8%。",
-    "boundary": "订单支持客户承诺，转换成本仍需同客户续签及迁移数据。",
-    "period": "2025-12-31",
-    "page": 11,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-24/1225025225.PDF#page=11",
-    "path": "财报归档\\医疗研发外包\\603259药明康德\\2025\\年报.pdf"
   },
   "000333.SZ": {
     "name": "美的集团",
@@ -153,28 +65,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225038336.PDF#page=31",
     "path": "财报归档\\家电\\600690海尔智家\\2025\\年报.pdf"
   },
-  "000338.SZ": {
-    "name": "潍柴动力",
-    "dimension": 0,
-    "supported": false,
-    "fact": "全年获授权专利1488项。",
-    "boundary": "跟踪技术授权和整机销售的联系。",
-    "period": "2025-12-31",
-    "page": 14,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225037559.PDF#page=14",
-    "path": "财报归档\\汽车及零部件\\000338潍柴动力\\2025\\年报.pdf"
-  },
-  "002594.SZ": {
-    "name": "比亚迪",
-    "dimension": 0,
-    "supported": false,
-    "fact": "全球累计授权专利超过4.2万项。",
-    "boundary": "专利组合需与关键产品、有效期及毛利对应。",
-    "period": "2025-12-31",
-    "page": 55,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-28/1225045351.PDF#page=55",
-    "path": "财报归档\\汽车及零部件\\002594比亚迪\\2025\\年报.pdf"
-  },
   "600066.SH": {
     "name": "宇通客车",
     "dimension": 0,
@@ -197,17 +87,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-18/1225014577.PDF#page=14",
     "path": "财报归档\\汽车及零部件\\600660福耀玻璃\\2025\\年报.pdf"
   },
-  "600028.SH": {
-    "name": "中国石化",
-    "dimension": 3,
-    "supported": false,
-    "fact": "进口LNG采购成本下降带来的同比影响约45亿元。",
-    "boundary": "商品价格下行也会降低成本，持续优势待核。",
-    "period": "2025-12-31",
-    "page": 25,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-23/1225024063.PDF#page=25",
-    "path": "财报归档\\油气与石化\\600028中国石化\\2025\\年报.pdf"
-  },
   "600938.SH": {
     "name": "中国海油",
     "dimension": 3,
@@ -218,17 +97,6 @@
     "page": 13,
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225036017.PDF#page=13",
     "path": "财报归档\\油气与石化\\600938中国海油\\2025\\年报.pdf"
-  },
-  "601857.SH": {
-    "name": "中国石油",
-    "dimension": 3,
-    "supported": false,
-    "fact": "单位油气操作成本12.04美元/桶，上年12.05美元。",
-    "boundary": "操作成本与桶油主要成本口径不同。",
-    "period": "2025-12-31",
-    "page": 25,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-30/1225049376.PDF#page=25",
-    "path": "财报归档\\油气与石化\\601857中国石油\\2025\\年报.pdf"
   },
   "601225.SH": {
     "name": "陕西煤业",
@@ -252,50 +120,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-28/1225047161.PDF#page=29",
     "path": "财报归档\\煤炭\\601898中煤能源\\2025\\年报.pdf"
   },
-  "003816.SZ": {
-    "name": "中国广核",
-    "dimension": 3,
-    "supported": false,
-    "fact": "发电厂利用小时7751小时，上年7727小时。",
-    "boundary": "核电可利用率、检修周期和单位成本须结合判断。",
-    "period": "2025-12-31",
-    "page": 11,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-26/1225030278.PDF#page=11",
-    "path": "财报归档\\电力\\003816中国广核\\2025\\年报.pdf"
-  },
-  "600011.SH": {
-    "name": "华能国际",
-    "dimension": 3,
-    "supported": false,
-    "fact": "境内火电机组生产供电煤耗292.05克/千瓦时。",
-    "boundary": "比较相同机组容量及负荷。",
-    "period": "2025-12-31",
-    "page": 12,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-25/1225029354.PDF#page=12",
-    "path": "财报归档\\电力\\600011华能国际\\2025\\年报.pdf"
-  },
-  "600025.SH": {
-    "name": "华能水电",
-    "dimension": 3,
-    "supported": false,
-    "fact": "年报披露流域梯级开发、集控运营模式。",
-    "boundary": "核对水情标准化后的增发电量和单位成本。",
-    "period": "2025-12-31",
-    "page": 10,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-29/1225231661.PDF#page=10",
-    "path": "财报归档\\电力\\600025华能水电\\2025\\年报.pdf"
-  },
-  "600795.SH": {
-    "name": "国电电力",
-    "dimension": 3,
-    "supported": false,
-    "fact": "火电机组平均供电煤耗293.85克/千瓦时。",
-    "boundary": "需与相同容量、燃料口径的机组对比。",
-    "period": "2025-12-31",
-    "page": 11,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-15/1225103091.PDF#page=11",
-    "path": "财报归档\\电力\\600795国电电力\\2025\\年报.pdf"
-  },
   "600886.SH": {
     "name": "国投电力",
     "dimension": 3,
@@ -307,50 +131,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2026-04-30/1225257700.PDF#page=33",
     "path": "财报归档\\电力\\600886国投电力\\2025\\年报.pdf"
   },
-  "000568.SZ": {
-    "name": "泸州老窖",
-    "dimension": 0,
-    "supported": false,
-    "fact": "传统酿制技艺于2006年入选首批国家级非物质文化遗产名录。",
-    "boundary": "以核心产品批价和现金回款检验变现能力。",
-    "period": "2025-12-31",
-    "page": 13,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-29/1225240660.PDF#page=13",
-    "path": "财报归档\\白酒\\000568泸州老窖\\2025\\年报.pdf"
-  },
-  "000858.SZ": {
-    "name": "五粮液",
-    "dimension": 0,
-    "supported": false,
-    "fact": "年报披露“1366”传统酿造技艺及工序控制。",
-    "boundary": "品牌变现还需同口径出厂价、渠道回款。",
-    "period": "2025-12-31",
-    "page": 12,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-30/1225273091.PDF#page=12",
-    "path": "财报归档\\白酒\\000858五粮液\\2025\\年报.pdf"
-  },
-  "600809.SH": {
-    "name": "山西汾酒",
-    "dimension": 0,
-    "supported": false,
-    "fact": "取得6项授权专利和2项软件著作权，并研发6款新酒体。",
-    "boundary": "需拆分主力产品定价与新增技术贡献。",
-    "period": "2025-12-31",
-    "page": 8,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-23/1225156714.PDF#page=8",
-    "path": "财报归档\\白酒\\600809山西汾酒\\2025\\年报.pdf"
-  },
-  "601919.SH": {
-    "name": "中远海控",
-    "dimension": 2,
-    "supported": false,
-    "fact": "海洋联盟DAY9航线产品提供上百组直达服务。",
-    "boundary": "航线协作体现连接能力，存量客户效用的增量待验证。",
-    "period": "2025-12-31",
-    "page": 13,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-20/1225019947.PDF#page=13",
-    "path": "财报归档\\航运\\601919中远海控\\2025\\年报.pdf"
-  },
   "002415.SZ": {
     "name": "海康威视",
     "dimension": 0,
@@ -361,17 +141,6 @@
     "page": 84,
     "url": "https://static.cninfo.com.cn/finalpage/2026-04-18/1225123062.PDF#page=84",
     "path": "财报归档\\计算机设备\\002415海康威视\\2025\\年报.pdf"
-  },
-  "600050.SH": {
-    "name": "中国联通",
-    "dimension": 1,
-    "supported": false,
-    "fact": "融合渗透率提高至78.3%。",
-    "boundary": "套餐组合可能增加迁移步骤，还需流失率。",
-    "period": "2025-12-31",
-    "page": 10,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-20/1225078768.PDF#page=10",
-    "path": "财报归档\\通信\\600050中国联通\\2025\\年报.pdf"
   },
   "600941.SH": {
     "name": "中国移动",
@@ -516,17 +285,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-21/1225022321.PDF#page=51",
     "path": "财报归档\\银行\\601998中信银行\\2025\\年报.pdf"
   },
-  "000895.SZ": {
-    "name": "双汇发展",
-    "dimension": 3,
-    "supported": false,
-    "fact": "披露冷链生产、销售和配送的一体化经营方式。",
-    "boundary": "未观察到同口径每吨履约成本差。",
-    "period": "2025-12-31",
-    "page": 20,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-25/1225028113.PDF#page=20",
-    "path": "财报归档\\食品饮料\\000895双汇发展\\2025\\年报.pdf"
-  },
   "600600.SH": {
     "name": "青岛啤酒",
     "dimension": 3,
@@ -582,17 +340,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-30/1225049417.PDF#page=28",
     "path": "财报归档\\高速公路\\600377宁沪高速\\2025\\年报.pdf"
   },
-  "000792.SZ": {
-    "dimension": 0,
-    "supported": true,
-    "fact": "2025 年报披露察尔汗盐湖氯化钾/锂资源，公司掌握氯化钾全工艺与吸附提锂/膜分离技术；2025 年生产氯化钾 490.02 万吨、碳酸锂 4.65 万吨。",
-    "boundary": "资源禀赋与工艺支撑成本优势；需核对钾锂价格、五矿盐湖并表贡献与资本开支。",
-    "page": 26,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225061823.PDF#page=26",
-    "path": "财报归档\\化工\\000792盐湖股份\\2025\\年报.pdf",
-    "name": "盐湖股份",
-    "period": "2025-12-31"
-  },
   "000408.SZ": {
     "dimension": 0,
     "supported": true,
@@ -602,72 +349,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2026-03-14/1225009932.PDF#page=27",
     "path": "财报归档\\化工\\000408藏格矿业\\2025\\年报.pdf",
     "name": "藏格矿业",
-    "period": "2025-12-31"
-  },
-  "002709.SZ": {
-    "dimension": 0,
-    "supported": true,
-    "fact": "2025 年报披露累计申请专利超 1,300 项、授权 692 项、PCT 134 件；液体六氟磷酸锂工艺单位成本较低，2025 年锂电材料设计产能 136.24 万吨。",
-    "boundary": "专利与工艺支持技术/成本壁垒；需核对六氟与电解液价差、产能利用率 42%–85% 及海外基地爬坡。",
-    "page": 16,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-10/1225002090.PDF#page=16",
-    "path": "财报归档\\化工\\002709天赐材料\\2025\\年报.pdf",
-    "name": "天赐材料",
-    "period": "2025-12-31"
-  },
-  "600096.SH": {
-    "dimension": 0,
-    "supported": true,
-    "fact": "2025 年报披露磷矿储量近 8 亿吨、原矿产能 1,450 万吨/年，合成氨产能 270 万吨/年、自给率 97% 以上；化肥总产能超 1,000 万吨（磷肥 555 万吨、尿素 290 万吨）。",
-    "boundary": "资源与一体化支持成本优势；需核对硫磺外采、云南运距、镇雄磷矿进度与磷肥出口政策。",
-    "page": 19,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-24/1225025863.PDF#page=19",
-    "path": "财报归档\\化工\\600096云天化\\2025\\年报.pdf",
-    "name": "云天化",
-    "period": "2025-12-31"
-  },
-  "600160.SH": {
-    "dimension": 0,
-    "supported": true,
-    "fact": "2025 年报披露 HCFC-22 生产配额 3.84 万吨（全国 26.3%）、HFCs 配额 29.99 万吨（占全国同类 39.30%），四代制冷剂与含氟聚合物矩阵完整。",
-    "boundary": "配额形成特许经营壁垒；需核对配额政策变化、制冷剂价格与含氟聚合物毛利。",
-    "page": 50,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-23/1225147997.PDF#page=50",
-    "path": "财报归档\\化工\\600160巨化股份\\2025\\年报.pdf",
-    "name": "巨化股份",
-    "period": "2025-12-31"
-  },
-  "600426.SH": {
-    "dimension": 3,
-    "supported": false,
-    "fact": "2025 年报披露煤气化平台、柔性联产与‘一体两翼’布局，2025 年研发费用 8.86 亿元（+34.08%）、经营现金流 41.98 亿元；营收/归母同比 -9.52%/-15.04%。",
-    "boundary": "成本领先来自装置与联产效率，年报未披露同业单位成本对比；需核对煤价、产品价差与荆州基地投产。",
-    "page": 10,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225051474.PDF#page=10",
-    "path": "财报归档\\化工\\600426华鲁恒升\\2025\\年报.pdf",
-    "name": "华鲁恒升",
-    "period": "2025-12-31"
-  },
-  "002601.SZ": {
-    "dimension": 3,
-    "supported": true,
-    "fact": "2025 年报披露钛白粉产能 151 万吨/年、海绵钛 8 万吨/年，均居全球第一；钛矿自给，硫酸法与氯化法双工艺。",
-    "boundary": "规模与钛矿自给支持成本优势；需核对钛白粉供给过剩、出口价差与钛矿自给率。",
-    "page": 13,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-28/1225206979.PDF#page=13",
-    "path": "财报归档\\化工\\002601龙佰集团\\2025\\年报.pdf",
-    "name": "龙佰集团",
-    "period": "2025-12-31"
-  },
-  "600143.SH": {
-    "dimension": 0,
-    "supported": true,
-    "fact": "2025 年报披露累计申请国内外专利 7,621 件（发明 5,551 件、PCT 701 件、国外 445 件），23 个生产基地，服务 130 多个国家；2025 年营收 653.96 亿元（+8.07%）。",
-    "boundary": "专利与全球客户认证支持无形资产/转换成本；需核对专利转化为吨毛利、绿色石化盈利与海外贸易环境。",
-    "page": 21,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-04-21/1225132815.PDF#page=21",
-    "path": "财报归档\\化工\\600143金发科技\\2025\\年报.pdf",
-    "name": "金发科技",
     "period": "2025-12-31"
   }
 }

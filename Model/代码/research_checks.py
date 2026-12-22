@@ -124,12 +124,12 @@ def reports(data, emit, status):
     from refresh_prices import exposure_pct
     stocks = data['stocks']
     risk = json.loads((DATA/'公司治理风险核查.json').read_text('utf8'))
-    if data['asof'] != risk['asof']:
-        raise ValueError('专项核查日期和估值日不一致')
+    if risk['asof'] > data['asof']:
+        raise ValueError('专项核查日期晚于估值日')
     firms = risk['companies']
     counts = {k:sum(x[k]['flag'] for x in firms.values()) for k in ['bond','reduction','disclosure','accounting']}
     rows = [f"# 公司治理与财务风险核查", '',
-        f"截至 {data['asof']}，{len(stocks)} 家上市公司。巨潮索引 {sum(x['screened'] for x in firms.values()):,} 条，"
+        f"治理核查截至 {risk['asof']}，估值日 {data['asof']}，{len(stocks)} 家上市公司。巨潮索引 {sum(x['screened'] for x in firms.values()):,} 条，"
         f"筛出 {sum(sum(x['candidates'].values()) for x in firms.values())} 份发债、减持及披露候选原文，另核对股权操作公告和定期报告。"
         f"发债 {counts['bond']} 家，其中银行豁免 {sum(s['bond_risk'] and s['sector']=='银行' for s in stocks)} 家。高位减持 {counts['reduction']} 家，披露质量 {counts['disclosure']} 家，重大会计事项 {counts['accounting']} 家。股权扣分 {sum(s['equity_penalty']>0 for s in stocks)} 家，回购注销加分 {sum(s['buyback_bonus']>0 for s in stocks)} 家。各项可重叠。",'',
         '见[公告原文索引](../数据/治理公告索引.csv)及[逐项证据与阈值](../数据/公司治理风险核查.json)。披露筛查从2024年起，保留已查实的历史事项。债券与减持窗口从2025年12月21日起。标题筛查涵盖更正、警示、监管、处罚、融资券、票据、公司债、减持结果和权益变动。候选原文已提取文本，扣分事项按证据判断。仅在银行间市场披露的发行、未单独公告的交易或非标准标题可能遗漏。','',

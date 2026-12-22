@@ -259,9 +259,9 @@ if(industry){
       rule(editable(assumptions,r,20,1,1),"decimal",0,.65);
     else put(assumptions,r,20,null);
   }
-  rule(editable(assumptions,sectorRows.get("高速公路"),23,1,1),"decimal",1,70);
+  if(sectorRows.has("高速公路")) rule(editable(assumptions,sectorRows.get("高速公路"),23,1,1),"decimal",1,70);
   if(data.forecast_revision){
-    for(const sector of ["汽车及零部件","养殖","油气与石化"])
+    for(const sector of ["汽车及零部件","油气与石化"].filter(sector=>sectorRows.has(sector)))
       rule(editable(assumptions,sectorRows.get(sector),1+sk.indexOf("conversion"),1,1),"decimal",0,1);
   }
 }else{
@@ -527,7 +527,7 @@ const metricFields = [
  ['pe','市盈率 TTM',94,'num'],['pe_static','市盈率 静',90,'num'],['div_yield','股息率 TTM',94,'pct'],['dps','近12月每股股息 元',124,'num'],['div_count','除息次数',81,'integer'],
  ['roe','ROE TTM',93,'pct'],['roa','ROA TTM',93,'pct'],['gross','销售毛利率 TTM',116,'pct'],['net_margin','销售净利率 TTM',116,'pct'],['peg','PEG 历史²',102,'num'],
  ['leverage','资产负债率',98,'pct'],['rev','营业总收入 TTM 亿元',129,'money'],['parent','归母利润 TTM 亿元',123,'money'],['adj','扣非利润 TTM 亿元',125,'money'],
- ['cfo','经营现金流 TTM 亿元',138,'money'],['capex','资本开支 TTM 亿元',134,'money'],['fcf','自由现金流 TTM 亿元',141,'money'],
+ ['cfo','经营现金流 TTM 亿元',138,'money'],['ocf_per_share','每股经营现金流 TTM 元',145,'num'],['capex','资本开支 TTM 亿元',134,'money'],['fcf','自由现金流 TTM 亿元',141,'money'],
  ['fcfy','FCF 收益率',96,'pct'],['cover',data.audit_revision?'经营现金／合并净利 TTM':'经营现金／归母 TTM',159,'pct'],['fcf5','五年 FCF 中位数 亿元',137,'money'],['cfo5pct','五年现金转化中位数',136,'pct'],
  ...data.audit_revision?[
    ['cash_net_ttm','合并净利润 TTM 亿元',155,'money'],['cash_parent_share','估值现金归母比例',138,'pct'],

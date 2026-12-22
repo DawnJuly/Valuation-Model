@@ -2,11 +2,9 @@
 from financials import Banks, Insurance
 from infrastructure import ElectricPower, Highway, Shipping, Telecom
 from materials import Chemicals, Coal, OilGas
-from manufacturing import (Computer, Autos, Electrical, Batteries, HomeAppliances, PrintedCircuitBoard,
-                            IntegratedCircuitPackaging, GlassFiber, SyntheticResin)
-from consumer import Baijiu, FoodBeverage, Aquaculture
-from healthcare import Cro, MedicalDevices, InnovativeDrugs, Tcm
-from specialized import Apparel, EnergyEquipment, NonFerrousMetals, Ports, Securities
+from manufacturing import Computer, Autos, Electrical, HomeAppliances
+from consumer import FoodBeverage
+from specialized import NonFerrousMetals, Ports, Securities
 
 
 MODELS = {model.sector: model for model in (
@@ -21,25 +19,12 @@ MODELS = {model.sector: model for model in (
     Coal(),
     Autos(),
     FoodBeverage(),
-    Baijiu(),
     Telecom(),
-    Aquaculture(),
-    MedicalDevices(),
     OilGas(),
-    Batteries(),
-    Cro(),
-    InnovativeDrugs(),
-    Tcm(),
     Electrical(),
     NonFerrousMetals(),
     Securities(),
-    Apparel(),
-    EnergyEquipment(),
     Ports(),
-    PrintedCircuitBoard(),
-    IntegratedCircuitPackaging(),
-    GlassFiber(),
-    SyntheticResin(),
   )}
 SECTORS = tuple(MODELS)
 
@@ -56,9 +41,11 @@ def for_sector(sector):
 
 
 def validate_profiles(profiles):
-    if set(profiles) != set(SECTORS):
-        raise ValueError('行业估值配置须与当前细分行业一一对应')
+    if not profiles or not set(profiles) <= set(SECTORS):
+        raise ValueError('行业估值配置必须属于已实现的细分行业')
     for sector, model in MODELS.items():
+        if sector not in profiles:
+            continue
         if profiles[sector]['family'] != model.family:
             raise ValueError(f'{sector} 估值方法族不一致：配置 {profiles[sector]["family"]}，模块 {model.family}')
         if profiles[sector].get('method') != model.method:
