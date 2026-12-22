@@ -962,6 +962,10 @@ class CurrentSnapshotTest(unittest.TestCase):
             self.assertAlmostEqual(stock['ah_spread'], row[9])
             self.assertEqual(stock['ah_bonus'], row[15])
             self.assertEqual(row[15], 0)
+            self.assertGreaterEqual(row[11], 34)
+            self.assertIsNotNone(row[12])
+            self.assertGreaterEqual(row[12], 0)
+            self.assertLessEqual(row[12], 1)
 
     def test_partial_collection_keeps_existing_pairs(self):
         import cross_listing as cross
