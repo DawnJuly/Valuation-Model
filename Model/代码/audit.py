@@ -1,9 +1,9 @@
-"""Cross-statement consistency checks and release audit for the current pipeline.
+"""Cross-statement checks, THS leader verification and the release audit.
 
-Merges the retired audit_policy.py helpers with the check_revision.py audit:
-leader premium, cash-flow quality, dividend coverage, the full snapshot audit
-and the industry-model audit. Used by refresh_prices.py, industry_valuation.py
-and Model/测试/test_model.py; runs standalone as a CLI.
+The leader test compares the first and second companies in the complete THS
+sub-industry (not a pool formed from the model's own stocks).  A verified true
+leader receives a score bonus only; it does not inflate the valuation price.
+Used by refresh_prices.py, industry_valuation.py and Model/测试/test_model.py.
 """
 import argparse
 import json
@@ -14,28 +14,61 @@ from pathlib import Path
 from statistics import covariance, mean, median, variance
 
 
-def leader_premium(ratio):
-    return .02 * min(4, ratio-1) if ratio is not None and ratio >= 2 else 0.
+LEADER_BONUS = 3.0
+LEADER_MULTIPLE = 3.0
+
+
+def leader_multiple(first_amount, second_amount):
+    """Return first / second only for two positive, comparable profit amounts."""
+    positive = lambda x: isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0
+    return first_amount / second_amount if positive(first_amount) and positive(second_amount) else None
+
+
+def leader_award(ratio, threshold=LEADER_MULTIPLE, bonus=LEADER_BONUS):
+    """A true leader is strictly the ranking first whose profit is at least 3x second."""
+    return float(bonus) if ratio is not None and ratio >= threshold else 0.0
 
 
 def refresh_leaders(data):
-    for item in data['leaders'].values():
-        a,b = item['first'][2],item['second'][2]
-        x,y = item['ttm_first'],item.get('ttm_rival',item['ttm_second'])
-        ratio = a/b if a and b and a>0 and b>0 else None
-        trailing = x/y if x and y and x>0 and y>0 else None
-        annual = leader_premium(ratio)
-        incomplete = ('candidate_count' in item and
-                      min(item['sample'], item['ttm_count']) < item['candidate_count'])
-        status = ('主营利润口径待核验' if item.get('hold') else
-                  '同行样本少于3家' if item['sample']<3 else
-                  '同花顺主数据缺项' if incomplete else '年报倍数未达标' if not annual
-                  else 'TTM数据不可比' if trailing is None else 'TTM倍数低于2' if trailing<2 else '通过双期核验')
-        item.update(ratio=ratio,ttm_ratio=trailing,annual_premium=annual,premium_status=status,
-                    premium=annual if status=='通过双期核验' else 0.)
+    """Recompute leader verdicts from THS sub-industry first/second profit data."""
+    leaders = data.get('leaders') or {}
+    policy = data.get('leader_policy') or {}
+    threshold = policy.get('multiple', LEADER_MULTIPLE)
+    bonus = policy.get('bonus', LEADER_BONUS)
+    if not leaders:
+        raise ValueError('缺少同花顺细分方向龙头核验数据')
+    for group, item in leaders.items():
+        ratio = leader_multiple(item.get('first_amount'), item.get('second_amount'))
+        true_leader = ratio is not None and ratio >= threshold
+        item['ratio'] = ratio
+        item['is_true_leader'] = true_leader
+        item['leader_bonus'] = leader_award(ratio, threshold, bonus)
+        item['status'] = ('真龙头：第一名为第二名的' + f'{ratio:.2f}倍（≥{threshold:g}倍）' if true_leader else
+                          f'非真龙头：第一名仅为第二名的{ratio:.2f}倍（不足{threshold:g}倍）' if ratio is not None else
+                          '不可比或缺少第二名正数扣非金额，不计加分')
+    seen = set()
     for s in data['stocks']:
-        item=data['leaders'][s['track']]
-        s['premium']=item['premium'] if item['first'][0]==s['code'] else 0.
+        group = s.get('leader_group')
+        if group not in leaders:
+            raise ValueError(f'{s["code"]} {s["name"]} 缺少同花顺细分方向归属：{group!r}')
+        if s['code'] in seen:
+            raise ValueError('同花顺细分方向归属重复：' + s['code'])
+        seen.add(s['code'])
+        item = leaders[group]
+        rank = s.get('leader_rank') or item.get('ranks', {}).get(s['code'])
+        if rank is not None:
+            s['leader_rank'] = int(rank)
+        is_first = s['code'] == item.get('first_code')
+        if is_first and not rank:
+            s['leader_rank'] = 1
+        s['is_true_leader'] = bool(is_first and item['is_true_leader'])
+        s['leader_bonus'] = item['leader_bonus'] if s['is_true_leader'] else 0.0
+        s['leader_status'] = ('真龙头，加' + f'{bonus:g}分' if s['is_true_leader'] else
+                              '同方向第一名，但不足3倍' if is_first and item['is_true_leader'] is False else
+                              '非同方向第一名，不加分')
+        # Legacy field kept zero for old snapshots and formulas: there is no
+        # valuation uplift.  Recognition is a separate score bonus only.
+        s['premium'] = 0.0
 
 
 def cash_quality(data, cache, *, book_only=False):
@@ -129,7 +162,8 @@ def audit(data,cache):
     assert all(isinstance(x[1],int) and x[1]>=0 for x in data['factors'])
     assert len(data['history'])==len({(r[0],r[2][:7]) for r in data['history']})
     assert all(r[9] and r[9]<=r[2]<=data['asof'] for r in data['history'])
-    assert all(math.isclose(leader_premium(r),expected) for r,expected in zip((None,1.99,2,2.99,3,4,5,10),(0,0,.02,.0398,.04,.06,.08,.08)))
+    assert all(math.isclose(leader_award(r),expected) for r,expected in
+               zip((None,1.99,2,2.99,3,3.5,10),(0,0,0,0,3,3,3)))
     for s in stocks:
         assert s['date']==data['asof']
         assert s['period']==data['periods']['ttm']
@@ -144,7 +178,7 @@ def audit(data,cache):
         if dist is not None:
             per_share=sum(event['cash_per_ten']*.1/math.prod(1+split['shares_per_ten']*.1 for split in dist
                          if split['date']>=event['date']) for event in dist)
-            assert math.isclose(s['factor4'],min(100,1250*per_share/s['price']),abs_tol=1e-7)
+            assert math.isclose(s['factor4'],max(0,min(100,(per_share/s['price']-.025)/(.08-.025)*100)),abs_tol=1e-7)
         if s['fcf'] is not None:
             assert math.isclose(s['fcf'],s['cfo']-s['capex'],abs_tol=1e-5),s['code']
         if s.get('cash_parent_share') is not None:
@@ -158,7 +192,7 @@ def audit(data,cache):
         update_prices_and_scores(probe,cutoff)
         if not use_book:
             for s,p in zip(stocks,probe['stocks']):
-                for k in ('score','premium','factor2','val_central_final','selected','rank','price_status'):
+                for k in ('score','leader_bonus','is_true_leader','premium','factor2','val_central_final','selected','rank','price_status'):
                     # 重算会再走一遍正常化加权，浮点末位可能差 1 ulp；数值字段按容差比较，
                     # 入选、名次、状态保持严格相等。
                     if k in ('selected','rank','price_status'):

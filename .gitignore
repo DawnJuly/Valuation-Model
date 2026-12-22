@@ -23,6 +23,7 @@ desktop.ini
 *.zip
 .cache/
 output*/
+/Model/数据/*.assembled.json
 
 # 采集缓存：同花顺报表缓存（finance/ths）随仓库发布，clone 后测试/审计/刷新直接可跑；
 # 其余采集缓存留在本机（重算/重放需要时从本地缓存取或重新采集）

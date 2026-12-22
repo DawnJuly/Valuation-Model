@@ -142,34 +142,10 @@ def apply_governance(stock, governance):
                                 material=event['disclosure'].get('material', False),
                                 debt_distress=event.get('debt_distress'))
     stock['capital_events'] = event.get('capital_events', [])
+    stock['pending_dilution'] = event.get('pending_dilution', [])
     stock['governance_note'] = (event.get('summary') or '').strip()
     stock['risk_event_note'] = stock['governance_note']
     stock['risk_event_url'] = (event.get('url') or next((x['url'] for x in stock['capital_events']), '')).strip()
-
-
-def build_leader(track, stocks):
-    rows = sorted(stocks, key=lambda s: (-(s.get('annual_parent_2025') or -1e9), s['code']))
-    amounts = [(s.get('annual_parent_2025'), s.get('parent')) for s in rows]
-    first = [rows[0]['code'], rows[0]['name'], amounts[0][0], '同花顺', amounts[0][0]]
-    if len(rows) > 1:
-        second = [rows[1]['code'], rows[1]['name'], amounts[1][0], '同花顺', amounts[1][0]]
-    else:
-        second = ['', '', None, '', '']
-    ttm_first = amounts[0][1]
-    ttm_second = amounts[1][1] if len(rows) > 1 else None
-    item = dict(first=first, second=second, sample=len(rows), candidate_count=len(rows),
-                ttm_count=sum(v is not None for _, v in amounts), ttm_first=ttm_first,
-                ttm_second=ttm_second, ttm_rival=ttm_second,
-                ttm_rival_name=rows[1]['name'] if len(rows) > 1 else None, ttm_period=PERIOD,
-                scope=f'统一主模型的同方向可比样本。候选 {len(rows)} 家',
-                classification_url=f'https://basic.10jqka.com.cn/{rows[0]["code"][:6]}/field.html',
-                quality_note=None, quality_url=None, hold=False, ratio=None, ttm_ratio=None,
-                annual_premium=0.0, premium_status='同行待核验', premium=0.0)
-    members = [dict(code=s['code'], name=s['name'], annual=annual, prior=None, current=s.get('q3ths'),
-                    ttm=ttm, eastmoney=annual,
-                    source=f'https://basic.10jqka.com.cn/{s["code"][:6]}/finance.html')
-               for s, (annual, ttm) in zip(rows, amounts)]
-    return item, members
 
 
 def build(args):
@@ -212,7 +188,7 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print(f'wrote {args.output}: {len(data["stocks"])} stocks, {len(data["sectors"])} sectors, '
-          f'{len(data["leaders"])} tracks, {sum(s["selected"] for s in data["stocks"])} selected')
+          f'{sum(s["selected"] for s in data["stocks"])} selected')
 
 
 if __name__ == '__main__':

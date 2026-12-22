@@ -99,10 +99,11 @@ def cases_for(stock, profile, parameters):
     empty=[None]*3
     if method=='unavailable' or not (0<=glo<=ghi<rlo<=rhi) or not stock['shares']>0:
         return empty
-    cases, terminal_shares=[], []
+    cases, terminal_shares, equity_terminal_shares=[], [], []
     stock['val_pipeline_central']=None
     for i,(r,g) in enumerate(((rhi,glo),((rhi+rlo)/2,(glo+ghi)/2),(rlo,ghi))):
         shock=(-profile['down'],0,profile['up'])[i]
+        terminal=None
         h=(profile['growth']+f.get('growth_offset',0))*(.5,1,1.5)[i]
         if method=='assets':
             equity=f['begin']*f.get('short_factors',(.85,.95,1))[i]+f['anchor']*f.get('long_factors',(.45,.65,.85))[i]-f['bridge']
@@ -111,6 +112,7 @@ def cases_for(stock, profile, parameters):
                 equity+=operating_cash*((1+g)/(r-g) if operating_cash>=0 else sum((1+r)**-t for t in range(1,6)))
             cases.append(max(0,equity/stock['shares']))
             terminal_shares.append(None)
+            equity_terminal_shares.append(None)
             continue
         if method == 'segment_fcff' and f.get('primary_engine') == 'ev_ebitda':
             path = f['cash_paths'][i]
@@ -119,6 +121,7 @@ def cases_for(stock, profile, parameters):
             exit_pv = f['exit_ebitda'][i]*f['exit_multiples'][i]/q**3
             cases.append(max(0., (explicit+exit_pv-f['bridge'])/stock['shares']))
             terminal_shares.append(exit_pv/(explicit+exit_pv) if explicit+exit_pv>0 else None)
+            equity_terminal_shares.append(None)
             continue
         if method == 'segment_fcff' and f.get('primary_engine') == 'fcff':
             from segment_fcff import discount
@@ -129,16 +132,19 @@ def cases_for(stock, profile, parameters):
                 return empty
             cases.append(value)
             terminal_shares.append(share)
+            equity_terminal_shares.append(None)
             continue
         if method in ('segment_fcff','ev_ebitda','normalized_pe','book_nav','sotp_core_investments'):
             values=list(f.get('cases') or [])
             if len(values)!=3:
                 return empty
             stock['terminal_share_lo'],stock['terminal_share_hi']=None,None
+            stock['terminal_share_equity_lo'],stock['terminal_share_equity_hi']=None,None
             return values
         if method=='segments_pe':
             cases.append(f['segments_values'][i]/(1+r)/stock['shares'])
             terminal_shares.append(None)
+            equity_terminal_shares.append(None)
             continue
         if method=='pharma_segments':
             innov, generic = f['innov_sales'],f['generic_sales']
@@ -211,5 +217,7 @@ def cases_for(stock, profile, parameters):
             equity+=f['cash_adjustment']
         cases.append(max(0,equity/stock['shares']))
         terminal_shares.append(terminal/(flows+terminal+extra) if flows+terminal+extra>0 else None)
+        equity_terminal_shares.append(terminal/equity if terminal is not None and terminal>0 and equity>0 else None)
     stock['terminal_share_lo'],stock['terminal_share_hi']=terminal_shares[1:]
+    stock['terminal_share_equity_lo'],stock['terminal_share_equity_hi']=equity_terminal_shares[1:]
     return cases

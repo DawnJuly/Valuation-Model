@@ -13,6 +13,7 @@ from itertools import product
 from pathlib import Path
 
 PACKAGE=Path(__file__).resolve().parents[1]
+FINANCIAL_SECTORS=('银行','保险','证券')
 
 
 def industry_quota(count, settings):
@@ -113,12 +114,17 @@ def capital_adjustments(events, asof, shares=None, central=None):
         '质押': ([.5, 2, 5], [.5, 1, 2, 4]),
         '司法拍卖': ([1, 5], [2, 4, 6]),
     }
+    # 同一批股份先计入发行、后在限售期届满时计入流通增加，只能扣一次。
+    issued_lots={event.get('lot_id') for event in events
+                 if event['kind']=='发行或转股' and event.get('lot_id')}
     applied, bonus = {}, 0
     for event in events:
         kind = event['kind']
         disclosed = date.fromisoformat(event['published'])
         when = date.fromisoformat(event.get('date') or event['published'])
         if not event.get('url') or not event.get('confirmed') or disclosed > end or not annual <= when <= end:
+            continue
+        if kind=='流通增加' and event.get('lot_id') in issued_lots:
             continue
         if kind == '回购注销':
             if (when >= half and event.get('date') and event.get('market_buyback')
@@ -154,8 +160,8 @@ def governance_score(s, risk, asof):
     if severe:
         notes.append(f"偿债压力 −{severe} {distress['reason']}")
     elif s.get('bond_risk'):
-        if s['sector']=='银行':
-            notes.append('银行发债豁免')
+        if s['sector'] in FINANCIAL_SECTORS:
+            notes.append(f"{s['sector']}发债豁免")
         else:
             amount = inputs.get('bond_yi')
             net = s['asset'] - s['liab']
@@ -190,6 +196,9 @@ def governance_score(s, risk, asof):
         notes.append(f'披露 −{disclosure:g}')
     if bonus:
         notes.append(f'大规模回购注销 +{bonus}')
+    if s.get('pending_dilution'):
+        notes.append('待实施或潜在稀释（仅观察，未计分）：'+'；'.join(
+            item.get('note') or item.get('stage') or '待核' for item in s['pending_dilution']))
     s['risk_event_note']='；'.join(filter(None,notes)).replace('。；','；')
 
 
@@ -313,7 +322,9 @@ def update_prices_and_scores(d, eligibility_date):
        s['history_reference']=bool(active)
        s['history_applied']=False
        s['terminal_share_lo']=s['terminal_share_hi']=None
-       stress, central, recovery=run_cases(s,industry[group],d['sectors'][group],d['asof'],bool(d.get('conflict_revision')))
+       s['terminal_share_equity_lo']=s['terminal_share_equity_hi']=None
+       # 银行ROE复核已在Banks.inputs内按显式白名单判断；不再传递整个字典的真值。
+       stress, central, recovery=run_cases(s,industry[group],d['sectors'][group],d['asof'],False)
        s.update(val_stress=stress,val_central=central,val_recovery=recovery)
        if central is None or s.get('val_partial'):
         s['fair_mlo']=s['fair_mhi']=s['fund_lo']=s['fund_hi']=s['fair_plo']=s['fair_phi']=None
@@ -340,6 +351,9 @@ def update_prices_and_scores(d, eligibility_date):
        s['factor6']=50 if s['val_central_final'] is None else (0 if s['val_central_final']==0 else None)
       if policy and s.get('valuation_review_hold') and s['factor6'] is not None:
        s['factor6']=min(50,s['factor6'])
+      s['factor4']=clip((s['div_yield']-.025)/(.08-.025)*100) if s.get('div_yield') is not None else None
+      if d.get('suppress_leader_bonus'):
+       s['leader_bonus']=0.0
       valid=[(s[f'factor{i}'],f[1]) for i,f in zip(factor_ids,d['factors']) if s.get(f'factor{i}') is not None]
       s['weight_present']=sum(w for _,w in valid)
       base_score=sum(a*w for a,w in valid)/s['weight_present']
@@ -364,9 +378,9 @@ def update_prices_and_scores(d, eligibility_date):
         s['penalty']=correction+s['conduct_penalty']
         if s['worst_drop'] is not None and s['worst_drop']<=risk['earnings_cutoff']:
          s['penalty']+=risk['earnings_penalty']
-       s['score']=clip(base_score+s['bonus']+s['ah_bonus']+s['buyback_bonus']-s['penalty'])
+       s['score']=clip(base_score+s['bonus']+s['ah_bonus']+s['buyback_bonus']+s.get('leader_bonus',0.0)-s['penalty'])
       else:
-       s['score']=clip(base_score+s['ah_bonus'])
+       s['score']=clip(base_score+s['ah_bonus']+s.get('leader_bonus',0.0))
       s['eligibility_score']=s['score']
       s['weight_coverage']=s['weight_present']/total_weight
     return model_ranks(d)
@@ -427,7 +441,7 @@ def refresh(d, market_rows, dividend_events):
       s[metric+'_n']=sum(pos(n) for n in values)
      perc=[s[k+'_pos'] for k in ('pe','pb') if s[k+'_n']>=24 and s[k+'_pos'] is not None]
      s['factor5']=100*(1-statistics.mean(perc)) if perc and s['first']<=eligibility_date else None
-     s['factor4']=clip(100*s['div_yield']/.08)
+    s['factor4']=clip((s['div_yield']-.025)/(.08-.025)*100) if s['div_yield'] is not None else None
     return update_prices_and_scores(d, eligibility_date)
 
 

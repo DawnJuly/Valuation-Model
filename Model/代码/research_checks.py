@@ -101,12 +101,15 @@ def reports(data, emit, status):
         raise ValueError('专项核查日期晚于估值日')
     firms = risk['companies']
     counts = {k:sum(x[k]['flag'] for x in firms.values()) for k in ['bond','reduction','disclosure','accounting']}
+    from refresh_prices import FINANCIAL_SECTORS
+    exempt=sum(s['bond_risk'] and s['sector'] in FINANCIAL_SECTORS for s in stocks)
     rows = [f"# 公司治理与财务风险核查", '',
         f"治理核查截至 {risk['asof']}，估值日 {data['asof']}，{len(stocks)} 家上市公司。巨潮索引 {sum(x['screened'] for x in firms.values()):,} 条，"
         f"筛出 {sum(sum(x['candidates'].values()) for x in firms.values())} 份发债、减持及披露候选原文，另核对股权操作公告和定期报告。"
-        f"发债 {counts['bond']} 家，其中银行豁免 {sum(s['bond_risk'] and s['sector']=='银行' for s in stocks)} 家。高位减持 {counts['reduction']} 家，披露质量 {counts['disclosure']} 家，重大会计事项 {counts['accounting']} 家。股权扣分 {sum(s['equity_penalty']>0 for s in stocks)} 家，回购注销加分 {sum(s['buyback_bonus']>0 for s in stocks)} 家。各项可重叠。",'',
+        f"发债 {counts['bond']} 家，其中银行、保险、证券持牌金融机构经营负债豁免 {exempt} 家。高位减持 {counts['reduction']} 家，披露质量 {counts['disclosure']} 家，重大会计事项 {counts['accounting']} 家。股权扣分 {sum(s['equity_penalty']>0 for s in stocks)} 家，回购注销加分 {sum(s['buyback_bonus']>0 for s in stocks)} 家。各项可重叠。",'',
         '见[公告原文索引](../数据/治理公告索引.csv)及[逐项证据与阈值](../数据/公司治理风险核查.json)。披露筛查从2024年起，保留已查实的历史事项。债券与减持窗口从2025年12月21日起。标题筛查涵盖更正、警示、监管、处罚、融资券、票据、公司债、减持结果和权益变动。候选原文已提取文本，扣分事项按证据判断。仅在银行间市场披露的发行、未单独公告的交易或非标准标题可能遗漏。','',
-        '银行普通发债豁免。非银行按近一年已核实发行规模相对净资产分档。金额可能只是下限，未扣到期偿还。缺同口径金额时暂扣1分。普通债反映融资压力。','',
+        '银行、证券、保险等持牌金融机构的债券发行通常用于负债经营、流动性或资本工具管理，不与普通工商企业的融资稀释同罚。普通工商企业按近一年已核实发行规模相对净资产分档。金额可能只是下限，未扣到期偿还。缺同口径金额时暂扣1分。','',
+        '潜在稀释单独观察：已获注册但未实施的定增、存量可转债的未转股余额，不按发行上限或全额转股视作已发生，不计分；在风险备注与Excel列示。同一批次新股发行和其后解禁只按发行计一次。','',
         '高位减持按比例扣 0.5 至 5 分，无金额或股数下限。核实重要股东及董监高成交价，对照交易起点前一年新浪未复权收盘价第 80 百分位。部分依据持股变化及区间价格推断，证据较弱。只公告计划、跨期无法确认成交、仅解除质押均不扣。','',
         '发行或转股、解禁及库存股释放、质押、司法拍卖按代表性证据相对股本分档。同类取最高档，与发债、高位减持合计最多扣6分。中性照扣，明确利好须记录依据。未核实司法拍卖。详见[分档表](../说明/模型说明.md)。','',
         '近半年单次市场回购实际注销达到注销前总股本 1% 才按规模及均价加 1 至 5 分，最多一次。仅回购、拟注销、激励股回收不加分。下表股权事项列代表性原文，优先用实施日，未精确到日时以已确认发生在窗口内的报告或公告日期标识。候选数仅统计原有发债、减持、披露三项。','',
@@ -121,7 +124,7 @@ def reports(data, emit, status):
                 continue
             links = e.get('evidence') or [e.get('url')]
             refs = ' '.join(f'[原文{i}]({url})' for i,url in enumerate(links,1) if url)
-            tag = '银行豁免' if k=='bond' and s['sector']=='银行' and e.get('flag') else '计入' if e.get('flag') else '关注'
+            tag = '金融经营负债豁免' if k=='bond' and s['sector'] in FINANCIAL_SECTORS and e.get('flag') else '计入' if e.get('flag') else '关注'
             flags.append(tag+' '+e['note']+' '+refs)
         for event in s['capital_events']:
             comparison = f" [对比原文]({event['comparison_url']})" if event.get('comparison_url') else ''
@@ -133,6 +136,8 @@ def reports(data, emit, status):
                 if event.get('price_url'):
                     comparison += f" [成交依据]({event['price_url']})"
             flags.append(f"{event.get('date',event['published'])} [{event['kind']}]({event['url']}) {event.get('note',event['title'])}{comparison}")
+        for item in s.get('pending_dilution') or []:
+            flags.append(f"待实施/潜在稀释（未计分）：{item.get('note','')} [依据]({item['url']})")
         n = '/'.join(str(x['candidates'].get(k,0)) for k in ('发债','减持','披露'))
         inputs = s['risk_inputs']
         if s['bond_penalty']:
@@ -152,8 +157,8 @@ def reports(data, emit, status):
         rows.append(f"|{s['name']}|{s['sector']}|{s['rank']}|{s['score_base']:.2f}|{s['bonus']:.2f}|{s['ah_bonus']:.2f}|{s['buyback_bonus']}|{s['penalty']:.2f}|{s['score']:.2f}|{reason}|")
     emit(Path('Model/研究/公司治理与财务风险核查.md'), rows)
     rows = ['# 市场分歧与经营情景','',
-        f"{data['asof']}。同时覆盖价格双向偏离、估值分位冲突、重点行业与持续跟踪企业。以未加龙头溢价的中性情景为基准，保持其他变量不变。案例金额为人民币元/股，常态现金为亿元。反推结果只描述市场需要的条件，不回填评分。",'',
-        '现金流模型固定折现率、再投资规则及其他业务后反求利润率或现金。分部 FCFF 固定六年显式现金，仅反求终值 EBIT 率。三年退出模型固定经营路径后反求倍数。剩余收益用稳态 ROE ≈ g + PB × (股权成本 − g) 互检。对比[实际计价方法与风险](估值复核.md)及[研究依据](行业估值方法研究.md)。','',
+        f"{data['asof']}。同时覆盖价格双向偏离、估值分位冲突、重点行业与持续跟踪企业。以基本面中性情景为基准，保持其他变量不变。案例金额为人民币元/股，常态现金为亿元。反推结果只描述市场需要的条件，不回填评分。",'',
+        '对现金流类专用预测，保持其余变量不变，反求达到现价所需的正常化利润率或现金率；对正常化 EV/EBITDA 反求市场隐含倍数。剩余收益类只作稳态 ROE ≈ g + PB × (股权成本 − g) 互检，P/EV 类列市场隐含 P/EV。反推结果是市场定价所隐含的条件，不是预测，不回填评分。对比[实际计价方法与风险](估值复核.md)及[研究依据](行业估值方法研究.md)。','',
         '|公司|收盘|中性|价格/中性|反推条件|核查重点|','|---|---:|---:|---:|---|---|']
     for s in stocks:
         c = s['code']
@@ -165,20 +170,4 @@ def reports(data, emit, status):
         focus = focus or data['industry_valuation'][s['sector']]['drivers']
         ratio = s['price']/s['val_central'] if s['val_central'] else float('inf')
         rows.append(f"|{s['name']} {c}|{s['price']:.2f}|{s['val_central']:.2f}|{ratio:.2f}|{required(s,data)}|{focus}|")
-    rows += ['','## 订单、产能和产品结构','',
-        '基期合格产出标准化为1。三年年均销量增幅取需求与有效产能增幅的较低者。有效产能包含扩产兑现和可用闲置产能释放。下表单价已合并产品升级和降价。分部模型再与产品线增长路径等权融合，宁德时代按中报动力、储能及其他权重拆分，比亚迪采用整车经营增速代理。各项详见[经营情景](../数据/经营情景.csv)。缺少可核实订单数量、良率或单位价格时采用情景，未把扩产规划或协议金额直接计为订单。','',
-        '|公司|销量增速|单价变化|第三年收入（亿元）|证据及约束|','|---|---:|---:|---:|---|']
-    for s in stocks:
-        c = s['code']
-        if c not in assumptions():
-            continue
-        f = s['forecast_inputs']
-        if f.get('cash_paths'):
-            case = f['cash_paths'][1]['operating']
-            sales = f['cash_paths'][1]['sales'][2]
-        else:
-            case = f['operating_case']
-            growth = data['industry_valuation'][s['sector']]['growth']+f.get('extra',0)+f.get('growth_offset',0)
-            sales = f['revenue']*(1+growth)**3
-        rows.append(f"|{s['name']}|{case['volume']:+.1%}|{case['asp']:+.1%}|{sales:.1f}|{assumptions()[c]['依据与关键约束']}|")
     emit(Path('Model/研究/市场分歧与经营情景.md'), rows)

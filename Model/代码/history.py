@@ -19,7 +19,7 @@ from statistics import mean, pstdev
 from refresh_prices import ago, clip, pct, pos, q, ratio, update_prices_and_scores
 
 
-FINANCIAL = ('银行', '保险')
+FINANCIAL = ('银行', '保险', '证券')
 SERIES = {
     '保险': (47,54,58,'看债券收益率、权益波动和新单价值。','看保障型需求、代理人产能和利差风险。','老龄化提供需求，长期回报受资本管理及产品定价约束。'),
     '电力': (57,66,70,'看用电负荷、水情、煤价和市场电价。','电网消纳、核水电在建容量和容量电价影响稳定回报。','电气化提高电力需求，增量回报看调度与价格机制。'),
@@ -354,7 +354,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
             stock['div_yield']=stock['dps']/price
         stock['div_source']=f'https://basic.10jqka.com.cn/{symbol[:6]}/bonus.html'
         stock['share_source']=f'https://basic.10jqka.com.cn/{symbol[:6]}/equity.html'
-        stock['factor4']=clip(100*stock['div_yield']/.08) if stock['div_yield'] is not None else None
+        stock['factor4']=clip((stock['div_yield']-.025)/(.08-.025)*100) if stock['div_yield'] is not None else None
         stock.pop('factor5',None)
         updated.extend(ths_rows)
     data['history']=sorted(updated,key=lambda row:(row[0],row[2]))

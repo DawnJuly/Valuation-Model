@@ -150,6 +150,13 @@ class Securities(IndustryModel):
         if stock['code'] == '601211.SH':
             note += ('；国泰海通 2025 年归母含合并海通一次性项（278.09 亿元；扣非 213.88 亿元），'
                      '正常化 ROE 取三年/五年中位锚并封顶，不采用一次性收益')
+        if (current and current > cap) or anchor > cap:
+            binding = []
+            if current and current > cap:
+                binding.append(f'起点由TTM {current:.1%}压到{start:.1%}')
+            if anchor > cap:
+                binding.append(f'锚由{anchor:.1%}压到{normal:.1%}')
+            note += '；正常化上限生效（'+ '、'.join(binding) +'），高ROE能否持续是主要分歧'
         return start, normal, None, note
 
     def quality_note(self, ctx, lines, items):

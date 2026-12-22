@@ -1,9 +1,4 @@
-"""Merged model, forecast, cross-listing, refresh and report regression tests.
-
-Merged 2026-12-20 from the five pre-cleanup test modules: workbook layout,
-industry models, cross-listing, three-year price forecast and refresh
-workflows. No assertions or coverage were dropped in the merge.
-"""
+"""模型、跨市场定价、刷新与工作簿的一致性和回归测试。"""
 import copy
 import csv
 import json
@@ -37,9 +32,6 @@ import industry_valuation
 import valuation_engines
 from cross_listing import (DEFAULT_AH_POLICY, PAIRS, bonus, snapshot, tier)
 import base, common, forecast, registry
-from three_year_prices import (DEFAULT_Q10, DEFAULT_Q90, band, concentration, evaluate, fit_available,
-                               interval_variants, month, earnings_yield, oracle_bounds, quantile,
-                               report_lines, track_multiple, weighted_median)
 from valuation_engines import cases_for
 
 
@@ -237,150 +229,6 @@ class CrossListingPolicyTest(unittest.TestCase):
 
 
 
-# ===== merged from three-year prices =====
-def quarter_ends(start_year, end_year):
-    days = []
-    for year in range(start_year, end_year + 1):
-        for month_day in ('03-31', '06-30', '09-30', '12-31'):
-            days.append(f'{year}-{month_day}')
-    return days
-
-
-def case(logret, target_m, track='样本'):
-    return {'track': track, 'logret': logret, 'target_m': target_m, 'ret': math.exp(logret) - 1}
-
-
-def two_code_setup():
-    asof = '2024-03-31'
-    ends = quarter_ends(2012, 2024)
-    origin_ends = [d for d in ends if '2012-12-31' <= d <= '2020-12-31']
-    quotes = {code: {day: base * 1.05 ** i for i, day in enumerate(ends)}
-              for code, base in (('AAA', 10), ('BBB', 20))}
-    history = []
-    for code in ('AAA', 'BBB'):
-        for day in origin_ends:
-            history.append([code, code, day, quotes[code][day], None, 10, 1, None, '2000-01-01', '2000-01-01'])
-        history.append([code, code, asof, quotes[code][asof], None, 10, 1, None, '2000-01-01', '2000-01-01'])
-    data = {'asof': asof, 'stocks': [{'code': c, 'name': c, 'track': '样本'} for c in ('AAA', 'BBB')],
-            'history': history}
-    return data, quotes
-
-
-def oracle_row(code, track, target, spot, ratio):
-    row = [0.0] * 24
-    row[0], row[1], row[3] = code, track, target
-    row[4], row[5], row[6] = spot, spot, spot * ratio
-    return row
-
-
-def interval_rows():
-    origins = quarter_ends(2005, 2021)
-    pattern = (-0.6, -0.4, -0.1, 0.0, 0.2, 0.5, 0.9, 0.3)
-    raw, cases = [], []
-    for i, origin in enumerate(origins):
-        target = f'{int(origin[:4]) + 3}{origin[4:]}'
-        logret = pattern[i % len(pattern)]
-        raw.append({'track': '样本', 'logret': logret, 'target_m': month(target),
-                    'ret': math.exp(logret) - 1})
-        row = [0.0] * 24
-        row[2], row[3] = origin, target
-        row[4], row[5], row[6] = 10.0, 10.0, 10.0 * math.exp(logret)
-        row[8], row[13] = abs(10.0 - row[6]), math.exp(logret) - 1
-        cases.append(row)
-    return raw, cases
-
-
-class ThreeYearTest(unittest.TestCase):
-    def test_hfq_loss_weights_high_price_origins(self):
-        rows = [
-            {'code':'A','target':'2021-12-31','adjusted':10,'actual_hfq':30},
-            {'code':'B','target':'2022-12-30','adjusted':10,'actual_hfq':20},
-            {'code':'A','target':'2023-12-29','adjusted':40,'actual_hfq':32},
-        ]
-        self.assertEqual(track_multiple(rows[:2]), 1)
-        self.assertAlmostEqual(track_multiple(rows), .8)
-        self.assertFalse(fit_available(rows[:2]))   # 只有 2 个到期年份
-        self.assertTrue(fit_available(rows))        # 2 家公司、3 个到期年份
-
-    def test_quantile_linear_interpolation(self):
-        self.assertAlmostEqual(quantile([0, 10], .1), 1.0)
-        self.assertAlmostEqual(quantile([1, 2, 3, 4], .5), 2.5)
-        self.assertAlmostEqual(quantile([5], .9), 5)
-
-    def test_band_only_uses_outcomes_matured_before_origin(self):
-        matured = [case(-0.5 + i * 0.03, 100 + i, '白酒' if i % 2 else '银行') for i in range(30)]
-        future = [case(5.0, 200, '白酒')] * 5
-        sample = matured + future
-        low, high, probability, source = band(sample, 200)
-        self.assertEqual(source, '全样本')
-        self.assertAlmostEqual(low, quantile([c['logret'] for c in matured], .10))
-        self.assertAlmostEqual(high, quantile([c['logret'] for c in matured], .90))
-        self.assertAlmostEqual(probability, sum(c['logret'] > 0 for c in matured) / 30)
-        # 移走未来样本不影响区间；tracks 被合并而不是分开估计
-        self.assertEqual(band(matured, 200), (low, high, probability, '全样本'))
-
-    def test_band_falls_back_when_sample_small(self):
-        sample = [case(0.1, 90 + i) for i in range(29)]
-        self.assertEqual(band(sample, 130), (DEFAULT_Q10, DEFAULT_Q90, None, '默认'))
-        sample.append(case(0.1, 129))  # 成熟样本达到 30 笔，切换为全样本
-        self.assertEqual(band(sample, 130)[3], '全样本')
-
-    def test_expanding_window_adds_only_past_targets(self):
-        sample = [case(-0.2, 90 + i) for i in range(30)]
-        self.assertEqual(band(sample, 120)[3], '全样本')
-        self.assertEqual(band(sample, 100)[3], '默认')
-        sample += [case(1.0, 125) for _ in range(30)]
-        later = band(sample, 130)
-        self.assertEqual(later[3], '全样本')
-        self.assertLess(later[0], 0.5)  # 新加入的高收益样本尚不能进入更早窗口
-
-    def test_evaluate_zero_drift_bands_and_return_units(self):
-        code, asof = 'TEST', '2024-03-31'
-        ends = quarter_ends(2012, 2024)
-        origin_ends = [d for d in ends if '2012-12-31' <= d <= '2020-12-31']
-        quotes = {code: {day: 10 * 1.05 ** i for i, day in enumerate(ends)}}
-        history = []
-        for day in origin_ends:
-            history.append([code, '测试', day, quotes[code][day], None, 10, 1, None, '2000-01-01', '2000-01-01'])
-        history.append([code, '测试', asof, quotes[code][asof], None, 10, 1, None, '2000-01-01', '2000-01-01'])
-        data = {'asof': asof, 'stocks': [{'code': code, 'name': '测试', 'track': '样本'}], 'history': history}
-        raw, cases, predictions = evaluate(data, quotes)
-        self.assertEqual(len(raw), 33)
-        self.assertEqual(len(cases), 33)
-        for row in cases:
-            self.assertEqual(len(row), 24)
-            self.assertEqual(row[23], '否')              # 单一公司无同赛道倍数
-            self.assertEqual(row[7], row[4])             # 零漂移预测=起点价
-            self.assertEqual(row[6], row[9])             # 折合起点元实际值
-            self.assertEqual(row[14], '是')              # 默认区间覆盖了 1.05**12 的涨幅
-            # 33 个季度起点、3 年持有期，任一 origin 最多只有 21 笔已到期样本，故回测行全部用默认区间
-            self.assertEqual(row[15], '默认')
-        expected_log = 12 * math.log(1.05)
-        self.assertAlmostEqual(cases[0][13], math.exp(expected_log) - 1, places=6)
-        # 回测行均为默认区间（-55%~+65% 对数收益），不是全样本分位
-        self.assertAlmostEqual(cases[-1][11], cases[-1][4] * math.exp(DEFAULT_Q10), places=2)
-        self.assertAlmostEqual(cases[-1][12], cases[-1][4] * math.exp(DEFAULT_Q90), places=2)
-        live = predictions[0]
-        self.assertEqual(len(live), 16)
-        self.assertEqual(live[0], code)
-        self.assertEqual(live[3], asof)
-        self.assertEqual(live[6], live[4])               # 目标价=起点收盘
-        self.assertEqual(live[7], live[5])               # 后复权目标=起点后复权
-        self.assertAlmostEqual(live[8], live[4] * 1.05 ** 12, places=2)
-        self.assertAlmostEqual(live[9], live[4] * 1.05 ** 12, places=2)
-        self.assertEqual(live[10], 0.0)
-        self.assertAlmostEqual(live[12], 1.05 ** 12 - 1, places=6)  # 区间收益为简单收益
-        self.assertEqual(live[14:], ['零漂移+历史区间', '全样本'])
-
-
-
-
-
-
-
-
-
-
 # ===== merged from refresh workflows =====
 @unittest.skipUnless(CACHE.is_dir(), '需要本机同花顺缓存')
 
@@ -403,16 +251,292 @@ class ActiveUniverseTest(unittest.TestCase):
             self.assertTrue(r['gross'] is None or r['gross']>=.25)
             self.assertFalse(r['pending'] or r['reasons'])
     def test_all_valuations_and_workbook(self):
-        from rebuild import verify_snapshot, forecast_rows, cross_listing_snapshot
+        from rebuild import verify_snapshot, cross_listing_snapshot
         data=load()
         for s in data['stocks']:
             self.assertIsNotNone(s['val_central_final'])
-        data['three_year_prices']=forecast_rows(data)
         data['cross_listing']=cross_listing_snapshot(data)
         registry.apply_score_rules(data)
         book=load_workbook(WORKBOOK,data_only=True)
         try:
             self.assertEqual(verify_snapshot(book,data),sum(s['selected'] for s in data['stocks']))
+        finally:
+            book.close()
+
+class DividendYieldMappingTest(unittest.TestCase):
+    def test_factor4_linear_mapping_and_bounds(self):
+        # 快照中的分红收益率为 TTM 口径，按 2.5%–8% 线性映射到 0–100。
+        data=load()
+        for s in data['stocks']:
+            expected=clip((s['div_yield']-.025)/(.08-.025)*100)
+            self.assertAlmostEqual(s['factor4'],expected,places=10,msg=s['name'])
+        def mapped(y):
+            return clip((y-.025)/(.08-.025)*100)
+        self.assertEqual(mapped(.025),0.0)
+        self.assertEqual(mapped(.08),100.0)
+        self.assertAlmostEqual(mapped(.0525),50.0)
+        self.assertEqual(mapped(.015),0.0)
+        self.assertEqual(mapped(.10),100.0)
+
+
+class DeliverableScopeTest(unittest.TestCase):
+    def test_forecast_feature_removed_from_published_deliverables(self):
+        data=load()
+        self.assertNotIn('three_year_prices',data)
+        self.assertFalse((PACKAGE/'代码'/'three_year_prices.py').exists())
+        self.assertFalse((PACKAGE/'数据'/'三年价格预测.csv').exists())
+        self.assertFalse((PACKAGE/'数据'/'腾讯后复权月收盘.csv').exists())
+        self.assertFalse((PACKAGE/'说明'/'三年预测检验.md').exists())
+        self.assertTrue((PACKAGE/'数据'/'三年价格回测.csv').exists())
+        self.assertTrue((PACKAGE/'数据'/'赛道经营与估值口径.json').exists())
+        self.assertFalse((REPO/'行业报告'/'三年价格预测.md').exists())
+        book=load_workbook(WORKBOOK,data_only=False,read_only=True)
+        try:
+            self.assertNotIn('三年价格预测',book.sheetnames)
+            self.assertIn('两地定价',book.sheetnames)
+        finally:
+            book.close()
+
+
+class LeaderVerificationTest(unittest.TestCase):
+    def test_only_one_optional_extension_factor(self):
+        book = load_workbook(WORKBOOK, data_only=True, read_only=True)
+        try:
+            weights = book['权重']
+            rows = [(r[1], r[2]) for r in weights.iter_rows(min_row=8, max_row=27, max_col=3, values_only=True) if r[1]]
+            optional = [r for r in rows if r[0] == '扩展因子']
+            self.assertEqual(len(optional), 1)
+            self.assertEqual(optional[0][1], 0)
+            self.assertEqual(len(rows), 13, rows)
+            self.assertEqual(sum(r[1] for r in rows), 100)
+            self.assertEqual(sum(r[1] for r in rows if r[1] > 0), 100)
+            finance = book['财务指标']
+            header = next(iter(finance.iter_rows(min_row=7, max_row=7, values_only=True)))
+            self.assertEqual(header.count('扩展因子'), 1)
+            index = header.index('扩展因子')
+            values = [r[index] for r in finance.iter_rows(min_row=8, max_row=57, values_only=True)]
+            self.assertTrue(all(v is None for v in values), values[:5])
+            self.assertFalse(any(str(v).strip() == '扩展因子2' for v in header if v))
+        finally:
+            book.close()
+
+    def test_leader_multiple_boundary_and_only_first_receives_bonus(self):
+        self.assertEqual(audit.leader_multiple(300, 100), 3)
+        self.assertEqual(audit.leader_award(3), 3.0)
+        self.assertEqual(audit.leader_award(3.0001), 3.0)
+        self.assertEqual(audit.leader_award(2.9999), 0.0)
+        self.assertEqual(audit.leader_award(None), 0.0)
+        self.assertIsNone(audit.leader_multiple(30, 0))
+        self.assertIsNone(audit.leader_multiple(-30, 10))
+        self.assertIsNone(audit.leader_multiple(True, 1))
+        records = {'测试方向': {'first_code': '000001.SZ', 'first_amount': 30.0, 'second_amount': 10.0,
+                                  'ranks': {'000001.SZ': 1, '000002.SZ': 2}}}
+        synthetic = {'leaders': records, 'leader_policy': {'multiple': 3.0, 'bonus': 3.0},
+                     'stocks': [{'code': '000001.SZ', 'name': '第一', 'leader_group': '测试方向'},
+                                {'code': '000002.SZ', 'name': '第二', 'leader_group': '测试方向'},
+                                {'code': '000003.SZ', 'name': '第五但误写名次一', 'leader_group': '测试方向', 'leader_rank': 1}]}
+        audit.refresh_leaders(synthetic)
+        self.assertEqual([s['leader_bonus'] for s in synthetic['stocks']], [3.0, 0.0, 0.0])
+        self.assertEqual([s['is_true_leader'] for s in synthetic['stocks']], [True, False, False])
+        self.assertTrue(all(s['premium'] == 0 for s in synthetic['stocks']))
+        records['测试方向']['second_amount'] = 10.01
+        audit.refresh_leaders(synthetic)
+        self.assertEqual([s['leader_bonus'] for s in synthetic['stocks']], [0.0, 0.0, 0.0])
+
+    def test_published_leaders_are_reproducible_and_not_in_valuation(self):
+        data = load()
+        leaders = data['leaders']
+        self.assertEqual(len(leaders), 25)
+        for group, item in leaders.items():
+            self.assertEqual(item['period'], '2026-09-30')
+            self.assertEqual(item['metric'], '扣非净利润')
+            self.assertEqual(item['first_code'], min(item['ranks'], key=lambda k: item['ranks'][k]))
+            self.assertEqual(item['ranks'][item['first_code']], 1)
+            self.assertNotEqual(item['first_code'], item['second_code'])
+            if item['second_amount'] <= 0:
+                self.assertFalse(item['is_true_leader'])
+            else:
+                self.assertAlmostEqual(item['ratio'], item['first_amount'] / item['second_amount'], places=10)
+                self.assertEqual(item['is_true_leader'], item['ratio'] >= 3.0)
+                self.assertEqual(item['leader_bonus'], 3.0 if item['is_true_leader'] else 0.0)
+        awarded = [s for s in data['stocks'] if s['is_true_leader']]
+        self.assertEqual(sorted(s['name'] for s in awarded), sorted(['海尔智家', '宇通客车', '中国海油', '长江电力', '国电南瑞', '海康威视', '中国移动', '伊利股份', '海天味业', '东鹏饮料', '紫金矿业']))
+        for s in data['stocks']:
+            item = leaders[s['leader_group']]
+            self.assertEqual(s['leader_rank'], item['ranks'][s['code']])
+            self.assertEqual(bool(s['is_true_leader']), s['code'] == item['first_code'] and bool(item['is_true_leader']))
+            self.assertEqual(s['leader_bonus'], 3.0 if s['is_true_leader'] else 0.0)
+            self.assertEqual(s['premium'], 0.0)
+            expected = clip(s['score_base'] + s['bonus'] + s['ah_bonus'] + s['buyback_bonus'] + s['leader_bonus'] - s['penalty'])
+            self.assertAlmostEqual(s['score'], expected, places=10, msg=s['name'])
+        self.assertEqual(sum(s['leader_bonus'] for s in data['stocks']), 33.0)
+
+    def test_workbook_leader_rows_and_bonus_column_match_snapshot(self):
+        data = load()
+        book = load_workbook(WORKBOOK, data_only=True, read_only=True)
+        try:
+            sheet = book['龙头核验']
+            rows = list(sheet.iter_rows(values_only=True))
+            h = next(i for i, r in enumerate(rows) if r[1] == '同花顺细分方向')
+            body = [r for r in rows[h + 1:] if r[1] in data['leaders']]
+            self.assertEqual(len(body), 25)
+            for r in body:
+                item = data['leaders'][r[1]]
+                self.assertEqual(r[2], item['first_name'])
+                self.assertEqual(r[3], item['first_code'])
+                self.assertAlmostEqual(r[4], item['first_amount'], places=8)
+                self.assertEqual(r[5], item['second_name'])
+                self.assertEqual(r[6], item['second_code'])
+                self.assertAlmostEqual(r[7], item['second_amount'], places=8)
+                self.assertAlmostEqual(r[8], item['ratio'], places=8)
+                self.assertEqual(r[10], 3 if item['is_true_leader'] else 0)
+                self.assertEqual(r[11], '2026-09-30')
+                self.assertEqual(r[12], '扣非净利润')
+            valuation = book['企业估值']
+            vh = next(iter(valuation.iter_rows(min_row=7, max_row=7, values_only=True)))
+            vc = next(iter(valuation.iter_rows(min_row=8, max_row=57, values_only=True)))
+            column = vh.index('真龙头加分（计分）')
+            rows = list(valuation.iter_rows(min_row=8, max_row=57, values_only=True))
+            by_code = {s['code']: s for s in data['stocks']}
+            for r in rows:
+                self.assertEqual(r[column], by_code[r[2]]['leader_bonus'], r[2])
+        finally:
+            book.close()
+
+
+class ArchiveCoverageTest(unittest.TestCase):
+    def test_directories_have_substantive_readmes(self):
+        ignored = {'.git', '.pytest_cache', '__pycache__'}
+        missing = []
+        for folder in [REPO, *[p for p in REPO.rglob('*') if p.is_dir()]]:
+            if any(part in ignored for part in folder.parts):
+                continue
+            readme = folder / 'README.md'
+            if not readme.is_file() or len(readme.read_text(encoding='utf8').strip()) < 120:
+                missing.append(str(folder.relative_to(REPO)))
+        self.assertEqual(missing, [])
+
+    def test_archive_has_annual_interim_and_peer_workbooks(self):
+        archive = REPO / '财报归档'
+        yearly = list(archive.rglob('逐年财务同比.xlsx'))
+        interim = list(archive.rglob('年内财务环比.xlsx'))
+        peers = list(archive.rglob('行业财务对比.xlsx'))
+        self.assertEqual((len(yearly), len(interim), len(peers)), (50, 550, 11))
+        peer_sectors = sorted(p.parent.name for p in peers)
+        self.assertEqual(len(peer_sectors), 11)
+        for name in peer_sectors:
+            yearly_count = len(list((archive / name).glob('*/逐年财务同比.xlsx')))
+            self.assertGreaterEqual(yearly_count, 2, name)
+            self.assertEqual(len(list((archive / name).rglob('行业财务对比.xlsx'))), 1, name)
+        covered = sum(len(list((archive / name).glob('*/逐年财务同比.xlsx'))) for name in peer_sectors)
+        self.assertEqual(covered, 44)  # six other sectors contain one company each and have no peer workbook
+        # Every quarterly company workbook covers Jan-to-Dec 2026 and retains source field labels.
+        for path in sorted(interim)[:3]:
+            book = load_workbook(path, data_only=True, read_only=True)
+            try:
+                self.assertEqual(book.sheetnames, ['年内环比', '报告原值', '资产负债表', '利润表', '现金流量表', '数据核验'])
+                for name in ('资产负债表', '利润表', '现金流量表'):
+                    rows = [r for r in book[name].iter_rows(min_row=8, max_col=3, values_only=True) if any(v is not None for v in r)]
+                    self.assertGreater(len(rows), 5)
+                    self.assertTrue(all(r[1] and r[2] for r in rows), (path, name, rows[:2]))
+            finally:
+                book.close()
+
+class ValuationGuardTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = load()
+        cls.bank = next(s for s in cls.data['stocks'] if s['code'] == '600036.SH')
+        cls.bank_profile = cls.data['industry_valuation']['银行']
+        cls.bank_parameters = list(cls.data['sectors']['银行'])
+
+    def test_standard_ri_guard_and_profiles_unchanged(self):
+        # 现有参数均远离奇点；接近 r-g 时明确不出值，不能把上界截成高估值。
+        from financials import BANK_ROE_REVIEW_CODES
+        self.assertEqual(BANK_ROE_REVIEW_CODES, {
+            '000001.SZ', '600036.SH', '600919.SH', '601166.SH', '601288.SH',
+            '601328.SH', '601398.SH', '601658.SH', '601939.SH', '601988.SH', '601998.SH'})
+        for r, g in ((.05, .045), (.05, .04)):
+            parameters = list(self.bank_parameters)
+            parameters[2], parameters[4] = r, g
+            stock = copy.deepcopy(self.bank)
+            self.assertEqual(industry_valuation.run_cases(stock, self.bank_profile, parameters, self.data['asof'], False), [None, None, None])
+        stock = copy.deepcopy(self.bank)
+        normal = .85 * stock['roe'] + .15 * stock['annual_finance'][0]['roe']
+        cases = industry_valuation.run_cases(stock, self.bank_profile, self.bank_parameters, self.data['asof'], False)
+        self.assertTrue(all(v is not None and v > 0 for v in cases))
+        self.assertAlmostEqual(stock['val_normal'], normal, places=12)
+        # 显示路径保留显式名单，不再受字典真值或外部开关影响。
+        stock = copy.deepcopy(self.bank)
+        a = industry_valuation.run_cases(stock, self.bank_profile, self.bank_parameters, self.data['asof'], False)
+        stock = copy.deepcopy(self.bank)
+        b = industry_valuation.run_cases(stock, self.bank_profile, self.bank_parameters, self.data['asof'], True)
+        self.assertEqual(a, b)
+
+    def test_terminal_share_fields_use_equity_numerator(self):
+        rows = [s for s in self.data['stocks'] if s.get('terminal_share_equity_lo') is not None]
+        self.assertEqual(len(rows), 26)
+        for s in rows:
+            for key in ('terminal_share_equity_lo', 'terminal_share_equity_hi'):
+                self.assertGreater(s[key], 0, s['name'])
+                self.assertLessEqual(s[key], 1, s['name'])
+        shenhua = next(s for s in rows if s['code'] == '601088.SH')
+        self.assertAlmostEqual(shenhua['terminal_share_equity_lo'], .986059633276072, places=10)
+        self.assertLess(shenhua['terminal_share_lo'], shenhua['terminal_share_equity_lo'])
+        self.assertEqual(sum(bool(s['selected']) for s in self.data['stocks']), 29)
+
+    def test_equity_actions_dedup_lots_and_pending_dilution_is_watch_only(self):
+        gov = json.loads((PACKAGE / '数据/公司治理风险核查.json').read_text(encoding='utf8'))
+        self.assertIn('不计入已实现扣分', gov['rules']['pending_dilution'])
+        self.assertIn('同一 lot_id 只扣一次', gov['rules']['equity'])
+        self.assertIn('银行、保险、证券', gov['rules']['bond'])
+        shenhua = gov['companies']['601088.SH']
+        events = shenhua['capital_events']
+        self.assertEqual(len(events), 3)
+        paired = [e for e in events if e.get('lot_id')]
+        self.assertEqual(len(paired), 2)
+        self.assertEqual(paired[1]['lot_id'], paired[0]['lot_id'])
+        self.assertEqual(paired[0]['shares_affected'], 457665903)
+        shenhua_stock = next(s for s in self.data['stocks'] if s['code'] == '601088.SH')
+        self.assertEqual(shenhua_stock['risk_note'].count('发行或转股'), 1)
+        for code in ('600036.SH', '601166.SH'):
+            s = next(s for s in self.data['stocks'] if s['code'] == code)
+            self.assertEqual(s['bond_penalty'], 0)
+            self.assertEqual(s['bond_factor'], 0)
+            self.assertIn('发债豁免', s['risk_note'])
+        pending_codes = {k for k, v in gov['companies'].items() if v.get('pending_dilution')}
+        self.assertEqual(pending_codes, {'601288.SH', '601398.SH', '601319.SH', '601166.SH', '000333.SZ', '601899.SH'})
+        meidi = next(s for s in self.data['stocks'] if s['code'] == '000333.SZ')
+        self.assertAlmostEqual(meidi['buyback_bonus'], 1.0, places=10)
+        self.assertIn('大规模回购注销 +1', meidi['risk_note'])
+        for code in pending_codes:
+            self.assertTrue(any('仅观察' in str(p.get('note', '')) for p in gov['companies'][code]['pending_dilution']), code)
+
+class WorkbookHeaderTest(unittest.TestCase):
+    def test_data_validation_errors_visible_and_notes_exist(self):
+        book = load_workbook(WORKBOOK, data_only=False, read_only=False)
+        try:
+            validations = [dv for ws in book.worksheets for dv in ws.data_validations.dataValidation]
+            self.assertEqual(len(validations), 110)
+            self.assertTrue(all(dv.showErrorMessage and dv.error and dv.errorTitle for dv in validations))
+            for name in (*NOTED, '权重', '计算底稿'):
+                self.assertTrue(any(isinstance(c.value, str) and len(c.value) > 40 for c in book[name][5]), name)
+            self.assertTrue(any(isinstance(c.value, str) and '同花顺' in c.value for c in book['来源'][5]))
+            self.assertIn('低于2.5%按0分', book['权重']['D12'].value)
+            self.assertIn('动态', book['财务指标']['BB7'].value)
+            self.assertIn('历史', book['财务指标']['BK7'].value)
+            headers = [c.value for c in book['企业估值'][7]]
+            for name in ('中性终值占企业价值', '修复终值占企业价值', '中性终值占股权价值', '修复终值占股权价值'):
+                self.assertIn(name, headers)
+            ws = book['企业估值']
+            v, w = headers.index('中性终值占企业价值') + 1, headers.index('修复终值占企业价值') + 1
+            ev, eh = headers.index('中性终值占股权价值') + 1, headers.index('修复终值占股权价值') + 1
+            row = next(i for i in range(8, 58) if ws.cell(i, 3).value == '601088.SH')
+            self.assertIsInstance(ws.cell(row, v).value, str)
+            self.assertIsInstance(ws.cell(row, w).value, str)
+            self.assertGreater(ws.cell(row, ev).value, .98)
+            self.assertLess(ws.cell(row, eh).value, 1)
+            self.assertTrue(any(isinstance(c.value, str) and '未扣净债务' in c.value for c in ws[5]))
         finally:
             book.close()
 

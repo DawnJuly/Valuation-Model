@@ -70,7 +70,8 @@ class Highway(IndustryModel):
         core_term = max(0, (expiry - date.fromisoformat(asof)).days / 365.25)
         share = profile.get('core_share', self.core_share)
         note = (f'核心路产（沪宁、宁常、镇溧）收费期至 {expiry.isoformat()}；'
-                f'FCFE 代理=滚动经营现金流 {cfo:.2f} 亿−维持性资本开支 {maintenance:.1f} 亿={normal:.2f} 亿；'
+                f'股东现金流代理＝滚动经营现金流 {cfo:.2f} 亿−维持性资本开支 {maintenance:.1f} 亿={normal:.2f} 亿，'
+                '未直接扣利息、还本、扩张资本开支或少数股东现金，是有限期情景而非逐路资产DCF；'
                 f'核心路产收入占比 {share:.0%}（2025 通行费），其余路产按 {profile["horizon"]} 年收入加权期限情景')
         return normal, normal, core_term, note
 

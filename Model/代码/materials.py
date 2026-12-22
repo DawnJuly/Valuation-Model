@@ -87,7 +87,7 @@ class Chemicals(IndustryModel):
         if not ctx.data.get('chemical_cycle'):
             return
         _chemical_cycle_section(ctx, items, ctx.data['chemical_cycle'], lines)
-        lines.extend(['化工同行池以同花顺产品分类和主营业务对照为基础。公司证据、周期敞口与实际龙头溢价见对应表。',
+        lines.extend(['化工同行池以同花顺产品分类和主营业务对照为基础。公司证据、周期敞口见对应表；同花顺细分方向龙头核验仅在总分中加分，不调整估值。',
                       ''])
         zangge = next(s for s in items if s['code'] == '000408.SZ')
         associate = (zangge.get('forecast_inputs') or {}).get('associate')

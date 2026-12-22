@@ -2,6 +2,14 @@ import common
 from base import IndustryModel
 
 
+# 仅这些经逐家年报核对代码允许启用 ROE 口径复核；不再把整份配置字典当作全局开关。
+BANK_ROE_REVIEW_CODES = frozenset({
+    '000001.SZ', '600036.SH', '600919.SH', '601166.SH',
+    '601288.SH', '601328.SH', '601398.SH', '601658.SH',
+    '601939.SH', '601988.SH', '601998.SH',
+})
+
+
 class Banks(IndustryModel):
     sector = '银行'
     family = 'roy'
@@ -13,10 +21,10 @@ class Banks(IndustryModel):
         normal = common.mix((start, 65), (stock['roe3'], 35))
         limitation = '普通股净资产；同花顺归母 ROE 为代理，核对优先分派与信用成本'
         recent = [record['roe'] for record in stock['annual_finance'][:3]]
-        if (conflict_review and len(recent) == 3 and all(value is not None for value in recent)
+        if (stock['code'] in BANK_ROE_REVIEW_CODES and len(recent) == 3 and all(value is not None for value in recent)
                 and start is not None and recent[0] < recent[1] < recent[2] and start < recent[1]):
             normal = common.mix((start, 85), (recent[0], 15))
-            limitation = '三份年报 ROE 逐年走低且滚动 ROE 仍低于前两年，用滚动 ROE 和最近年报加权'
+            limitation = '近三年年报 ROE 逐年走低且最新滚动 ROE 低于上一年年报，用滚动 ROE 和最近年报加权'
         return start, normal, None, limitation
 
     def score_rules(self):
@@ -35,7 +43,7 @@ class Banks(IndustryModel):
             assert abs(stock['factor2'] - expected) < 1e-6, (stock['code'], 'factor2', stock['factor2'], expected)
 
     def quality_note(self, ctx, lines, items):
-        lines.append('银行优先看息差、信用风险与资本空间。经营现金流同时受存贷款及金融交易变动影响。')
+        lines.append('银行优先看息差、信用风险与资本空间。经营现金流同时受存贷款及金融交易变动影响。正常化ROE通常取TTM 65%、三年均值35%；对近三年年报ROE逐年下降且TTM低于上一年年报的11家指定银行，取TTM 85%、最近年报15%，避免把下行周期简单平均成稳态。')
         ctx.table(['公司', '净息差或净利息收益率', '核心一级资本充足率', '不良贷款率', '拨备覆盖率', '监管指标公告'],
                   ([ctx.small(s), ctx.p(s['nim'], 2), ctx.p(s['capital'], 2), ctx.p(s['npl'], 2), ctx.p(s['provision'], 1),
                     ctx.web('三季报', s['bank_url'])] for s in items), lines)

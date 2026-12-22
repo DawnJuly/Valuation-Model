@@ -32,7 +32,8 @@ def attach_insurance_ev(data, ev=None):
 
 def run_cases(stock, profile, parameters, asof, conflict_review=False):
     stock.update(valuation_review_hold=False, valuation_disagreement=False,
-                 terminal_share_lo=None, terminal_share_hi=None)
+                 terminal_share_lo=None, terminal_share_hi=None,
+                 terminal_share_equity_lo=None, terminal_share_equity_hi=None)
     forecast = stock.get('forecast_inputs')
     if forecast:
         method=forecast['method']
@@ -67,6 +68,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
     _, low_rate, high_rate, low_growth, high_growth, *_ = parameters
     cases = []
     terminal_shares = []
+    terminal_equity_shares = []
     if start is None or not positive(normal) or not positive(stock['shares']) or not (
             0 <= low_growth <= high_growth < low_rate <= high_rate):
         return [None] * 3
@@ -82,6 +84,14 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             target = max(0, normal + adjustment)
             payout = stock.get('payout_proxy')
             retention = 0 if payout is None else max(0, min(1, 1 - payout))
+            # 标准剩余收益终值：book_end 是第五年末、也是第六年期初账面值，
+            # RI6=(target-rate)*book_end，故除以 (rate-g) 后不再乘 (1+g)。
+            # 永续增长对应派息率 1-g/target，并非把显式期留存率一直沿用。
+            # 若出现 g<0、g>=r 或 r-g<=1 个百分点，不输出近奇点的伪精确值。
+            if terminal_growth < 0 or rate - terminal_growth <= 0.01:
+                ri_cases.append(None)
+                cases.append(None)
+                continue
             book_end = book
             explicit = 0.0
             for year in range(1, YEARS + 1):
@@ -104,19 +114,30 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             terminal = target * (1 + terminal_growth) / (rate - terminal_growth) / (1 + rate) ** YEARS
             value = (explicit + terminal) / stock['shares']
             terminal_shares.append(terminal / (explicit + terminal) if explicit + terminal > 0 else None)
+            # 通用DCF没有净债务桥或非经营资产，EV与股权口径相同。
+            terminal_equity_shares.append(terminal / (explicit + terminal) if explicit + terminal > 0 else None)
         cases.append(max(0, value))
     if family == 'roy' and model.sector == '保险' and stock.get('ev_amount') and positive(stock.get('ev_per_share')):
         target_lo, target_hi = profile.get('target_pev', (.55, .95))
         target_mid = (target_lo + target_hi) / 2
         ev_ps = stock['ev_per_share']
         cases = [max(0, ev_ps * target_lo), max(0, ev_ps * target_mid), max(0, ev_ps * target_hi)]
-        stock['val_ri_lo'], stock['val_ri_hi'] = ri_cases[0], ri_cases[2]
-        # val_start/val_normal 保留 ROE 与 ROE 锚，作为剩余收益交叉与 Excel 公式输入；
-        # P/EV 三情景由本函数返回，写入 val_stress/val_central/val_recovery 与 fair 区间。
-        stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'
-                             f'剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元为交叉，不参与计分')
+        if ri_cases[0] is None or ri_cases[2] is None:
+            stock['val_ri_lo'] = stock['val_ri_hi'] = None
+            stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'
+                                 '剩余收益在给定长期增长假设下无有限交叉值，不参与计分')
+        else:
+            stock['val_ri_lo'], stock['val_ri_hi'] = ri_cases[0], ri_cases[2]
+            # val_start/val_normal 保留 ROE 与 ROE 锚，作为剩余收益交叉与 Excel 公式输入；
+            # P/EV 三情景由本函数返回，写入 val_stress/val_central/val_recovery 与 fair 区间。
+            stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'
+                                 f'统一区间未按NBV增速、NBVM或集团品质分层，且H1至年末的时间价值偏保守；'
+                                 f'剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元为交叉，不参与计分')
+    if forecast and forecast['method']=='owner_cycle':
+        stock['val_note'] += '。提示：显式期按三年审慎收敛到中周期，非券商一致预测；应补5至8年路径、海外及产品组合敏感性，不得把单点中心值当作目标价。'
     if terminal_shares:
         stock['terminal_share_lo'], stock['terminal_share_hi'] = terminal_shares[1:]
+        stock['terminal_share_equity_lo'], stock['terminal_share_equity_hi'] = terminal_equity_shares[1:]
     return review_flags(stock, cases)
 
 
@@ -189,7 +210,7 @@ def main():
         if factor_id==2:
             factor[2]='非金融看三年合并经营现金／合并净利及 FCF 正值率。银行看资本、不良及拨备，保险看寿险偿付率；证券经营现金流受客户资金与自营交易影响，按中性 50 计。'
         if factor_id==6:
-            factor[2]='含已核验溢价的中性估值与收盘对比。历史倍数单独展示。'
+            factor[2]='基本面中性估值与收盘对比。行业历史倍数仅供参考；真龙头核验只加计分，不改变中性估值。'
     chosen = update_prices_and_scores(data, ago(date.fromisoformat(data['asof']), 5).isoformat())
     args.output.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print(f'Updated {len(data["stocks"])} companies and {len(profiles)} industries, selected {len(chosen)}.')

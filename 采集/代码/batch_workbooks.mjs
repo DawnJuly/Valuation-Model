@@ -210,10 +210,11 @@ function yearlyWorkbook(company,year){
     const sheet=tab(workbook,table,company.name+' '+year+' 年'+table,
       [22,278,340,157,157,157,157],Math.max(15,9+keys.length),
       [table==='资产负债表'?'合并报表期末金额，单位人民币元。':'合并报表年初至报告期末累计金额，单位人民币元。'],7);
-    header(sheet,7,['科目','同花顺字段',...dates.map(excelDate)]);
+    header(sheet,7,['科目／字段名','同花顺字段',...dates.map(excelDate)]);
     grid(sheet,7,4,1,4).setNumberFormat('yyyy-mm-dd');
     if(keys.length){
-      const data=keys.map(field=>[model.sourceFields[field]??null,field,...dates.map(d=>all[d]?.[field]??null)]);
+      // Keep the source field code when a Chinese label has not been mapped, so every row remains identifiable.
+      const data=keys.map(field=>[model.sourceFields[field]??field,field,...dates.map(d=>all[d]?.[field]??null)]);
       grid(sheet,8,2,data.length,6).values=data;
       const range=grid(sheet,8,4,data.length,4);
       range.setNumberFormat(auditNumber);

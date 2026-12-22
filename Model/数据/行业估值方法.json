@@ -163,14 +163,14 @@
     "source_name": "Damodaran 油价与资本回报"
   },
   "电气设备": {
-    "method": "收入/现金利润率 DCF；特变集团分部 PE",
+    "method": "收入/现金利润率 DCF",
     "family": "growth",
     "growth": 0.047,
     "down": 0.22,
     "up": 0.18,
     "conversion": 0.76,
     "horizon": 0,
-    "drivers": "输变电与工业设备分开；按订单转化、合同资产、应收和现金流",
+    "drivers": "电网自动化与工业控制订单；关注合同资产、应收、研发资本化和经营现金流",
     "source": "https://www.abb.com/global/en/news/132985/q4-2025-results",
     "source_name": "ABB 电气设备订单与经营结果"
   },

@@ -14,7 +14,7 @@ const [year, month, day]=closingDate.split("-");
 const historyCutoff=String(Number(year)-5)+"-"+month+"-"+day;
 
 const quotes = {
-  ths: "https://basic.10jqka.com.cn/astockpc/astockmain/index.html#/financen?code=600900",
+  ths: "https://basic.10jqka.com.cn/",
   em: "https://data.eastmoney.com/gzfx/",
   div: "https://data.eastmoney.com/yjfp/",
   buffett: "https://www.berkshirehathaway.com/letters/2007ltr.pdf#page=5",
@@ -22,7 +22,6 @@ const quotes = {
 };
 const wb = Workbook.create();
 const order=["投资优先级","行业排名","行业估值","企业估值"];
-if(data.three_year_prices?.length) order.push("三年价格预测");
 if(data.cross_listing?.length) order.push("两地定价");
 order.push("权重","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿");
 const sheets=new Map(order.map(name=>[name,wb.worksheets.add(name)]));
@@ -41,7 +40,7 @@ const cell = (keys,key,row) => col(firstLetter+keys.indexOf(key))+row;
 const quote = name => "'"+name+"'!";
 const source = (name,keys,key,row) => quote(name)+cell(keys,key,row);
 const last = rowsStart+stocks.length-1;
-const extras = 8;
+const extras = 1;
 const extraStart=rowsStart+factors.length;
 const factorColumns=factors.map((f,i)=>['factor'+factor_ids[i],f[0],112,'wide']);
 const scoreOffset=0;
@@ -69,13 +68,14 @@ function page(name,title,notes,columns,rowCount,{freeze = 0, compact=false}={}) 
   put(s,2,1,title);
   put(s,3,1,name);
   box(s,3,1,1,1).format.font.color="#557385";
-  notes.slice(0,2).forEach((note,i)=>{
-    const noteArea=box(s,5+i,1,1,Math.min(count,11));
+  const joinedNotes=notes.filter(Boolean).join('  ');
+  [joinedNotes].forEach((note,i)=>{
+    const noteArea=box(s,5,1,1,Math.min(count,11));
     noteArea.merge();
     noteArea.format.font={color:"#426477",italic:true};
     noteArea.format.wrapText=true;
-    noteArea.format.rowHeight=note.length>65?34:21;
-    put(s,5+i,1,note);
+    noteArea.format.rowHeight=note.length>300?76:note.length>150?58:note.length>80?40:note.length>65?34:21;
+    put(s,5,1,note);
   });
   const header=box(s,7,1,1,count);
   header.values=[columns.map(x=>x[1])];
@@ -120,7 +120,8 @@ function band(s,total,count) {
   for(let row=rowsStart;row<rowsStart+total;row+=2) box(s,row,1,1,count).format.fill="#F5F8FA";
 }
 function rule(target,type,min,max) {
-  target.dataValidation={rule:{type,operator:"between",formula1:min,formula2:max}};
+  target.dataValidation={rule:{type,operator:"between",formula1:min,formula2:max},
+    errorAlert:{title:"输入超出有效范围",message:"请输入 "+min+" 至 "+max+" 之间的"+(type==="whole"?"整数":"数值")+"。",style:"stop",show:true}};
 }
 
 const rankingColumns=[
@@ -135,14 +136,15 @@ const rankingColumns=[
 const summaryCols=rankingColumns.filter(([key])=>!['full_rank','fair_gap','penalty','bonus','coverage'].includes(key));
 const selectedCount=stocks.filter(s=>s.selected).length;
 const top=page("投资优先级","行业均衡研究池 · 未回测",[
-  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。A/H 折价仅对同时低于中性价的公司加 +1/+2 分，计入最终得分。"
+  closingDate+" 收盘。按行业名额筛选，最低 "+selection.min_score+" 分。A/H 折价仅对同时低于中性价的公司加 +1/+2 分，计入最终得分。",
+  "本表使用 SORT/FILTER 动态数组，需 Excel 365 或 Excel 2021；旧版 Excel 或部分 WPS 可能无法展开。数值为生成时快照。"
 ],summaryCols,Math.max(rowsStart,rowsStart+selectedCount-1),{freeze:4});
 sectionBands(top,[["入选结果",6],["企业估值",4],["市场指标",5]]);
 const rankedColumns=new Map(rankingColumns.map(col=>[col[0],col]));
 const sectorViewCols=[
   ...['sector','code','name','rank','full_rank','score'].map(k=>rankedColumns.get(k)),
   ['score_base','基础分',82,'num'],rankedColumns.get('bonus'),['ah_bonus','A/H 加分',90,'num'],
-  ['buyback_bonus','回购注销加分',106,'num'],rankedColumns.get('penalty'),['equity_penalty','股权扣分原值',108,'num'],
+  ['leader_bonus','真龙头加分',98,'num'],['buyback_bonus','回购注销加分',106,'num'],rankedColumns.get('penalty'),['equity_penalty','股权扣分原值',108,'num'],
   ['risk_note','扣分依据',230],['selection_reason','入选状态',113],
   ...['price','fair_plo','fair_phi','price_status','fair_gap','pe','pb','div_yield'].map(k=>rankedColumns.get(k)),
   ...factorColumns,rankedColumns.get('coverage'),
@@ -151,21 +153,22 @@ const sectorViewCols=[
   ['pe_n','有效PE月数',99,'integer'],['pb_n','有效PB月数',99,'integer'],
   ['pe25','历史PE P25',103,'num'],['pe75','历史PE P75',102,'num'],['pb25','历史PB P25',103,'num'],['pb75','历史PB P75',103,'num'],
   ['early_n','回算月数',92,'integer'],
-  ...Array.from({length:extras},(_,i)=>['extra'+i,'扩展因子 '+(i+1),120,'wide'])
+  ...Array.from({length:extras},(_,i)=>['extra'+i,'扩展因子',120,'wide'])
 ];
 const sectorView=page("行业排名",Object.keys(sectors).length + " 个行业的公司优先级",[
-  "按行业和综合分排列。最终得分＝基础分＋十年加分＋A/H 加分＋回购注销加分－风险扣分。普通发债、减持及股权扣分原值合并封顶6分。价格中值余量不计分。扩展因子 1–8 默认权重为 0、数值为空，对应列已隐藏；在「权重」表填入非零权重后启用，取消隐藏可查看。亏损、上市不足或基期为负时对应指标留空。"
+  "按行业和综合分排列。最终得分＝基础分＋十年加分＋A/H 加分＋真龙头加分＋回购注销加分－风险扣分。普通发债、减持及股权扣分原值合并封顶6分。价格中值余量不计分。扩展因子默认权重为 0、数值为空，对应列已隐藏；在「权重」表填入非零权重后启用，取消隐藏可查看。亏损、上市不足或基期为负时对应指标留空。"
 ],sectorViewCols,last,{freeze:3});
-sectionBands(sectorView,[["排名与入选",14],["估值与收益",8],["因子得分",factorColumns.length+1],
+sectionBands(sectorView,[["排名与入选",15],["估值与收益",8],["因子得分",factorColumns.length+1],
   ["历史估值样本",11],["扩展因子",extras]]);
 band(sectorView,stocks.length,sectorViewCols.length);
 display(sectorView,sectorViewCols,stocks.length);
 
 const weightCols=[['name','因子 / 设置',222],['weight','权重 / 参数',95,'wide'],['explain','计分说明',750]];
 const weights=page("权重","打分权重与行业入选规则",[
-  "权重填非负整数。修改蓝底参数后，排名自动更新。"
+  "权重填非负整数。修改蓝底参数后，公式驱动的排名自动更新。",
+  "本表为 "+closingDate+" 生成时快照。扣非盈利韧性、非金融现金转化／财务缓冲等预计算得分不会随表内输入自动重算，须更新源数据并重跑 build_workbook.mjs。"
 ],weightCols,46);
-const extraLabels=Array.from({length:extras},(_,i)=>"扩展因子 "+(i+1));
+const extraLabels=["扩展因子"];
 box(weights,8,1,factors.length+extras,3).values=[
   ...factors.map(x=>[x[0],x[1],x[2]]),
   ...extraLabels.map((x,i)=>[x,0,"在「财务指标」录入扩展 "+(i+1)+" 的分数。"])
@@ -175,7 +178,7 @@ weightInputs.setNumberFormat(format.integer);
 rule(weightInputs,"whole",0,1000000);
 editable(weights,extraStart,1,extras,1);
 put(weights,29,1,"权重合计");
-box(weights,29,2,1,1).formulas=[["=SUM(C8:C28)"]];
+box(weights,29,2,1,1).formulas=[["=SUM(C8:C20)"]];
 put(weights,29,3,"加权得分＝有数值的因子得分×相应权重之和 ÷ 对应权重之和。0分为有效数据。");
 put(weights,30,1,"大组入选比例");
 put(weights,30,2,selection.ratio);
@@ -206,7 +209,7 @@ rule(editable(weights,43,2,1,1),"decimal",-1,0);
 box(weights,43,2,1,1).setNumberFormat(format.pct);
 put(weights,44,1,"发债扣分上限");
 put(weights,44,2,data.risk_settings.bond_penalty??0);
-put(weights,44,3,"按融资规模分档，银行豁免。发债、减持及普通股权事项合计最多扣6分。");
+put(weights,44,3,"按融资规模分档；银行、保险、证券的持牌经营负债依规则判断。发债、减持及普通股权事项合计最多扣6分。");
 put(weights,45,1,"高位减持扣分上限");
 put(weights,45,2,data.risk_settings.reduction_penalty??0);
 put(weights,45,3,"按核实的高位成交占股本比例分档。调整上限按比例缩放，依据栏列示默认分值。");
@@ -220,7 +223,7 @@ const assumptionsCols=[
   ['glo','永续增长 g 低',100,'pct'],['ghi','永续增长 g 高',100,'pct'],['cycle','周期均分',95,'integer'],
   ['count','关注公司数',90,'integer'],['limit','入选名额上限',102,'integer'],
   ['low','模型倍数低',100,'num'],['high','模型倍数高',100,'num'],
-  ['marketlow','历史中枢 P25',115,'num'],['markethigh','历史中枢 P75',115,'num'],
+  ['marketlow','历史主倍数中枢 P25',115,'num'],['markethigh','历史主倍数中枢 P75',115,'num'],
   ['focus','跟踪变量',340],['years5','历史合格公司数',118,'integer'],['pe25','历史 PE TTM P25',116,'num'],['pe75','历史 PE TTM P75',116,'num'],['pb25','历史 PB P25',106,'num'],['pb75','历史 PB P75',106,'num'],
   ...industry?[
     ['growth','显式期增长基准',145,'pct'],['down','压力下调',107,'pct'],
@@ -233,7 +236,8 @@ const assumptionsCols=[
 const sk=assumptionsCols.map(x=>x[0]);
 const assumptions=page("行业估值","行业估值假设与倍数区间",[
   industry?"FCFF 行业 r 为企业资本成本，其余为股权回报要求。g 为终值增长；金融股的压力与修复为 ROE 百分点。仅个别公司使用的参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。":
-    "r 为要求回报，g 为永续增长。行业区间为公司估值两端的中位数；历史校准要求上市至少五年。仅个别公司使用的参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。"
+    "r 为要求回报，g 为永续增长。行业区间为公司估值两端的中位数；历史校准要求上市至少五年。仅个别公司使用的参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。",
+  "「历史主倍数中枢」是该行业「估值主口径」对应的历史倍数区间；PB 的 P25／P75 分位另见「历史 PB P25／P75」列。"
 ],assumptionsCols,rowsStart+Object.keys(sectors).length-1,{freeze:1});
 const sectorList=Object.entries(sectors);
 const sectorRows=new Map(sectorList.map(([s],i)=>[s,rowsStart+i]));
@@ -250,6 +254,10 @@ const asValues=sectorList.map(([s,[typ,rl,rh,gl,gh,moat,risk,focus]])=>{
 });
 box(assumptions,rowsStart,1,asValues.length,asValues[0].length).values=asValues;
 display(assumptions,assumptionsCols,asValues.length);
+for(const key of ["focus","source"]){
+  box(assumptions,8,1+sk.indexOf(key),asValues.length,1).format.wrapText=true;
+}
+box(assumptions,8,1,asValues.length,assumptionsCols.length).format.rowHeight=52;
 rule(editable(assumptions,rowsStart,3,asValues.length,2),"decimal",.001,1);
 rule(editable(assumptions,rowsStart,5,asValues.length,2),"decimal",0,.3);
 if(industry){
@@ -276,7 +284,8 @@ const outlookCols=[
 ];
 const ok=outlookCols.map(([key])=>key);
 const outlook=page("行业周期展望","行业周期的三个时间尺度",[
-  closingDate+" 情景判断。50 分为中性；基准分传导至企业评分。"
+  closingDate+" 情景判断。50 分为中性；蓝底基准分可调，并传导至企业评分。",
+  "本表情景文字和初始基准分为生成时快照；修改源文件不会自动更新表内文字。"
 ],outlookCols,7+sectorList.length,{freeze:1});
 box(outlook,8,1,sectorList.length,outlookCols.length).values=sectorList.map(([s])=>[s,...data.outlook[s]]);
 display(outlook,outlookCols,sectorList.length);
@@ -342,65 +351,42 @@ display(ev,moatCols,stocks.length);
 box(ev,8,8,stocks.length,5).format.wrapText=true;
 box(ev,8,1,stocks.length,moatCols.length).format.rowHeight=53;
 const leaderCols=[
- ["track","细分赛道",128],["sample","有效数量",78,"integer"],["code1","第一证券代码",108],["name1","第一名",112],
- ["profit1","第一扣非 亿元",124,"money"],["src1","一手口径",99],["code2","第二证券代码",108],["name2","第二名",112],
- ["profit2","第二扣非 亿元",124,"money"],["src2","一手口径",99],["ratio","第一／第二",104,"num"],["premium","龙头溢价",100,"pct2"],
- ["em1","东财核对第一",118,"money"],["em2","东财核对第二",118,"money"],["scope","样本口径",470],
- ["ttm1","年报第一 TTM扣非",129,"money"],["ttm2","年报第二 TTM扣非",129,"money"],
- ["ttm_ratio",data.leader_members?"TTM对最强同行倍数":"原前两名TTM倍数",142,"num"],["status","溢价核验结果",145],["period","TTM期末",109],
- ["quality_note","利润可比性复核",330],["quality_url","复核公告",330],
- ...(data.leader_members?[
-  ["total","候选家数",100,"integer"],["ttm_count","同花顺TTM覆盖",128,"integer"],
-  ["rival_name","TTM最强其他同行",150],["rival","最强其他同行TTM 亿元",160,"money"],
-  ["classification","同花顺赛道页",310],["blocked","口径暂缓",105]
- ]:[])
+ ["group","同花顺细分方向",140],["first_name","第一名",126],["first_code","第一代码",108],["profit1","第一名扣非净利润 亿元",162,"num"],
+ ["second_name","第二名",126],["second_code","第二代码",108],["profit2","第二名扣非净利润 亿元",162,"num"],["ratio","第一／第二 倍数",126,"num"],
+ ["status","真龙头判定",330],["bonus","额外加分",94,"num"],["period","报告期",122],["metric","利润口径",180],
+ ["members","模型内公司及方向名次",300],["note","核验说明",380],["source","同花顺来源",310]
 ];
-const leaders=page("龙头核验",reportPeriods.leader_annual.slice(0,4)+" 年扣非净利润与龙头溢价",[
- data.leader_members?"同花顺归母扣非用于排名与溢价，东财列用于核对。至少三家、全组数据齐备且通过利润可比性复核，年报及 TTM 对最强同行均达到两倍才给溢价。":"至少三家有效同行。年报与同组 TTM 均达到 2 倍，按年报倍数给 2% 起、上限 8% 的溢价。"
-],leaderCols,7+Object.keys(data.leaders).length,{freeze:2});
-const trackRows=Object.entries(data.leaders).sort(([a],[b])=>a.localeCompare(b,"zh-CN"));
-const trackIndex=new Map(trackRows.map(([t],i)=>[t,i+8]));
-box(leaders,8,1,trackRows.length,leaderCols.length).values=trackRows.map(([t,l])=>[t,l.sample,...l.first.slice(0,4),...l.second.slice(0,4),null,null,l.first[4],l.second[4],l.scope,l.ttm_first,l.ttm_second,null,null,l.ttm_period,l.quality_note??null,l.quality_url??null,
-  ...(data.leader_members?[l.candidate_count,l.ttm_count,l.ttm_rival_name,l.ttm_rival,l.classification_url,l.hold?"是":null]:[])]);
-for(const key of ["track","scope","quality_note"]){
-  box(leaders,8,leaderCols.findIndex(c=>c[0]===key)+1,trackRows.length,1).format.wrapText=true;
+const leaderRows=Object.entries(data.leaders).sort(([a],[b])=>a.localeCompare(b,"zh-CN"));
+const leaderIndex=new Map(leaderRows.map(([name],i)=>[name,i+8]));
+const stockNames=new Map(stocks.map(s=>[s.code,s.name]));
+const leaderPage=page("龙头核验","同花顺细分方向真龙头核验（扣非净利润）",[
+  "统一比较同花顺细分方向内全市场第一、第二名同一报告期的扣非净利润，单位亿元。仅方向第一名且第一名≥第二名3.00倍才判真龙头，总分加3.0分；第二名及其他名次不加分。",
+  "负值或缺失金额不认定，报告期与利润口径逐行列示；细分方向归属、排名、数值与来源以同花顺为准。真龙头加分只进入综合总分，不改变基本面估值。本表为 "+closingDate+" 生成时快照，数值不自动重算。"
+],leaderCols,7+leaderRows.length,{freeze:2});
+box(leaderPage,8,1,leaderRows.length,leaderCols.length).values=leaderRows.map(([name,l])=>{
+ const ranks=Object.entries(l.ranks||{}).sort((a,b)=>a[1]-b[1]).map(([code,rank])=>(stockNames.get(code)||code)+"（第"+rank+"名）").join("、");
+ return [name,l.first_name,l.first_code,l.first_amount,l.second_name??"",l.second_code??"",l.second_amount??null,l.ratio??null,l.status??"",l.leader_bonus??0,l.period??"",l.metric??"",ranks,l.note??"",l.evidence_url??""];
+});
+for(const key of ["status","metric","members","note","source"]){
+ box(leaderPage,8,leaderCols.findIndex(c=>c[0]===key)+1,leaderRows.length,1).format.wrapText=true;
 }
-box(leaders,8,1,trackRows.length,leaderCols.length).format.rowHeight=37;
-display(leaders,leaderCols,trackRows.length);
-for(let i=0;i<trackRows.length;i++){
- const r=i+8;
- const annual='L'+r;
- if(data.leader_members){
-   const at=key=>cell(leaderCols.map(([id])=>id),key,r);
-   const [count,total,coverage,blocked,ttmLead,rival,ttmRatio,status]=
-     ["sample","total","ttm_count","blocked","ttm1","rival","ttm_ratio","status"].map(at);
-   box(leaders,r,11,1,2).formulas=[[`=IF(AND(F${r}>0,J${r}>0),F${r}/J${r},"")`,
-      `=IF(${status}="通过双期核验",MIN(0.08,0.02*(${annual}-1)),0)`]];
-   box(leaders,r,18,1,2).formulas=[[
-     `=IF(AND(${ttmLead}>0,${rival}>0),${ttmLead}/${rival},"")`,
-     `=IF(${blocked}="是","主营利润口径待核验",IF(${count}<3,"同行样本少于3家",IF(OR(${count}<${total},${coverage}<${total}),"同花顺主数据缺项",IF(OR(NOT(ISNUMBER(${annual})),${annual}<2),"年报倍数未达标",IF(NOT(ISNUMBER(${ttmRatio})),"TTM数据不可比",IF(${ttmRatio}<2,"TTM倍数低于2","通过双期核验"))))))`]];
-   continue;
- }
- box(leaders,r,11,1,2).formulas=[['=IF(AND(F'+r+'>0,J'+r+'>0),F'+r+'/J'+r+',"")','=IF(AND(C'+r+'>=3,ISNUMBER(L'+r+'),L'+r+'>=2,ISNUMBER(S'+r+'),S'+r+'>=2),MIN(0.08,0.02*('+annual+'-1)),0)']];
- box(leaders,r,18,1,2).formulas=[[
-   '=IF(AND(Q'+r+'>0,R'+r+'>0),Q'+r+'/R'+r+',"")',
-   '=IF(OR(NOT(ISNUMBER(L'+r+')),L'+r+'<2),"年报倍数未达标",IF(C'+r+'<3,"同行样本少于3家",IF(NOT(ISNUMBER(S'+r+')),"TTM数据不可比",IF(S'+r+'<2,"TTM倍数低于2","通过双期核验"))))'
- ]];
-}
+box(leaderPage,8,1,leaderRows.length,leaderCols.length).format.rowHeight=50;
+display(leaderPage,leaderCols,leaderRows.length);
+leaderRows.forEach(([,l],i)=>{if(l.is_true_leader) box(leaderPage,8+i,leaderCols.findIndex(c=>c[0]==="status")+1,1,2).format.font={bold:true,color:"#166534"};});
 const vc=[
  ["sector","行业",115],["code","证券代码",102],["name","公司",114],["price","收盘 元",86,"num"],
  ["fundLo","基本面低 元",108,"num"],["fundHi","基本面高 元",108,"num"],
  ...industry?[
-  ["adjLo","压力价（含溢价）",143,"num"],["central","中性价（计分） 元",137,"num"],
-  ["adjHi","修复价（含溢价）",143,"num"],["validity","估值状态",107]
+  ["adjLo","压力情形计分价 元",143,"num"],["central","中性价（计分） 元",137,"num"],
+  ["adjHi","修复情形计分价 元",143,"num"],["validity","估值状态",107]
  ]:[
   ["histLo","历史参考低 元",115,"num"],["histHi","历史参考高 元",115,"num"],
   ["adjLo","行业倍数校准后低 元",143,"num"],["adjHi","行业倍数校准后高 元",143,"num"]
- ],["premium","龙头溢价",95,"pct2"],
+ ],["leader_bonus","真龙头加分（计分）",110,"wide"],
  ["finalLo","企业估值低 元",114,"num"],["finalHi","企业估值高 元",114,"num"],["track","龙头核验赛道",122],["status",industry?"方法边界":"历史校准说明",235],
  ["eps_anchor","混合扣非EPS 元",134,"num"],["earnings_ratio","TTM扣非／五年中位",150,"pct"],["earnings_status","盈利基准比较",178],
  ...policy?[["ttmLo",industry?"旧方法 TTM 低 元":"TTM基本面低 元",128,"num"],["ttmHi",industry?"旧方法 TTM 高 元":"TTM基本面高 元",128,"num"],
-  ["terminalLo",industry?"中性终值占比":"终值占比低",105,"pct"],["terminalHi",industry?"修复终值占比":"终值占比高",105,"pct"],["valuationProof","估值复核公告",285]]:[],
+  ["terminalLo",industry?"中性终值占企业价值":"终值占比低",125,"pct"],["terminalHi",industry?"修复终值占企业价值":"终值占比高",125,"pct"],["valuationProof","估值复核公告",285]]:[],
  ...industry?[
   ["caseLow","压力价 元",102,"num"],["caseBase","中性价 元",102,"num"],["caseHigh","修复价 元",102,"num"],
   ["initial","起点现金流／ROE",145,"money"],["normal","正常现金流／ROE",145,"money"],
@@ -442,11 +428,15 @@ if(data.julong_valuation){
     ...associateInputs.flatMap(([key,title,fmt])=>associateCases.map((label,i)=>[key+i,title+"·"+label,180,fmt])),
     ...associateCases.map((label,i)=>["associatePV"+i,"巨龙权益 元／股·"+label,162,"num"]));
 }
+if(industry){
+ vc.push(["terminalEquityLo","中性终值占股权价值",132,"pct"],["terminalEquityHi","修复终值占股权价值",132,"pct"]);
+}
 const vk=vc.map(([key])=>key);
-const val=page("企业估值","公司估值与龙头溢价",[
- industry?"压力／中性／修复并列。用完整中性价计分。蓝底可修改估值假设，模型说明列标明业务口径。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。":
+const val=page("企业估值","公司基本面估值与真龙头加分",[
+ industry?"压力／中性／修复并列。用完整中性价计分。蓝底可修改估值假设，模型说明列标明业务口径。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。终值占比分两种口径：“企业价值”分母为预测现金流现值合计、未扣净债务；“股权价值”按归属股东口径计算并从快照静态写入，重债公司更应看后者，改动蓝底假设不会自动回写这一静态列。":
  policy?"PE 盈利锚为 TTM／三年／五年 50%／35%／15%。行业历史倍数校准按默认权重最多调整 ±10%。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。":
- "PE 盈利锚按 TTM／三年／五年 30%／50%／20% 混合。历史参考限基本面同端价格的 60%–140%。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。"
+ "PE 盈利锚按 TTM／三年／五年 30%／50%／20% 混合。历史参考限基本面同端价格的 60%–140%。仅少数公司使用的行业专用参数已隐藏，并在行末「专项备注」按公司汇总；取消隐藏可查看和编辑原列（备注为公式，随原列更新）。",
+ "价格列对应：基本面低＝压力价＝模型价格低，基本面高＝修复价＝模型价格高，三档同价列保留以便核对；计分使用中性价（中性情形计分价同时是基础估算的中枢）。"
 ],vc,last,{freeze:3});
 if(!industry){
   put(val,6,1,"行业倍数权重");
@@ -455,7 +445,7 @@ if(!industry){
   box(val,6,3,1,1).setNumberFormat(format.pct);
 }
 box(val,8,1,stocks.length,vc.length).values=stocks.map(s=>[
-  s.sector,s.code,s.name,s.price,null,null,null,null,null,null,null,null,null,s.track,
+  s.sector,s.code,s.name,s.price,null,null,null,null,null,null,s.leader_bonus??0,null,null,s.leader_group,
   industry?s.val_note:s.history_applied?"具备校准样本":(["PS","FCF"].includes(sectors[s.sector][0])?"模型使用不同倍数口径":s.first>historyCutoff?"公司未验证满 5 年":"同口径样本不足或倍数无效"),
   sectors[s.sector][0]==="PE"?s.eps_anchor:null,s.earnings_ratio,s.anchor_review??s.earnings_status,
   ...policy?[null,null,null,null,s.valuation_review_url??null]:[],
@@ -478,9 +468,12 @@ box(val,8,1,stocks.length,vc.length).values=stocks.map(s=>[
       s.forecast_inputs.associate.ownership,s.forecast_inputs.associate.years,s.forecast_inputs.associate.dividend_receivable,
       ...s.forecast_inputs.associate.production,...s.forecast_inputs.associate.net_profit_per_ton,
       ...s.forecast_inputs.associate.payout,...s.forecast_inputs.associate.discount_rate,null,null,null
-    ] : Array(18).fill(null)):[]
+    ] : Array(18).fill(null)):[],
+  ...industry?[s.terminal_share_equity_lo??null,s.terminal_share_equity_hi??null]:[]
 ]);
 display(val,vc,stocks.length);
+box(val,8,1+vk.indexOf("status"),stocks.length,1).format.wrapText=true;
+box(val,8,1,stocks.length,vc.length).format.rowHeight=54;
 if(industry){
   const startCol=1+vk.indexOf("initial");
   for(const [i,stock] of stocks.entries()){
@@ -523,9 +516,9 @@ if(industry){
 
 const metricFields = [
  ['sector','行业',112],['code','证券代码',100],['name','公司',114],['date','行情日期',104],['period','财报期',104],['notice','归档披露日',104],
- ['market','总市值 亿元',108,'money'],['price','收盘价 元',90,'num'],['pb','市净率 PB',92,'num'],['pe_dyn','市盈率 动¹',92,'num'],
+ ['market','总市值 亿元',108,'money'],['price','收盘价 元',90,'num'],['pb','市净率 PB',92,'num'],['pe_dyn','市盈率 动态',92,'num'],
  ['pe','市盈率 TTM',94,'num'],['pe_static','市盈率 静',90,'num'],['div_yield','股息率 TTM',94,'pct'],['dps','近12月每股股息 元',124,'num'],['div_count','除息次数',81,'integer'],
- ['roe','ROE TTM',93,'pct'],['roa','ROA TTM',93,'pct'],['gross','销售毛利率 TTM',116,'pct'],['net_margin','销售净利率 TTM',116,'pct'],['peg','PEG 历史²',102,'num'],
+ ['roe','ROE TTM',93,'pct'],['roa','ROA TTM',93,'pct'],['gross','销售毛利率 TTM',116,'pct'],['net_margin','销售净利率 TTM',116,'pct'],['peg','PEG 历史',102,'num'],
  ['leverage','资产负债率',98,'pct'],['rev','营业总收入 TTM 亿元',129,'money'],['parent','归母利润 TTM 亿元',123,'money'],['adj','扣非利润 TTM 亿元',125,'money'],
  ['cfo','经营现金流 TTM 亿元',138,'money'],['ocf_per_share','每股经营现金流 TTM 元',145,'num'],['capex','资本开支 TTM 亿元',134,'money'],['fcf','自由现金流 TTM 亿元',141,'money'],
  ['fcfy','FCF 收益率',96,'pct'],['cover',data.audit_revision?'经营现金／合并净利 TTM':'经营现金／归母 TTM',159,'pct'],['fcf5','五年 FCF 中位数 亿元',137,'money'],['cfo5pct','五年现金转化中位数',136,'pct'],
@@ -582,7 +575,8 @@ const financeExtra=extraLabels.map((name,i)=>['extra'+i,name,121,'wide']);
 const displayMetrics=[...metrics,...financeExtra];
 const mk=metrics.map(x=>x[0]);
 const inputs=page("财务指标","公司行情、财报和历史分位",[
-  "同花顺为主，TTM 截至 "+stocks[0].period+"。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。仅少数公司使用的行业专用参数（保险偿付能力、新业务价值、会计更正等）已隐藏，并在行末「专项备注」按公司汇总；扩展因子 1–8 默认权重 0、数值为空，对应列已隐藏；取消隐藏可查看和编辑原列。空白为不适用、亏损或未披露。"
+  "同花顺为主，TTM 截至 "+stocks[0].period+"。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。仅少数公司使用的行业专用参数（保险偿付能力、新业务价值、会计更正等）已隐藏，并在行末「专项备注」按公司汇总；扩展因子默认权重 0、数值为空，对应列已隐藏；取消隐藏可查看和编辑原列。空白为不适用、亏损或未披露。",
+  "本表为 "+closingDate+" 生成时快照；除蓝底扩展因子外，改写表内指标不会重算其他得分。计算底稿的扣非盈利韧性及部分现金转化／财务缓冲得分为预计算值，须更新源数据并重跑 build_workbook.mjs。"
 ],displayMetrics,last,{freeze:3});
 sectionBands(inputs,[...financeSections.map(([name,keys])=>[name,keys.length]),["其他财务、行情与历史指标",restMetrics.length],["扩展因子输入",extras]]);
 box(inputs,rowsStart,1,stocks.length,metrics.length).values=stocks.map(s=>{
@@ -616,11 +610,12 @@ const historyKeys=['first','histn','pe_n','pb_n','pe25','pe75','pb25','pb75','ea
 rankCols.push(...historyKeys.map(k=>metrics.find(m=>m[0]===k)));
 rankCols.push(['price_status','估值状态',98],['full_rank','全样本名次',100,'integer'],['selection_reason','名额核对',113],
   ['score_base','基础分',82,'num'],['bonus','十年加分',82,'num'],['penalty','风险扣分',82,'num'],['risk_note','扣分依据',230],['ah_bonus','A/H相对价值加分',120,'num'],
-  ['rev_margin','现价隐含正常营业利润率（辅助）',120,'pct2'],['rev_label','反向估值可行性（辅助）',160]);
+  ['leader_bonus','真龙头加分',96,'num'],['rev_margin','现价隐含正常营业利润率（辅助）',120,'pct2'],['rev_label','反向估值可行性（辅助）',160]);
 rankCols.push(...['equity_penalty','buyback_bonus'].map(k=>metrics.find(m=>m[0]===k)));
 const rk=rankCols.map(x=>x[0]);
 const rank=page("计算底稿","公司评分及历史估值来源",[
- "这一页保留公式及月度数据，供行业排名、行业估值与投资优先级引用。"
+  "这一页保留公式及月度数据，供行业排名、行业估值与投资优先级引用。",
+  "本表为 "+closingDate+" 生成时快照。扣非盈利韧性及非金融现金转化／财务缓冲得分为生成器预计算的静态值，其余主体得分与综合分为公式；修改财务指标不会自动重算静态列，须重跑 build_workbook.mjs。"
 ],rankCols,last);
 const rbox=(s,r,c,n,m)=>box(s,r,c,n,m);
 const rankCol=key=>col(1+rk.indexOf(key));
@@ -832,8 +827,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
       // "100.00%" / "0.00%" consistent with its label.
       const shown=`ROUND(${hm},4)`;
       const label=`IF(${shown}>=1,"超出可解释范围：>100%，经营资产不足以支撑现价；",IF(${shown}<=0,"不可实现：零利润率下估值已不低于现价；",IF(AND(${shown}>=2*${normal},${shown}-${normal}>=0.1),"超出正常可实现范围：为当前正常利润率的 "&TEXT(${hm}/${normal},"0.0")&" 倍，经营资产不足以支撑现价；",IF(${shown}<0.02,"极低：市场隐含盈利能力接近盈亏平衡；",""))))`;
-      const premium=v("premium");
-      const premiumNote=`IF(ISNUMBER(${premium}),IF(${premium}>0,"；本行溢价 "&TEXT(${premium},"0.00%")&" 未计入",""),"")`;
+      const premiumNote='""';
       const nonOperating=stock.forecast_inputs.associate
         ? `"；含联营权益 "&TEXT(${v("associatePV1")},"0.00")&" 元/股，其他非经营资产仅计超额现金"`
         : stock.forecast_inputs.investment_value
@@ -841,7 +835,7 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
           : `"；非经营资产仅计超额现金，其余未计"`;
       const marginFormula=`=IFERROR(IF(AND(${qualify(tests.join(","))}),${qualify(implied)},""),"")`;
       const labelFormula=`=IFERROR(IF(ISNUMBER(${hm}),${qualify(label)},""),"")`;
-      const noteFormula=`=IFERROR(IF(ISNUMBER(${hm}),"现价隐含正常营业利润率 "&TEXT(${hm},"0.00%")&"（"&${hl}&"未加龙头溢价"&${premiumNote}&"；当前正常利润率 "&TEXT(${normal},"0.00%")&${nonOperating}&"）","反推条件不足"),"反推条件不足")`;
+      const noteFormula=`=IFERROR(IF(ISNUMBER(${hm}),"现价隐含正常营业利润率 "&TEXT(${hm},"0.00%")&"（"&${hl}&"未加估值溢价"&${premiumNote}&"；当前正常利润率 "&TEXT(${normal},"0.00%")&${nonOperating}&"）","反推条件不足"),"反推条件不足")`;
       return {margin:marginFormula,label:labelFormula,note:noteFormula};
     }
     if(terminalOnly) tests.push(total+">0");
@@ -919,7 +913,7 @@ for(const [i,s] of stocks.entries()){
   scoreBaseFx.push(['=IFERROR(SUM('+points+')/SUM('+eligible+'),"")']);
   fx.push([
     rankFormula,
-    '=IF(ISNUMBER('+a('score_base')+'),MAX(0,MIN(100,'+a('score_base')+'+'+a('bonus')+'+'+a('ah_bonus')+'+'+a('buyback_bonus')+'-'+a('penalty')+')),"")',
+    '=IF(ISNUMBER('+a('score_base')+'),MAX(0,MIN(100,'+a('score_base')+'+'+a('bonus')+'+'+a('ah_bonus')+'+'+a('buyback_bonus')+'+'+a('leader_bonus')+'-'+a('penalty')+')),"")',
     '=IF('+total+'>0,SUM('+eligible+')/'+total+',"")',
     '=IF(AND(ISNUMBER('+a('rank')+'),'+a('rank')+'<='+on+','+qualified+">='权重'!$C$34"+
       (industry?",ISNUMBER("+source("企业估值",vk,"central",row)+")":"")+'),"是","")',
@@ -947,7 +941,7 @@ for(const [i,s] of stocks.entries()){
   const scale=rules&&Number.isFinite(rules.roe_cap)?rules.roe_cap:(s.sector==="银行"?0.17:s.sector==="保险"?0.20:0.22);
   box(rank,row,1+rk.indexOf('factor0'),1,1).formulas=[[bounded(roe,roe+'/'+scale+'*100')]];
   box(rank,row,1+rk.indexOf('factor3'),1,2).formulas=[[
-    bounded(growth,'('+growth+'+0.15)/0.35*100'),bounded(yieldRate,yieldRate+'/0.08*100')
+    bounded(growth,'('+growth+'+0.15)/0.35*100'),bounded(yieldRate,'('+yieldRate+'-0.025)/0.055*100')
   ]];
   if(s.sector==="保险"){
     const solvency=read('f2_solvency');
@@ -1029,7 +1023,8 @@ box(rank,rowsStart,1+rk.indexOf("bonus"),stocks.length,3).formulas=stocks.map((_
   }):[];
   const shock=policy?'\'权重\'!$C$41*MAX('+shockItems.join(',')+')':"IF("+drop+",'权重'!$C$41,0)";
   const correction='IF('+correct+',\'权重\'!$C$42,0)';
-  const bond = "IF(AND("+v('bond_risk')+","+rcell("sector",rowsStart+i)+'<>"银行"),'+v('bond_factor')+"*'权重'!$C$44,0)";
+  // bond_factor 已由计分程序按金融持牌机构豁免及普通企业规模档位算好。
+  const bond = "IF("+v('bond_risk')+","+v('bond_factor')+"*'权重'!$C$44,0)";
   const sale = "IF("+v('reduction_risk')+","+v('reduction_factor')+"*'权重'!$C$45,0)";
   const disclosure = "IF("+v('disclosure_risk')+","+v('disclosure_factor')+"*'权重'!$C$46,0)";
   const conduct = 'MIN(6,'+v('equity_penalty')+'+'+bond+'+'+sale+')+'+disclosure+'+'+v('distress_penalty');
@@ -1057,6 +1052,8 @@ box(rank,rowsStart,1+rk.indexOf("bonus"),stocks.length,3).formulas=stocks.map((_
   });
   box(rank,rowsStart,1+rk.indexOf("ah_bonus"),stocks.length,1).formulas=ahBonus;
 }
+// 真龙头加分是独立计分项，只在评分和上榜时读取，不进入估值或现金流公式。
+box(rank,rowsStart,1+rk.indexOf("leader_bonus"),stocks.length,1).values=stocks.map(s=>[s.leader_bonus??0]);
 
 for (const [j,[sector]] of sectorList.entries()) {
   const row=rowsStart+j;
@@ -1078,7 +1075,7 @@ for(const [i,s] of stocks.entries()){
   const row=i+8, typ=sectors[s.sector][0], pb=typ==="PB";
   const f=k=>source("财务指标",mk,k,row);
   const base=k=>quote("计算底稿")+rcell(k,row);
-  const lr=trackIndex.get(s.track), sr=sectorRows.get(s.sector);
+  const lr=leaderIndex.get(s.leader_group), sr=sectorRows.get(s.sector);
   const hl=source("行业估值",sk,pb?"pb25":"pe25",sr);
   const hh=source("行业估值",sk,pb?"pb75":"pe75",sr);
   const basis=typ==="PS"?"("+f("rev")+"/"+f("shares")+")":typ==="FCF"?"("+f("fcf_anchor")+"/"+f("shares")+")":f(pb?"bps":"eps_anchor");
@@ -1086,18 +1083,17 @@ for(const [i,s] of stocks.entries()){
   const fundamentals=k=>'=IF(AND(ISNUMBER('+base(k)+'),'+basis+'>0),'+base(k)+'*'+basis+',"")';
   const historical=h=>(industry?s.history_reference:s.history_applied)?'=IFERROR('+h+'*'+price+'/'+current+',"")':'=""';
   const blend=(v,h)=>'=IF(ISNUMBER('+v+row+'),IF(ISNUMBER('+h+row+'),(1-$D$6)*'+v+row+'+$D$6*MAX(0.6*'+v+row+',MIN(1.4*'+v+row+','+h+row+')),'+v+row+'),"")';
-  const priceOut=extreme=>'=IF(COUNT(J'+row+':K'+row+')=2,'+extreme+'(J'+row+':K'+row+')*(1+L'+row+'),"")';
+  const priceOut=extreme=>'=IF(COUNT(J'+row+':K'+row+')=2,'+extreme+'(J'+row+':K'+row+'),"")';
   if(industry){
     const c=k=>cell(vk,k,row), cases=c("caseLow")+":"+c("caseHigh");
     const edge=k=>s.val_partial?'=""':'=IF(COUNT('+cases+')=3,'+k+'('+cases+'),"")';
-    const cashBridge=s.forecast_inputs?.method==="cash_bridge";
-    const withPremium=k=>s.val_partial?'=""':cashBridge
-      ? '=IF(ISNUMBER('+c(k)+'),MAX(0,'+c(k)+'+MAX(0,'+c(k)+'-'+c("bridgeNet")+')*'+c("premium")+'),"")'
-      : '=IF(ISNUMBER('+c(k)+'),'+c(k)+'*(1+'+c("premium")+'),"")';
+    const cashBridge=s.forecast_inputs?.method==='cash_bridge';
+    // 真龙头只加综合得分；估值三情景保持基本面口径。
+    const withPremium=k=>s.val_partial?'=""':'=IF(ISNUMBER('+c(k)+'),'+c(k)+',"")';
     box(val,row,5,1,9).formulas=[[
       edge("MIN"),edge("MAX"),withPremium("caseLow"),withPremium("caseBase"),withPremium("caseHigh"),
       '='+base("price_status"),
-      "=IF(C"+row+"='龙头核验'!D"+lr+",'龙头核验'!M"+lr+",0)",withPremium("fundLo"),withPremium("fundHi")
+      null,withPremium("fundLo"),withPremium("fundHi")
     ]];
     box(val,row,vk.indexOf("caseLow")+1,1,3).formulas=[[
       scenarioFormula(s,row,0),scenarioFormula(s,row,1),scenarioFormula(s,row,2)
@@ -1143,8 +1139,10 @@ for(const [i,s] of stocks.entries()){
     }
   }else box(val,row,5,1,9).formulas=[[
     fundamentals("fair_mlo"),fundamentals("fair_mhi"),historical(hl),historical(hh),blend("F","H"),blend("G","I"),
-    "=IF(C"+row+"='龙头核验'!D"+lr+",'龙头核验'!M"+lr+",0)",priceOut("MIN"),priceOut("MAX")
+    null,priceOut("MIN"),priceOut("MAX")
   ]];
+  // 真龙头加分计入综合分，不属于估值现金流或企业价值调整；按股票写入静态分值。
+  put(val,row,1+vk.indexOf("leader_bonus"),s.leader_bonus??0);
   if(policy && (pb||typ==="PE")){
     box(val,row,19,1,2).formulas=[[valuationFormula(s,row,'MIN','ttm'),valuationFormula(s,row,'MAX','ttm')]];
   }
@@ -1206,30 +1204,18 @@ summaryCols.forEach(([, , , kind],i)=>{
 });
 
 function rawSheet(name,title,notes,cols,records,options={}) {
-  const sheet=page(name,title,notes,cols,records.length+7,{compact:records.length>100,...options});
+  const stamp="本表为 "+closingDate+" 生成时快照，表内数值不随源数据修改自动重算。";
+  const stamped=name==="来源"?notes:(notes.length>1?[notes[0],notes[1]+" "+stamp]:[notes[0],stamp]);
+  const sheet=page(name,title,stamped,cols,records.length+7,{compact:records.length>100,...options});
   box(sheet,rowsStart,1,records.length,cols.length).values=records;
   display(sheet,cols,records.length);
   return sheet;
-}
-if (data.three_year_prices?.length) {
-  rawSheet("三年价格预测", "三年后复权收盘预测（研究）", [
-    "点预测等于起点价。区间使用预测月之前到期的全样本三年对数收益分位数，不足30笔时采用默认区间。",
-    "验收比较三年后复权股价的平均绝对误差。零漂移及候选模型的逐笔对照见三年价格回测.csv，本页独立于投资排名。"
-  ], [
-    ["code","证券代码",112], ["name","公司",112], ["track","赛道",133], ["date","预测起点",115],
-    ["spot","起点收盘 元",117,"money"], ["adjusted","起点后复权价",135,"money"],
-    ["target","三年目标 折合起点元",155,"money"], ["hfq","三年目标 后复权价",158,"money"],
-    ["low","区间下限 元",130,"money"], ["high","区间上限 元",130,"money"],
-    ["target_ret","目标收益",105,"pct"], ["up_prob","历史基率",100,"pct"],
-    ["low_ret","区间下限收益",118,"pct"], ["high_ret","区间上限收益",118,"pct"],
-    ["rule","采用方法",100], ["source","区间来源",100]
-  ], data.three_year_prices, {freeze:3});
 }
 const overlapByCode=new Map();
 if(data.cross_listing?.length){
   rawSheet("两地定价","同一发行人普通股的跨市场价格",[
     "折溢价＝A股收盘÷（港股收盘×当日每港元人民币参考汇率）−1。负值表示A股折价。价格均未复权，两地收盘时间不同。",
-    "中性价取含龙头溢价的中性价。仅当折价≥3%且A股收盘低于中性价时加 +1/+2 分（上限 +2），计入最终得分和入选判断；A/H折价只预测相对收敛，不保证A股绝对收益。"
+    "中性价取不含任何龙头溢价的基本面中性价。仅当折价≥3%且A股收盘低于中性价时加 +1/+2 分（上限 +2），计入最终得分和入选判断；A/H折价只预测相对收敛，不保证A股绝对收益。"
   ],[
     ["a","A股代码",110],["name","公司",105],["hk","港股代码",90],["hkName","港股简称",135],["date","交易日期",110],
     ["aClose","A股收盘 元",110,"money"],["hkClose","港股收盘 港元",120,"price3"],["fx","人民币/港元",125,"fx5"],
@@ -1292,6 +1278,10 @@ const audit=rawSheet('数据核验','同花顺主数据与东方财富交叉核�
  return [...auditCols.slice(0,fixedAudit).map(([k])=>checks[k]??s[k]??null),
    ...Array.from({length:periods},(_,i)=>rows[i]?.slice(1)??comparisonFields.map(()=>null))].flat();
 }),{freeze:3});
+for(const key of ["pdf","div_source","share_source"]){
+  box(audit,8,auditCols.findIndex(c=>c[0]===key)+1,stocks.length,1).format.wrapText=true;
+}
+box(audit,8,1,stocks.length,auditCols.length).format.rowHeight=46;
 sectionBands(audit,[["公司与核验结果",5],["行情与股息",6],["财务三项核对",9],["倍数与股本",6],
  ["财务算术",6],["公告及数据来源",4],["历史核验档案",3+periods*comparisonFields.length]]);
 const cols = (specs)=>specs.map((x,i)=>[String(i),...x]);
@@ -1316,10 +1306,10 @@ appendSection(rank,historyTitle,"十年历史估值月度样本",
 rawSheet('来源','主要数据源和估值依据',[
   "同花顺提供主数据，东方财富作对照。保险监管指标和会计更正参考公司公告。",
 ],cols([['来源',215],['网址',830]]),[
- ['主源 · 同花顺财务（示例）',quotes.ths],
- ['主源 · 同花顺未复权收盘（示例）','https://d.10jqka.com.cn/v6/line/hs_600900/00/2026.js'],
- ['主源 · 同花顺股本（示例）','https://basic.10jqka.com.cn/600900/equity.html'],
- ['主源 · 同花顺分红（示例）','https://basic.10jqka.com.cn/600900/bonus.html'],
+ ['主源 · 同花顺财务与行情入口（按证券代码进入个股页）',quotes.ths],
+ ['主源 · 同花顺未复权日线地址格式（{code}为证券代码，{year}为年份）','https://d.10jqka.com.cn/v6/line/hs_{code}/00/{year}.js'],
+ ['主源 · 同花顺股本页地址格式（{code}为证券代码）','https://basic.10jqka.com.cn/{code}/equity.html'],
+ ['主源 · 同花顺分红页地址格式（{code}为证券代码）','https://basic.10jqka.com.cn/{code}/bonus.html'],
  ['辅助 · 东方财富估值',quotes.em],['辅助 · 东方财富分红',quotes.div],
  ['辅助 · 东方财富财报数据','https://data.eastmoney.com/bbsj/'],
  ['伯克希尔2007年致股东信',quotes.buffett],['Damodaran银行估值',quotes.valuation],
@@ -1347,9 +1337,9 @@ const sortedCodes=stocks.slice().sort((a,b)=>a.sector===b.sector?a.rank-b.rank:s
 const displayed=box(sectorView,rowsStart,2,stocks.length,1).values.flat();
 if(JSON.stringify(sortedCodes)!==JSON.stringify(displayed)) throw new Error("Industry view sort mismatch");
 if(process.argv.includes('--test-inputs')){
+  // 唯一扩展因子：启用、归一化、加分与复原。
   const changed=stocks.findIndex(s=>s.rank>1);
-  const code=stocks[changed].code;
-  const extra=financeExtraFirst;
+  const code=stocks[changed].code, extra=financeExtraFirst;
   put(weights,extraStart,1,"验证因子");
   put(weights,extraStart,2,200);
   put(inputs,rowsStart+changed,extra,100);
@@ -1357,101 +1347,31 @@ if(process.argv.includes('--test-inputs')){
   const value=rbox(rank,rowsStart+changed,5,1,1).values[0][0];
   const observed=box(top,8,3,1,1).values[0][0];
   const base=stocks[changed];
-  const expected=Math.min(100,Math.max(0,(base.score_base*base.weight_present+20000)/(base.weight_present+200)+base.bonus-base.penalty+(base.ah_bonus??0)+(base.buyback_bonus??0)));
-  if(Math.abs(value-expected)>1e-8||observed!==code) throw new Error("Extra factor verification failed "+JSON.stringify({value,code,observed}));
+  const expected=Math.min(100,Math.max(0,(base.score_base*base.weight_present+20000)/(base.weight_present+200)+base.bonus-base.penalty+(base.ah_bonus??0)+(base.buyback_bonus??0)+(base.leader_bonus??0)));
+  if(Math.abs(value-expected)>1e-8||observed!==code) throw new Error("Extra factor verification failed "+JSON.stringify({value,expected,code,observed}));
   put(weights,extraStart,2,0);
   put(weights,extraStart,1,extraLabels[0]);
   box(inputs,rowsStart+changed,extra,1,1).values=[[null]];
   wb.recalculate();
-  const wRow=8+stocks.findIndex(s=>s.code==="600900.SH");
-  const lRow=trackIndex.get(stocks[wRow-rowsStart].track);
-  const runner=box(leaders,lRow,9,1,1).values[0][0];
-  const leading=box(leaders,lRow,5,1,1).values[0][0];
-  put(leaders,lRow,9,leading*.6);
+  validateBaseline();
+  // 真龙头：加分进入综合得分，不改估值；去掉加分后得分只少加分额。
+  const leaderIndexInStocks=stocks.findIndex(s=>s.is_true_leader);
+  if(leaderIndexInStocks<0) throw new Error("No verified true leader in the 50-company model");
+  const leaderStock=stocks[leaderIndexInStocks], valRow=rowsStart+leaderIndexInStocks;
+  const scoreBefore=scores[leaderIndexInStocks][1];
+  const valuationBefore=box(val,valRow,1+vk.indexOf("caseBase"),1,1).values[0][0];
+  if(Math.abs(leaderStock.leader_bonus-3)>1e-9||!data.leaders[leaderStock.leader_group].is_true_leader) throw new Error("Leader bonus baseline mismatch");
+  if(stocks.some(s=>s.leader_bonus>0 && !s.is_true_leader)) throw new Error("Non-leader received a bonus");
+  put(val,valRow,1+vk.indexOf("leader_bonus"),0);
   wb.recalculate();
-  if(box(val,wRow,11,1,1).values[0][0]!==0) throw new Error("Leader threshold verification");
-  put(leaders,lRow,9,runner);
-  const ttmRunnerCol=data.leader_members?leaderCols.findIndex(([key])=>key==="rival")+1:17;
-  const currentTtmRunner=box(leaders,lRow,ttmRunnerCol,1,1).values[0][0];
-  const currentTtmLead=box(leaders,lRow,16,1,1).values[0][0];
-  put(leaders,lRow,ttmRunnerCol,currentTtmLead*.6);
+  const scoreAfter=rbox(rank,valRow,5,1,1).values[0][0];
+  const should=Math.min(100,Math.max(0,scoreBefore-leaderStock.leader_bonus));
+  if(Math.abs(scoreAfter-should)>1e-8) throw new Error("Leader bonus did not affect score: "+JSON.stringify({scoreBefore,scoreAfter,should,leaderStock:leaderStock.code}));
+  const valuationAfter=box(val,valRow,1+vk.indexOf("caseBase"),1,1).values[0][0];
+  if(valuationAfter!==valuationBefore) throw new Error("Leader bonus changed valuation, expected score only");
+  put(val,valRow,1+vk.indexOf("leader_bonus"),leaderStock.leader_bonus);
   wb.recalculate();
-  if(box(val,wRow,11,1,1).values[0][0]!==0) throw new Error("TTM leader check failed");
-  put(leaders,lRow,ttmRunnerCol,currentTtmRunner);
-  if(!industry) put(val,6,3,0);
-  wb.recalculate();
-  const [baselinePrice]=box(val,wRow,5,1,1).values[0];
-  const [prem,companyPrice]=box(val,wRow,11,1,2).values[0];
-  if(Math.abs(companyPrice-baselinePrice*(1+prem))>1e-7) throw new Error("Historical calibration verification");
-  if(!industry) put(val,6,3,data.historical_weight);
-  wb.recalculate();
-  const oilRow=8+stocks.findIndex(s=>s.code==="600938.SH");
-  const oilBase=box(cx,oilRow,4,1,1).values[0][0];
-  put(cx,6,8,1);
-  wb.recalculate();
-  if(box(cx,oilRow,4,1,1).values[0][0]!==oilBase-14) throw new Error("Oil easing check");
-  put(cx,6,8,2);
-  wb.recalculate();
-  if(box(cx,oilRow,4,1,1).values[0][0]!==oilBase+10) throw new Error("Oil stress check");
-  put(cx,6,8,0);
-  wb.recalculate();
-  put(weights,34,2,100);
-  wb.recalculate();
-  if(rbox(rank,8,7,stocks.length,1).values.flat().includes("是")) throw new Error("Score gate failed");
-  if(box(top,rowsStart,3,stocks.length,1).values.flat().some(Boolean)) throw new Error("Shortlist did not clear after tightening threshold");
-  const wuliangRow=8+stocks.findIndex(s=>s.code==="000858.SZ");
-  const points=()=>box(rank,wuliangRow,1+rk.indexOf("penalty"),1,1).values[0][0];
-  put(weights,42,2,0);
-  wb.recalculate();
-  const wuliang=stocks.find(s=>s.code==="000858.SZ");
-  const expectedPenalty=policy?wuliang.shock_penalty:wuliang.penalty-data.risk_settings.correction_penalty;
-  if(Math.abs(points()-expectedPenalty)>1e-9) throw new Error("Accounting penalty check");
-  put(weights,42,2,data.risk_settings.correction_penalty);
-  put(weights,34,2,0);
-  wb.recalculate();
-  const sr=sectorRows.get("食品饮料");
-  const initialRate=box(assumptions,sr,3,1,1).values[0][0];
-  const testStock=stocks.find(s=>s.sector==="食品饮料");
-  const testRow=rowsStart+stocks.indexOf(testStock);
-  const testCol=1+vk.indexOf("finalHi");
-  const initialVal=box(val,testRow,testCol,1,1).values[0][0];
-  put(assumptions,sr,3,initialRate+0.01);
-  const testRatio=.25;
-  put(weights,30,2,testRatio);
-  wb.recalculate();
-  const changedVal=box(val,testRow,testCol,1,1).values[0][0];
-  const counts=Object.keys(sectors).map(s=>stocks.filter(x=>x.sector===s).length);
-  const expectedAt=(ratio,cap,threshold,small)=>counts.map(n=>Math.min(n,cap,n<=threshold?small:Math.ceil(n*ratio)));
-  const actualQuotas=()=>box(assumptions,rowsStart,9,counts.length,1).values.flat();
-  const checkQuotas=(expected)=>{
-    const actual=actualQuotas();
-    const selected=rbox(rank,8,7,stocks.length,1).values.flat().filter(v=>v==="是").length;
-    const observed=industry?stocks.filter((stock,i)=>{
-      const position=box(rank,rowsStart+i,1+rk.indexOf("rank"),1,1).values[0][0];
-      const central=box(val,rowsStart+i,1+vk.indexOf("central"),1,1).values[0][0];
-      return typeof central==="number"&&position<=expected[sectorRows.get(stock.sector)-rowsStart];
-    }).length:expected.reduce((a,b)=>a+b,0);
-    if(JSON.stringify(actual)!==JSON.stringify(expected)||selected!==observed) {
-      throw new Error("Selection scenario verification failed "+JSON.stringify({actual,expected,selected}));
-    }
-    if(box(top,rowsStart,3,stocks.length,1).values.flat().filter(Boolean).length!==selected){
-      throw new Error("Shortlist row count did not follow the changed quota");
-    }
-  };
-  if(!(changedVal<initialVal)) throw new Error("Valuation scenario verification failed");
-  checkQuotas(expectedAt(testRatio,selection.cap,selection.small_threshold,selection.small_limit));
-  put(weights,31,2,2);
-  wb.recalculate();
-  checkQuotas(expectedAt(testRatio,2,selection.small_threshold,selection.small_limit));
-  put(weights,31,2,selection.cap);
-  put(weights,33,2,2);
-  wb.recalculate();
-  checkQuotas(expectedAt(testRatio,selection.cap,selection.small_threshold,2));
-  put(assumptions,sr,3,initialRate);
-  put(weights,30,2,selection.ratio);
-  put(weights,33,2,selection.small_limit);
-  put(weights,34,2,selection.min_score);
-  wb.recalculate();
+  validateBaseline();
 }
 // Keep the addresses of editable assumptions stable. The publisher groups their
 // columns and the visible notes recalculate from the original cells.
