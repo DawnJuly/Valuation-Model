@@ -1,0 +1,256 @@
+"""更新交易日筛选指标。财报使用截至该日已披露的最近报告期，市场数据按同日未复权收盘。
+按统一单位计算近十二个月实际派息率、TTM毛利率及每股经营现金流。
+"""
+import argparse
+import csv
+import json
+import math
+import sys
+import time
+from types import SimpleNamespace
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import requests
+
+from history import ago, field, table_cache, ttm
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / 'Model/数据'
+CACHE = ROOT / '采集/数据/采集缓存/finance/ths'
+FINANCIALS = {'银行', '保险', '证券'}
+EXCLUDED_SECTORS = {'印制电路板', '集成电路封测', '玻璃玻纤', '合成树脂', '创新药',
+                    '医疗器械', '医疗研发外包', '中药', '动力电池', '白酒', '养殖'}
+NEW = {'600999.SH': '招商证券', '601881.SH': '中国银河'}
+EXCLUDED_CODES = {'600160.SH'}  # 巨化股份由用户明确指定剔除
+
+
+def verify_quotes(session, codes, asof, values):
+    """同花顺当日未复权收盘为主，东方财富日线独立核对。"""
+    day = asof.replace('-', '')
+    for index, code in enumerate(codes, 1):
+        symbol = code[:6]
+        row = values[symbol]
+        row.update(ths_close=None, eastmoney_close=None, quote_errors=[])
+        try:
+            url = f'https://d.10jqka.com.cn/v6/line/hs_{symbol}/00/today.js'
+            response = session.get(url, headers={'Referer':'https://q.10jqka.com.cn/',
+                                   'User-Agent':'Mozilla/5.0'}, timeout=12)
+            response.raise_for_status()
+            quote = json.loads(response.text[response.text.index('(')+1:response.text.rindex(')')])[f'hs_{symbol}']
+            if str(quote['1']) != day:
+                raise ValueError('日期不一致')
+            row['ths_close'] = float(quote['11'])
+        except (requests.RequestException, KeyError, ValueError) as exc:
+            row['quote_errors'].append(f'同花顺：{type(exc).__name__}')
+        try:
+            secid = ('1.' if code.endswith('.SH') else '0.') + symbol
+            response = session.get('https://push2his.eastmoney.com/api/qt/stock/kline/get',
+                params={'secid':secid,'klt':101,'fqt':0,'beg':day,'end':day,
+                        'fields1':'f1,f2,f3,f4,f5,f6','fields2':'f51,f52,f53,f54,f55,f56,f57'},
+                timeout=12)
+            response.raise_for_status()
+            lines = response.json()['data']['klines']
+            quote = next(line.split(',') for line in lines if line.startswith(asof+','))
+            row['eastmoney_close'] = float(quote[2])
+        except (requests.RequestException, KeyError, TypeError, ValueError, StopIteration) as exc:
+            row['quote_errors'].append(f'东方财富：{type(exc).__name__}')
+        ths, em, qq = row['ths_close'], row['eastmoney_close'], row['price']
+        if ths is not None:
+            row['price_source'] = '同花顺'
+            if abs(ths-qq)>0.005 or (em is not None and abs(ths-em)>0.005):
+                row['quote_errors'].append('同日收盘存在差异')
+            else:
+                row['price'] = ths
+        else:
+            row['price_source'] = '腾讯行情备选'
+            if em is not None and abs(em-qq)>0.005:
+                row['quote_errors'].append('备用行情与东方财富存在差异')
+        row['quote_verified'] = em is not None and abs(row['price']-em)<=0.005 and not any('差异' in x for x in row['quote_errors'])
+        if index % 20 == 0:
+            print(f'行情核验 {index}/{len(codes)}', flush=True)
+        time.sleep(.2)
+    return values
+
+
+def quotes(codes, asof, session):
+    values = {}
+    for start in range(0, len(codes), 30):
+        symbols = ','.join(code[-2:].lower()+code[:6] for code in codes[start:start+30])
+        reply = session.get('https://qt.gtimg.cn/q='+symbols, timeout=30)
+        reply.raise_for_status()
+        for line in reply.text.splitlines():
+            if '"' not in line:
+                continue
+            row = line.split('"')[1].split('~')
+            if len(row) <= 45:
+                continue
+            code = row[2]
+            if row[30][:8] != asof.replace('-', ''):
+                raise ValueError(f'{code} 行情日期 {row[30]} 与目标日不一致')
+            values[code] = {'price': float(row[3]), 'market': float(row[45]), 'timestamp': row[30]}
+    if set(values) != {code[:6] for code in codes}:
+        raise ValueError('当日行情未完整覆盖全部公司')
+    return values
+
+
+def dividend_records(session, codes, start, end):
+    """东方财富实际实施分配，按除息日筛选。"""
+    rows = []
+    for offset in range(0, len(codes), 25):
+        quoted = ','.join('"'+code[:6]+'"' for code in codes[offset:offset+25])
+        query = f"(SECURITY_CODE in ({quoted}))(EX_DIVIDEND_DATE>='{start}')(EX_DIVIDEND_DATE<='{end}')"
+        page = 1
+        while True:
+            response = session.get('https://datacenter-web.eastmoney.com/api/data/v1/get',params={
+                'reportName':'RPT_SHAREBONUS_DET','columns':'ALL','filter':query,
+                'pageSize':100,'pageNumber':page,'sortColumns':'EX_DIVIDEND_DATE','sortTypes':-1,
+                'source':'WEB','client':'WEB'},timeout=30)
+            response.raise_for_status()
+            obj = response.json()
+            if obj.get('code') == 9201 and obj.get('result') is None:
+                break
+            if not obj.get('success'):
+                raise ValueError(f'分红查询未成功：{obj.get("message")}')
+            result = obj.get('result')
+            if not result:
+                break
+            rows.extend(result.get('data') or [])
+            if page >= result['pages']:
+                break
+            page += 1
+    return rows
+
+
+def evaluate(stock, market, events, asof):
+    code = stock['code']
+    financial = stock['sector'] in FINANCIALS
+    book, cash, balance = (table_cache(CACHE, code, kind) for kind in ('benefit', 'cash', 'debt'))
+    # Use the latest filed period present in both source statements.
+    available = [day for day in set(book)&set(cash)&set(balance) if day <= asof
+                 and all(str(table[day].get('NOTICE_DATE') or '')[:10] <= asof
+                         for table in (book,cash,balance))]
+    if not available:
+        raise ValueError(f'{code} 缺少可用报告期')
+    period = max(available)
+    revenue = ttm(book, period, 'operating_income_total')
+    cost = ttm(book, period, 'operating_costs')
+    if cost is None:
+        cost = ttm(book, period, 'operating_cost')
+    cfo = ttm(cash, period, 'act_cash_flow_net')
+    parent = ttm(book, period, 'parent_holder_net_profit')
+    adjusted = ttm(book, period, 'index_deduct_holder_net_profit')
+    profit = ttm(book, period, 'net_profit')
+    capex = ttm(cash, period, 'pay_fixed_assets_etc_cash')
+    assets = field(balance, period, 'assets_total')
+    liabilities = field(balance, period, 'total_debt')
+    equity = field(balance, period, 'parent_holder_equity_total')
+    earlier = ago(date.fromisoformat(period),1).isoformat()
+    prior_equity = field(balance, earlier, 'parent_holder_equity_total')
+    prior_assets = field(balance, earlier, 'assets_total')
+    def ratio(a,b):
+        return a/b if a is not None and b is not None and b>0 else None
+    def average(a,b):
+        return (a+b)/2 if a is not None and b is not None else None
+    def yi(value):
+        return value/1e8 if value is not None else None
+    gross = (1-cost/revenue) if not financial and revenue and cost is not None else None
+    shares = market['market']/market['price']  # 亿股，报价总市值按亿元
+    dividend = sum(e['cash_per_ten']/10/math.prod(1+x['shares_per_ten']/10
+                   for x in events if x['date']>=e['date']) for e in events)
+    y = dividend/market['price']
+    per_share = cfo/1e8/shares if cfo is not None else None
+    reasons = []
+    if stock['sector'] in EXCLUDED_SECTORS:
+        reasons.append('剔除行业')
+    if code in EXCLUDED_CODES:
+        reasons.append('用户明确剔除')
+    if y < .025:
+        reasons.append('股息率低于2.5%')
+    if gross is not None and gross < .25:
+        reasons.append('TTM毛利率低于25%')
+    if per_share is not None and per_share < 0:
+        reasons.append('TTM每股经营现金流为负')
+    if market['market'] < 500:
+        reasons.append('总市值低于500亿元')
+    pending = []
+    if not financial and gross is None:
+        pending.append('毛利率缺失')
+    if per_share is None:
+        pending.append('现金流缺失')
+    if 'quote_verified' in market and not market['quote_verified']:
+        pending.append('收盘价辅助核验未通过')
+    return dict(code=code,name=stock['name'],sector=stock['sector'],asof=asof,period=period,
+                price=market['price'],market=market['market'],shares=shares,dividend=dividend,
+                div_yield=y,gross=gross,cfo=yi(cfo),revenue=yi(revenue),parent=yi(parent),
+                adjusted_profit=yi(adjusted),assets=yi(assets),liabilities=yi(liabilities),
+                equity=yi(equity),capex=yi(capex),fcf=yi(cfo-capex) if cfo is not None and capex is not None else None,
+                roe=ratio(parent,average(equity,prior_equity)),roa=ratio(profit,average(assets,prior_assets)),
+                net_margin=ratio(profit,revenue),leverage=ratio(liabilities,assets),
+                pe=ratio(market['market'],yi(parent)),pb=ratio(market['market'],yi(equity)),
+                ocf_per_share=per_share,reasons=reasons,pending=pending)
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--date',default=datetime.now(timezone(timedelta(hours=8))).date().isoformat())
+    parser.add_argument('--quotes',type=Path,help='已核实的同日行情JSON')
+    parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--existing-only',action='store_true',help='仅核查现有研究池')
+    parser.add_argument('--skip-financial-refresh',action='store_true',help='仅使用已采集财报缓存（仍核验行情及分红）')
+    args=parser.parse_args()
+    model=json.loads((DATA/'model.json').read_text('utf8'))
+    source=json.loads((DATA/'行情股本与分红.json').read_text('utf8'))
+    stocks=model['stocks'][:]
+    for code,name in NEW.items():
+        if not args.existing_only and code not in {s['code'] for s in stocks}:
+            stocks.append(dict(code=code,name=name,sector='证券',period=model['periods']['ttm']))
+    codes=[s['code'] for s in stocks]
+    with requests.Session() as session:
+        session.trust_env=False
+        # 先抓取同花顺主表及东方财富辅助核验，保留每个科目的核验结果。
+        if not args.skip_financial_refresh:
+            sys.path.insert(0,str(ROOT/'采集/代码'))
+            from ashare_finance import run
+            finance_dir=args.output.parent/(args.output.stem+'-财务核验')
+            opts=SimpleNamespace(direct=True,cache_dir=CACHE.parent,refresh=True,delay=.2,
+                 period='all',output=finance_dir,start_year=int(args.date[:4])-1,
+                 end_year=int(args.date[:4]),all=False)
+            if run(opts,codes,date.fromisoformat(args.date)) != 0:
+                raise ValueError(f'财务采集部分失败，核验明细位于 {finance_dir}')
+        current=json.loads(args.quotes.read_text('utf8')) if args.quotes else quotes(codes,args.date,session)
+        if set(current)!={c[:6] for c in codes} or any(v['timestamp'][:8]!=args.date.replace('-','') for v in current.values()):
+            raise ValueError('行情覆盖或日期错误')
+        current=verify_quotes(session,codes,args.date,current)
+        # Existing source contains actual dividend events through its latest market day.
+        start=(ago(date.fromisoformat(args.date),1)+timedelta(days=1)).isoformat()
+        old=source['asof']
+        events={code:[e for e in source['dividends'].get(code,[]) if start<=e['date']<=args.date] for code in codes}
+        missing=[c for c in codes if c not in source['dividends']]
+        batches=[]
+        if args.date>old:
+            batches.extend(dividend_records(session,[c for c in codes if c not in missing],(date.fromisoformat(old)+timedelta(days=1)).isoformat(),args.date))
+        if missing:
+            batches.extend(dividend_records(session,missing,start,args.date))
+        for row in batches:
+            if row.get('ASSIGN_PROGRESS')!='实施分配':
+                continue
+            code=next(c for c in codes if c[:6]==row['SECURITY_CODE'])
+            e=dict(date=row['EX_DIVIDEND_DATE'][:10],notice=(row.get('NOTICE_DATE') or '')[:10],
+                   period=(row.get('REPORT_DATE') or '')[:10],plan=row.get('IMPL_PLAN_PROFILE') or '',
+                   cash_per_ten=float(row.get('PRETAX_BONUS_RMB') or 0),shares_per_ten=float(row.get('BONUS_IT_RATIO') or 0))
+            if not any(x['date']==e['date'] and x['cash_per_ten']==e['cash_per_ten'] for x in events[code]):
+                events[code].append(e)
+    results=[evaluate(s,current[s['code'][:6]],events[s['code']],args.date) for s in stocks]
+    for row in results:
+        row['quotes']=current[row['code'][:6]]
+    args.output.parent.mkdir(parents=True,exist_ok=True)
+    temporary=args.output.with_suffix('.tmp')
+    temporary.write_text(json.dumps({'asof':args.date,'rows':results,'dividends':events},ensure_ascii=False,indent=2),encoding='utf8')
+    temporary.replace(args.output)
+    print('未通过辅助行情核验',sum(not v['quote_verified'] for v in current.values()))
+    print(len(results),'家，满足指标',sum(not r['reasons'] and not r['pending'] for r in results))
+
+
+if __name__=='__main__':
+    main()

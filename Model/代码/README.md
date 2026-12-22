@@ -14,6 +14,7 @@
 | [financials.py](financials.py)、[infrastructure.py](infrastructure.py)、[materials.py](materials.py)、[manufacturing.py](manufacturing.py)、[consumer.py](consumer.py)、[healthcare.py](healthcare.py)、[specialized.py](specialized.py) | 按金融、基础设施、材料、制造、消费、医疗等商业模式定义行业规则 |
 | [base.py](base.py)、[common.py](common.py) | 共享行业接口、数学和财务辅助函数 |
 | [history.py](history.py)、[refresh_prices.py](refresh_prices.py) | 读取财报历史、按披露时点回算、更新收盘、风险扣分与研究池排序 |
+| [screen_latest.py](screen_latest.py) | 按指定日期更新收盘、实际派息率及总市值，重新计算 TTM 毛利率、每股经营现金流并输出筛选原因。银行、保险、证券毛利率留空。 |
 | [three_year_prices.py](three_year_prices.py)、[cross_listing.py](cross_listing.py) | 三年复权价格预测及历史样本检验、A/H 同日行情比较（可用 `--fetch --codes A股代码` 单独补采指定配对） |
 | [audit.py](audit.py)、[research_checks.py](research_checks.py) | 独立核查、反向估值与治理报告 |
 | [generate_reports.py](generate_reports.py)、[build_workbook.mjs](build_workbook.mjs)、[rebuild.py](rebuild.py) | 由快照生成 Markdown 和 Excel，并验证公式缓存与 Python 结果 |
@@ -28,3 +29,11 @@ python -B -m unittest discover -s "Model/测试" -v
 ```
 
 有财务、行情及经营假设改动时，先按项目说明重新组装并估值，再更新三年预测和 A/H 行情，最后重建工作簿及报告。
+
+一键更新项目公司的财务指标与筛选结果：
+
+```powershell
+python -B Model/代码/screen_latest.py --date 2026-12-22 --output output-screening.json
+```
+
+程序默认刷新项目公司的同花顺三表、生成东方财富逐科目辅助核验，获取同日收盘及总市值，检查实际分红并重算每股经营现金流、股息率和销售毛利率。若同花顺的当日行情缺失，腾讯行情作为备选，东方财富独立核验状态写入结果。核验失败不会被标记为通过筛选。财务核验文件在输出文件旁的同名财务核验目录。仅使用已确认的本地三表时可加 `--skip-financial-refresh`。
