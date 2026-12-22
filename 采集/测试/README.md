@@ -1,8 +1,6 @@
 # 采集测试
 
-[test_announcement_index.py](test_announcement_index.py) 验证公告索引的合并和保存行为，确保对报告期增量采集时保留其他既有记录。
-
-在仓库根运行下面的命令。
+这里用测试样本检查采集程序对报告期、数据或文件的处理。修改采集代码后，在项目根目录运行下方命令，从测试失败的位置定位受影响的环节。
 
 ```powershell
 python -B -m unittest discover -s "采集/测试" -v

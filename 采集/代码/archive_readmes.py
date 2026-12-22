@@ -28,7 +28,8 @@ def counts(rows, field):
 def local_pdf(year, kind, row):
     path = year / f'{kind}.pdf'
     if path.is_file():
-        return f'[{path.name}]({path.name})'
+        local = f'[{path.name}]({path.name})'
+        return local + (f' · [公告原文]({row["来源"]})' if row and row.get('来源') else '')
     if row and row['来源']:
         return f'[公告原文]({row["来源"]})'
     return '未归档'
@@ -39,10 +40,9 @@ def year_doc(year, company, rows):
     lines = [
         f'# {company["公司"]}（{company["证券代码"]}）{year.name} 年财报',
         '',
-        f'本目录归档{company["公司"]} {year.name} 会计年度的定期报告和年内财务环比结果。'
-        '用于从公告追溯模型原始数据，并比较同一公司在不同季度的收入、利润、现金流和资产负债变化。',
+        f'查找{company["公司"]}在 {year.name} 年各季的公告原件和年内环比时，从下表选择报告期。披露日期用于判断在估值日能否使用该份报告。',
         '',
-        '## 报告期与数据覆盖',
+        f'本地有 {sum((year / (kind + ".pdf")).is_file() for kind in PERIODS)} 份主报告。下载状态与三表采集状态分别列示，便于定位缺少的是公告还是财务数据。',
         '',
         '| 报告 | 披露日期 | PDF 采集状态 | 三表采集状态 | 原文 |',
         '| --- | --- | --- | --- | --- |',
@@ -53,10 +53,10 @@ def year_doc(year, company, rows):
                      f'{row.get("PDF状态", "清单暂无记录")} | '
                      f'{row.get("同花顺状态", "清单暂无记录")} | {local_pdf(year, kind, row)} |')
     lines += ['', '状态来自[财报采集清单](../../../../采集/数据/采集清单.csv)。'
-              '表内文件链接指向本地公告，远程仓库仅同步目录说明。缺表或未检索到公告的报告期保留缺失状态。', '',
-              '## 文件与使用方法', '']
+              'PDF 文件名链接打开本地归档，“公告原文”链接打开采集清单记录的披露地址。缺表或未检索到公告的报告期保留缺失状态。', '',
+              '## 如何核对季度变化', '']
     if (year / '年内财务环比.xlsx').is_file():
-        lines.append('- [年内财务环比.xlsx](年内财务环比.xlsx) 含年内环比、报告原值、资产负债表、利润表、现金流量表和数据核验。累计利润、收入和现金流指标须按工作簿口径拆为单季，资产负债项目按期末余额比较。')
+        lines.append('- [年内财务环比.xlsx](年内财务环比.xlsx) 含年内环比、报告原值、资产负债表、利润表、现金流量表和数据核验。核对第三季度单季收入时，用前三季度累计收入减去中报收入，再与第二季度单季收入比较。核对资产或负债时，直接比较相邻季末余额。')
     else:
         lines.append('- 年内财务环比.xlsx 当前未发现，需通过采集程序重建。')
     if (year / '历史披露版本').is_dir():
@@ -90,7 +90,7 @@ def generate():
                 history = year / '历史披露版本'
                 if history.is_dir():
                     lines = [f'# {company["公司"]} {year.name} 年历史披露版本', '',
-                             '保存同一报告期的其他公告稿。采集程序按报告期归属并选择主归档，其他披露稿保留公告日期和公告编号，便于回溯当时可见信息、更正内容及披露顺序。',
+                             '同一报告期出现多份披露稿时，在这里按公告日期和编号查找对应原件。核查历史估值先选择估值日已经公开的稿件，核查更正则同时打开前后两份公告，对照受影响的科目及附注。',
                              '', '## 本地公告', '']
                     for pdf in sorted(history.glob('*.pdf')):
                         lines.append(f'- [{pdf.name}]({pdf.name})')
@@ -100,8 +100,8 @@ def generate():
                     write(history, lines)
 
             lines = [f'# {company["公司"]}（{company["证券代码"]}）财报归档', '',
-                     f'本目录归档{industry.name}行业上市公司{company["公司"]}的定期报告原件及财务比较工作簿。'
-                     '为企业估值提供公告依据，也便于核对中长期盈利、资产负债和现金流的变化。', '',
+                     f'这里汇集{industry.name}行业的{company["公司"]}从 {years[0].name} 至 {years[-1].name} 年的财报目录。'
+                     '查看某项增长是否持续，可先在逐年同比表找到波动年份，再进入下表对应年度核对季度变化及合并报表附注。', '',
                      '## 内容与覆盖', '',
                      f'- 报告期记录 {len(records)} 条，{counts(records, "PDF状态")}。',
                      f'- 财务数据覆盖情况为{counts(records, "同花顺状态")}。',
@@ -113,14 +113,14 @@ def generate():
                 annual = [row for row in records if row['报告期'][:4] == year.name]
                 lines.append(f'| [{year.name}]({year.name}/README.md) | {counts(annual, "PDF状态")} | {counts(annual, "同花顺状态")} |')
             lines += ['', '## 使用方法', '',
-                      '先用逐年同比观察盈利和现金流趋势，再进入相关年度核对环比及公告原文。缺少报告或报表字段时，应依据[采集清单](../../../采集/数据/采集清单.csv)查明状态。'
+                      '跨年比较请选择相同期间，例如本年前三季度与上年前三季度。季度间变化见各年度的环比工作簿。缺少报告或报表字段时，应依据[采集清单](../../../采集/数据/采集清单.csv)查明状态。'
                       '从[采集程序说明](../../../采集/README.md)可重建本地工作簿。',
                       '', f'所属行业见[{industry.name}](../README.md)，估值分析见[行业报告](../../../行业报告/README.md)。']
             write(company_dir, lines)
 
         lines = [f'# {industry.name}行业财报归档', '',
-                 f'本目录保存{industry.name}行业 {len(members)} 家上市公司的定期报告和财务对比资料。'
-                 '按行业组织财报，便于使用相同报告期、币种及指标口径分析企业间的盈利、资本投入和现金流差异。', '',
+                 f'研究池中有 {len(members)} 家上市公司归入{industry.name}。从下列公司入口可以查到单家公司各年度的原始披露。'
+                 '做同业比较时，先按行业内可取得的数据选择相同报告期，再从公司目录追查收入、利润或现金流差距最大的项目。', '',
                  '## 文件与公司', '',
                  f'- 清单记录 {len(industry_rows)} 个报告期，{counts(industry_rows, "PDF状态")}。',
                  '- ' + ('[行业财务对比.xlsx](行业财务对比.xlsx) 含年度对比、前三季度对比、报告原值与数据覆盖工作表。'
