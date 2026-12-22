@@ -136,13 +136,17 @@ def verify_snapshot(book, snapshot):
         for label, key in (('得分 /100','score'), ('估值下限 元','fair_plo'),
                            ('估值上限 元','fair_phi'), ('价格中值余量','fair_gap'),
                            ('近期扣非景气','factor7'), ('模型估值余量','factor6'),
-                           ('现金转化／财务缓冲','factor2'), ('风险扣分','penalty'), ('十年加分','bonus')):
+                           ('现金转化／财务缓冲','factor2'), ('风险扣分','penalty'), ('十年加分','bonus'),
+                           ('A/H 加分','ah_bonus'), ('回购注销加分','buyback_bonus'), ('其中股权扣分','equity_penalty')):
             value = ranking.cell(row, columns[label]).value
             expected = stock[key]
             assert (value in (None, '') if expected is None else
                     isinstance(value, (float, int)) and math.isclose(value, expected, abs_tol=1e-7)), (stock['code'], key, value, expected)
         assert ranking.cell(row, columns['估值状态']).value == stock['price_status']
         assert ranking.cell(row, columns['全样本名次']).value == stock['full_rank']
+        reason = ('已入选' if stock['selected'] else '估值待复核' if stock.get('val_partial') or stock['price_status']=='估值缺失'
+                  else '低于最低分' if stock['score'] < snapshot['selection']['min_score'] else '超过行业名额')
+        assert ranking.cell(row, columns['入选状态']).value == reason, (stock['code'], reason)
         for factor_id,spec in zip(snapshot['factor_ids'],snapshot['factors']):
             actual=ranking.cell(row,columns[spec[0]]).value
             expected=stock.get(f'factor{factor_id}')
@@ -154,7 +158,7 @@ def verify_snapshot(book, snapshot):
     for row, stock in enumerate(top, 8):
         assert shortlist.cell(row, shortlist_columns['证券代码']).value == stock['code']
         assert math.isclose(shortlist.cell(row, shortlist_columns['得分 /100']).value, stock['score'], abs_tol=1e-7)
-        assert stock.get('eligibility_score', stock['score']) >= snapshot['selection']['min_score']
+        assert stock['score'] >= snapshot['selection']['min_score']
     assert '价格关注' not in book.sheetnames
     for i, factor in enumerate(snapshot['factors'], 8):
         assert book['权重'].cell(i, 3).value == factor[1]

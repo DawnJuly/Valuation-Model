@@ -230,16 +230,13 @@ def sector_report(ind, ctx):
             table(['公司','税前股息率 TTM','分红／盈利估计','提示'],(
                 [small(s),p(s['div_yield'],2),p(s['payout_proxy']),s['payout_flag']] for s in risky),lines)
     lines.extend(['','## 行业内优先级'])
-    table(['行业名次','全样本名次','公司','分数','十年加分','风险扣分','入选','收盘','模型倍数','企业估值区间','估值状态','中值余量'],
-        ([s['rank'],s['full_rank'],small(s),n(s['score'],2),n(s['bonus'],2),n(s['penalty'],2),'是' if s['selected'] else '—',n(s['price']),
+    table(['行业名次','全样本名次','公司','最终得分','基础分','十年加分','A/H 加分','回购注销加分','风险扣分','入选','收盘','模型倍数','企业估值区间','估值状态','中值余量'],
+        ([s['rank'],s['full_rank'],small(s),n(s['score'],2),n(s['score_base'],2),n(s['bonus'],2),n(s['ah_bonus'],2),n(s['buyback_bonus'],2),n(s['penalty'],2),'是' if s['selected'] else '—',n(s['price']),
           interval(s['fair_mlo'],s['fair_mhi']),'—' if s.get('valuation_review_hold') else interval(s['fair_plo'],s['fair_phi']),
           '估值待复核' if (s.get('val_partial') or s['price_status']=='估值缺失') else s['price_status'],'—' if (s.get('val_partial') or s['price_status']=='估值缺失') else p(s['fair_gap'])] for s in items),lines)
     held=[s for s in items if s.get('val_partial') or s['price_status']=='估值缺失']
     if held:
         lines.extend(['', '待复核或缺少估值的公司有' + '、'.join(small(s) for s in held) + '。'])
-    for s in items:
-        if not s['selected'] and s['score']>=minimum>s['eligibility_score']:
-            lines.append(f'{s["name"]}综合分 {n(s["score"])}，扣除风险后、十年加分前为 {n(s["eligibility_score"])}，未达到 {minimum} 分门槛。')
     for s in chosen:
         ordered=sorted((s[f'factor{i}'],i,f[0]) for i,f in zip(FACTOR_IDS,FACTORS) if s[f'factor{i}'] is not None and f[1]>0 and i!=8)
         drivers='、'.join(f'{x[2]} {n(x[0],0)} 分' for x in reversed(ordered[-2:]))
@@ -272,8 +269,8 @@ def sector_report(ind, ctx):
           p(s['roe5']),n(s['adj5'],1),p(s['ytd_cagr2'])] for s in items),lines)
     flagged=[s for s in items if s['penalty']]
     if flagged:
-        table(['公司','基础分','十年加分','风险扣分','扣分依据'],
-              ([small(s),n(s['score_base']),n(s['bonus'],0),n(s['penalty'],0),s['risk_note']+
+        table(['公司','基础分','十年加分','A/H 加分','回购注销加分','风险扣分','最终得分','计分依据'],
+              ([small(s),n(s['score_base']),n(s['bonus'],2),n(s['ah_bonus'],2),n(s['buyback_bonus'],2),n(s['penalty'],2),n(s['score'],2),s['risk_note']+
                 (' '+web('会计更正公告',s['correction_url']) if s['correction_url'] else '')] for s in flagged),lines)
     weak=[s for s in items if s['earnings_ratio'] is not None and s['earnings_ratio'] < .70]
     if weak:
@@ -353,9 +350,9 @@ def ah_section():
     shown=[row for row in rows if row[9]<=-0.03 or row[15]>0]
     lines=['## A/H 折价与相对价值加分','',
         '同一发行人的 A/H 价差只用于判断 A 股相对 H 股的收敛，不构成 A 股绝对收益信号。2022–2025 年样本中，折价组（≤−3%）的 A 股三年后复权总收益均值 31.75%，低于非折价组 38.86%；24 个月为 21.77% 对 26.93%，12 个月为 5.69% 对 11.75%。同口径 A 价对 H 价三年为 +13.19 个百分点、22/26 笔为正；期间 H 价 −5.71%、A 价 +7.48%，收敛主要来自 H 股跑输。因此不对折价整体加分。','',
-        f'当前 {len(rows)} 对：{counts}。仅当折价≤−3% 且 A 股收盘低于含龙头溢价的中性价时，按幅度给排序加 1 分（−5%＜折价≤−3%）或 2 分（≤−5%），上限 2 分；不加进入选资格，也不改变 {SELECTION["min_score"]} 分门槛。A 股已高于中性价时不加分。当前加分：'+('、'.join(bonuses) if bonuses else '无')+'。','']
+        f'当前 {len(rows)} 对：{counts}。仅当折价≤−3% 且 A 股收盘低于含龙头溢价的中性价时，按幅度加 1 分（−5%＜折价≤−3%）或 2 分（≤−5%），上限 2 分；计入最终得分，统一执行 {SELECTION["min_score"]} 分门槛。A 股已高于中性价时不加分。当前加分：'+('、'.join(bonuses) if bonuses else '无')+'。','']
     if shown:
-        table(['公司','A股收盘 元','H股收盘 港元','H股折合人民币 元','A/H 折价','三年分位','含溢价中性价 元','收盘低于中性价','档位','排序加分'],
+        table(['公司','A股收盘 元','H股收盘 港元','H股折合人民币 元','A/H 折价','三年分位','含溢价中性价 元','收盘低于中性价','档位','A/H 加分'],
               ([small(by_code[row[0]]) if row[0] in by_code else row[1],n(row[5]),n(row[6]),n(row[8]),p(row[9],2),
                 p(row[12]) if row[12] is not None else '—',n(row[10]),
                 '是' if row[10] is not None and row[5]<row[10] else '否',row[14],
@@ -411,7 +408,7 @@ def summary():
     overlap_pb=median(abs(x[7]) for x in diffs if x[7] is not None)
     lines=['# A 股行业均衡研究池（未回测）','',
            f'**{len(SECTORS)} 个行业 · {len(STOCKS)} 家公司 · {len(chosen)} 家入选**','',
-           f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。风险调整后基础分至少 {SELECTION["min_score"]} 分，十年加分与 A/H 相对价值加分用于排序。同分按代码。','',
+           f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。最终得分至少 {SELECTION["min_score"]} 分，含全部加减分。同分按代码。','',
            local('可编辑的投资优先级与估值模型 Excel',EXCEL),'',
            '## 行业均衡研究池','',
            f'默认参数下的前三名为 **{"、".join(small(x) for x in chosen[:3])}**。研究池中 **{above} 家高于各自估值上限**。行业配额和分数决定研究顺序，价格位置单列供定价判断。价格区间单位为元。']
@@ -474,7 +471,7 @@ def summary():
            for sector in SECTORS for sb,mb,lb,sy,my,ly,watch in [DATA['outlook'][sector]]),lines)
     lines.extend(['## 模型与可编辑参数','',
        '用巴菲特关于持久资本回报的思路，把财务结果作为护城河的可量化代理。行业报告还列出了需要用公告核验的品牌、渠道、成本、转换壁垒或特许经营假设。'+web(*MOAT),'',
-       '基础分为有效因子加权平均。扣非降幅从 40% 起计风险分，70% 达最高 4 分；近三份年报时效系数为 1、0.75、0.5，TTM 为 1。基期至少 1 亿元。重大会计差错和盈利压力取较重项（最高 8 分）；披露数据更正、近一年大额发债、高位大额减持分别附加 2/4/4 分，三类相加。十年最多加 2 分；A/H 相对价值加分另按折价与中性价条件给 0–2 分，仅用于排序。十年加分与 A/H 加分都不进入选门槛，入选门槛按基础分减风险扣分判断。'])
+       '最终得分＝有效因子加权基础分＋十年加分＋A/H 加分＋大规模回购注销加分－风险扣分，限制在 0–100 分。会计差错与盈利压力取较高扣分，再叠加披露质量、非银行发债、高位减持及股权事项扣分。各行业按未四舍五入的最终得分排名、筛选。详见[逐公司核查](Model/研究/公司治理与财务风险核查.md)。'])
     table(['因子','默认权重','计分规则'],([f[0],f'{f[1]}%',f[2]] for f in FACTORS),lines)
     lines.extend([
       '1. 在 Excel「权重」修改蓝底权重，填写非负整数。C30–C33 可调整入选比例、行业上限、小样本行业门槛和小样本入选名额。C34 可调整总榜最低得分。',

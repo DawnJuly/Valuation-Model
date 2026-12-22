@@ -3,9 +3,9 @@
 A/H discount is a relative-value signal, not an absolute-return signal: in the
 2022-2025 sample the discounted group did not beat the non-discounted group in
 A-share total return, and the convergence was driven by H underperformance.
-The policy below therefore grants a small ranking bonus only when the A share
-is both discounted (<= -3%) and below its own model central value; it never
-changes eligibility or the 60-point gate. See 说明/模型说明.md.
+The bonus requires both a discount of at least 3% and a price below the model
+central value. It counts toward both ranking and selection.
+See 说明/模型说明.md.
 """
 import argparse
 import csv

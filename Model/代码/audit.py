@@ -138,7 +138,8 @@ def audit(data,cache):
         else:
             assert s['fair_plo']<=s['val_central_final']<=s['fair_phi']
         assert not s['history_applied']
-        assert not s['selected'] or s['eligibility_score']>=data['selection']['min_score']
+        assert s['eligibility_score']==s['score']
+        assert not s['selected'] or s['score']>=data['selection']['min_score']
         dist=data['dividends_ths'][s['code']]
         if dist is not None:
             per_share=sum(event['cash_per_ten']*.1/math.prod(1+split['shares_per_ten']*.1 for split in dist

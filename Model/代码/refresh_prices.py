@@ -84,6 +84,36 @@ def multiple_cases(data, sector, roe, anchor, corrected_ps):
     return cases
 
 
+def capital_adjustments(events, asof):
+    """按发生日与公告日筛选证据。同类风险每家公司只扣一次。"""
+    from calendar import monthrange
+
+    end = date.fromisoformat(asof)
+
+    def start(months):
+        y, m = divmod(end.year * 12 + end.month - 1 - months, 12)
+        return date(y, m+1, min(end.day, monthrange(y, m+1)[1]))
+
+    annual, half = start(12), start(6)
+    costs = {'发行或转股': 4, '流通增加': 2, '质押': 2, '司法拍卖': 4}
+    applied, bonus = {}, 0
+    for event in events:
+        kind = event['kind']
+        disclosed = date.fromisoformat(event['published'])
+        when = date.fromisoformat(event.get('date') or event['published'])
+        if not event.get('url') or not event.get('confirmed') or disclosed > end or not annual <= when <= end:
+            continue
+        if kind == '回购注销':
+            # 核对单次实际注销量，避免合计重复公告或把激励回收算成股东回报。
+            if (when >= half and event.get('date') and event.get('market_buyback')
+                    and event.get('cancelled') and event.get('before', 0) > 0
+                    and event['before'] <= 100 * event['cancelled'] <= 100 * event['before']):
+                bonus = 4
+        elif not (event.get('clearly_positive') and event.get('reason', '').strip()):
+            applied[kind] = costs[kind]
+    return applied, bonus
+
+
 def model_ranks(d):
     """Recalculate the full-sample, industry-balanced and price-screened orders."""
     order = lambda s: (-s['score'], s['code'])
@@ -109,7 +139,7 @@ def model_ranks(d):
         unpriced = [s for s in industry if valueless(s)]
         for rank, stock in enumerate(priced + unpriced, 1):
             stock['rank'] = rank
-            qualification = stock.get('eligibility_score', stock['score'])
+            qualification = stock['score']
             stock['selected'] = (not valueless(stock) and rank <= quota
                                  and qualification >= d['selection']['min_score'])
     ordered = sorted(d['stocks'], key=order)
@@ -240,19 +270,27 @@ def update_prices_and_scores(d, eligibility_date):
        s['bonus']=risk['long_bonus']*(3 if positive==observed==10 else 2 if observed>=8 and positive/observed>=.9
                                      else 1 if observed>=8 and positive/observed>=.8 else 0)/3
        correction=risk['correction_penalty'] if s['correction'] else 0
-       bond=risk.get('bond_penalty',0) if s.get('bond_risk') else 0
+       bond=risk.get('bond_penalty',0) if s.get('bond_risk') and s['sector']!='银行' else 0
        reduction=risk.get('reduction_penalty',0) if s.get('reduction_risk') else 0
        disclosure=risk.get('disclosure_penalty',0) if s.get('disclosure_risk') else 0
        s['bond_penalty']=bond
        s['reduction_penalty']=reduction
        s['disclosure_penalty']=disclosure
-       s['conduct_penalty']=bond+reduction+disclosure
+       charges,s['buyback_bonus']=capital_adjustments(s.get('capital_events',[]),d['asof'])
+       s['equity_penalty']=sum(charges.values())
+       s['conduct_penalty']=bond+reduction+disclosure+s['equity_penalty']
+       notes=[s.get('governance_note','')]
+       if s.get('bond_risk') and s['sector']=='银行':
+        notes.append('银行发债豁免')
+       notes.extend(f'{name} −{points}' for name,points in charges.items())
+       if s['buyback_bonus']:
+        notes.append('半年内大规模回购注销 +4')
+       s['risk_event_note']='；'.join(filter(None,notes))
        if policy:
         width=policy['shock_saturation_width']
         scored=[max(0,min(1,(risk['earnings_cutoff']-row['drop'])/width))*row['age_weight'] for row in s['risk_history']]
         s['shock_penalty']=risk['earnings_penalty']*max(scored,default=0)
         s['penalty']=max(correction,s['shock_penalty'])+s['conduct_penalty']
-        s['eligibility_score']=clip(base_score-s['penalty'])
         note=('重大会计差错，取较重项' if correction and correction>=s['shock_penalty'] else
               '按降幅与时间计算盈利压力' if s['shock_penalty'] else '')
         if s.get('risk_event_note'):
@@ -262,9 +300,10 @@ def update_prices_and_scores(d, eligibility_date):
         s['penalty']=correction+s['conduct_penalty']
         if s['worst_drop'] is not None and s['worst_drop']<=risk['earnings_cutoff']:
          s['penalty']+=risk['earnings_penalty']
-       s['score']=clip(base_score+s['bonus']-s['penalty']+s['ah_bonus'])
+       s['score']=clip(base_score+s['bonus']+s['ah_bonus']+s['buyback_bonus']-s['penalty'])
       else:
        s['score']=clip(base_score+s['ah_bonus'])
+      s['eligibility_score']=s['score']
       s['weight_coverage']=s['weight_present']/total_weight
     return model_ranks(d)
 

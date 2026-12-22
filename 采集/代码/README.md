@@ -1,3 +1,14 @@
-# 代码
+# 采集程序
 
-batch_finance.py 组织批量采集；ashare_finance.py 获取基础财务数据；其余脚本生成报告索引及同比、环比工作簿。
+本目录实现财报公告下载、结构化财务数据采集、数据核验和比较工作簿生成。
+
+| 文件 | 功能 |
+| --- | --- |
+| [batch_finance.py](batch_finance.py) | 批量采集入口，调度公告、财务数据和 Excel 构建 |
+| [batch_reports.py](batch_reports.py) | 检索巨潮及交易所公告，匹配报告期，保存 PDF 与公告索引 |
+| [ashare_finance.py](ashare_finance.py) | 获取同花顺三张财务报表、东方财富核验数据及年度 CSV |
+| [batch_workbooks.mjs](batch_workbooks.mjs) | 构建逐年同比、年内环比和行业比较工作簿 |
+| [batch_xlsx.py](batch_xlsx.py) | 工作簿发布、结构及链接处理辅助程序 |
+| [archive_readmes.py](archive_readmes.py) | 依据采集清单与本地归档内容生成行业、公司、年度及历史披露稿的目录说明 |
+
+从[采集说明](../README.md)取得批量命令、依赖和工作流程。缓存默认保存在[采集缓存](../数据/采集缓存/README.md)，输出应显式指定[财报归档](../../财报归档/README.md)。调整采集逻辑后运行[采集测试](../测试/README.md)。

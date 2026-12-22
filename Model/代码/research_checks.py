@@ -129,13 +129,15 @@ def reports(data, emit, status):
     counts = {k:sum(x[k]['flag'] for x in firms.values()) for k in ['bond','reduction','disclosure','accounting']}
     rows = [f"# 公司治理与财务风险核查", '',
         f"截至 {data['asof']}，{len(stocks)} 家上市公司。巨潮索引 {sum(x['screened'] for x in firms.values()):,} 条，"
-        f"筛出 {sum(sum(x['candidates'].values()) for x in firms.values())} 份候选原文。"
-        f"大额发债 {counts['bond']} 家，高位大额减持 {counts['reduction']} 家，披露质量 {counts['disclosure']} 家，重大会计事项 {counts['accounting']} 家。各项可重叠。",'',
+        f"筛出 {sum(sum(x['candidates'].values()) for x in firms.values())} 份发债、减持及披露候选原文，另核对股权操作公告和定期报告。"
+        f"发债 {counts['bond']} 家，其中银行豁免 {sum(s['bond_risk'] and s['sector']=='银行' for s in stocks)} 家。高位减持 {counts['reduction']} 家，披露质量 {counts['disclosure']} 家，重大会计事项 {counts['accounting']} 家。股权扣分 {sum(s['equity_penalty']>0 for s in stocks)} 家，回购注销加分 {sum(s['buyback_bonus']>0 for s in stocks)} 家。各项可重叠。",'',
         '见[公告原文索引](../数据/治理公告索引.csv)及[逐项证据与阈值](../数据/公司治理风险核查.json)。披露筛查从2024年起，保留已查实的历史事项。债券与减持窗口从2025年12月21日起。标题筛查涵盖更正、警示、监管、处罚、融资券、票据、公司债、减持结果和权益变动。候选原文已提取文本，扣分事项按证据判断。仅在银行间市场披露的发行、未单独公告的交易或非标准标题可能遗漏。','',
-        '债券按发行人已发行面值，达到20亿元即计4分。表内部分为足以判断阈值的下限，未扣到期偿还。剔除仅注册、股东和子公司发债。金融机构资本补充和日常滚动融资与工业企业风险不同，保留统一扣分并列示剔除本项的门槛分，避免把融资等同于违约。','',
-        '减持按重要股东及董监高实际成交约0.9%股本或5亿元，且处高位计4分。可定位成交日的量化复核以起始日前一年新浪未复权收盘第80百分位为界，除权、跨期和临界分位需复查。另有按年报、半年报持股变化和区间价格判断的案例，证据较弱。未确认实施、价格位置不明或只有计划不据此扣分。','',
+        '发债按已实施的融资计 4 分，同一公司年内只扣一次，银行豁免。注册额度、股东发债和无母公司责任的子公司融资排除。普通债计融资风险，不能据此认定已稀释股权。另核对半年报债券明细。','',
+        '高位减持扣 4 分，无金额或股数下限。核实重要股东及董监高成交价，对照交易起点前一年新浪未复权收盘价第 80 百分位。部分依据持股变化及区间价格推断，证据较弱。只公告计划、跨期无法确认成交、仅解除质押均不扣。','',
+        '近一年发行或转股扣 4 分，解禁、库存股出售或交付等流通增加扣 2 分，质押扣 2 分，司法拍卖扣 4 分。质押反映潜在处置风险，核对办理、展期或同一股东跨报告期质押增加。仅有余额不认定为年内发生。每类只扣一次，中性照扣，明确利好需记录依据。未发现可确认的司法拍卖。','',
+        '近半年单次市场回购实际注销达到注销前总股本 1% 加 4 分，最多一次。仅回购、拟注销、激励股回收不加分。下表股权事项列代表性原文，优先用实施日，未精确到日时以已确认发生在窗口内的报告或公告日期标识。候选数仅统计原有发债、减持、披露三项。','',
         '披露更正计2分，重大会计问题计8分并与盈利压力取较高。零扣分只表示证据未达阈值。候选数量按发债、减持、披露排列，未计分的关注项不代表公司财报存在重大差错。','',
-        '|公司|索引数|候选数|核实事项与原文|三项扣分|门槛分|不扣发债|','|---|---:|---|---|---:|---:|---:|']
+        '|公司|索引数|候选数|核实事项与原文|治理扣分（含股权）|股权扣分|回购加分|','|---|---:|---|---|---:|---:|---:|']
     for s in stocks:
         x = firms[s['code']]
         flags = []
@@ -143,12 +145,23 @@ def reports(data, emit, status):
             e = x.get(k) or {}
             if not e.get('note'):
                 continue
-            links = e.get('evidence') or [e.get('url') or x.get('url')]
+            links = e.get('evidence') or [e.get('url')]
             refs = ' '.join(f'[原文{i}]({url})' for i,url in enumerate(links,1) if url)
-            flags.append(('计入' if e.get('flag') else '关注')+' '+e['note']+' '+refs)
+            tag = '银行豁免' if k=='bond' and s['sector']=='银行' and e.get('flag') else '计入' if e.get('flag') else '关注'
+            flags.append(tag+' '+e['note']+' '+refs)
+        for event in s['capital_events']:
+            comparison = f" [对比原文]({event['comparison_url']})" if event.get('comparison_url') else ''
+            flags.append(f"{event.get('date',event['published'])} [{event['kind']}]({event['url']}) {event.get('note',event['title'])}{comparison}")
         n = '/'.join(str(x['candidates'].get(k,0)) for k in ('发债','减持','披露'))
         detail = '；'.join(flags) or '未确认触发'
-        rows.append(f"|{s['name']} {s['code']}|{x['screened']}|{n}|{detail}|{s['conduct_penalty']}|{s['eligibility_score']:.2f}|{max(0,min(100,s['score_base']-s['penalty']+s['bond_penalty'])):.2f}|")
+        rows.append(f"|{s['name']} {s['code']}|{x['screened']}|{n}|{detail}|{s['conduct_penalty']}|{s['equity_penalty']}|{s['buyback_bonus']}|")
+    rows.extend(['','## 最终得分与入选核对','',
+        '基础分加十年、A/H 和回购加分，再减总扣分。总扣分包含治理扣分和会计差错与盈利压力两者中的较高值。按未舍入结果执行最低分和行业名额。','',
+        '|公司|行业|行业名次|基础分|十年|A/H|回购|总扣分|最终得分|入选状态|','|---|---|---:|---:|---:|---:|---:|---:|---:|---|'])
+    for s in sorted(stocks,key=lambda x:(x['sector'],x['rank'])):
+        reason = ('已入选' if s['selected'] else '估值待复核' if s.get('val_partial') or s['price_status']=='估值缺失'
+                  else '低于最低分' if s['score']<data['selection']['min_score'] else '超过行业名额')
+        rows.append(f"|{s['name']}|{s['sector']}|{s['rank']}|{s['score_base']:.2f}|{s['bonus']:.2f}|{s['ah_bonus']:.2f}|{s['buyback_bonus']}|{s['penalty']:.2f}|{s['score']:.2f}|{reason}|")
     emit(Path('Model/研究/公司治理与财务风险核查.md'), rows)
     rows = ['# 市场分歧与经营情景','',
         f"{data['asof']}。同时覆盖价格双向偏离、估值分位冲突、重点行业与持续跟踪企业。以未加龙头溢价的中性情景为基准，保持其他变量不变。案例金额为人民币元/股，常态现金为亿元。反推结果只描述市场需要的条件，不回填评分。",'',

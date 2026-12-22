@@ -1,12 +1,30 @@
-# 代码
+# 估值模型代码
 
-统一模型入口是 rebuild.py：重建根工作簿、投资优先级汇总、行业报告与逐公司复核。
+本目录实现上市企业估值、风险扣分、排序、股价预测检验及可编辑 Excel 输出。共享财务和估值逻辑便于各行业采用一致数据口径，并保留企业特定情景。
 
-- industry_valuation.py、valuation_engines.py、registry.py：118 家、30 个行业的统一估值与打分；registry.py 注册 30 个行业并校验参数与模块一致。
-- financials.py、infrastructure.py、materials.py、manufacturing.py、consumer.py、healthcare.py、specialized.py：按商业模式组织的行业模型；base.py、common.py、forecast.py 是共享基类、正常化工具和预测引擎。
-- segment_fcff.py：印制电路板、集成电路封测、玻璃玻纤、合成树脂及亿纬锂能的六年分部收入 FCFF、历史周期 EBIT 率、EV/EBITDA 互检、边际 ROIC 与风险提示，输出 forecast_inputs.method=segment_fcff；东山精密、长电科技、通富微电、华天科技以正常化 EV/EBITDA 为主引擎。
-- relative_valuation.py：为周期谷底或控股平台公司提供周期正常化 EV/EBITDA、正常化 PE、账面 NAV/PB、核心经营 PE＋股权投资组合 NAV，读取 数据/相对估值参数.json；收盘价与中性价的差距用于标记估值分歧。
-- assemble_model.py：从年报缓存、分部/折旧/倍数数据、护城河与周期研究、治理风险 flags 重建统一快照，按行业连续排序。
-- refresh_prices.py：统一打分，含盈利骤降、重大会计差错、披露质量、近一年大额发债与高位减持扣分。
-- three_year_prices.py：118 家三年后复权价格预测与检验，基准为零漂移；cross_listing.py：A/H 同日行情与折价。
-- audit.py：独立校验模型快照、行业参数与逐公司估值；rebuild.py 还调用 Node 构建工作簿并核对 Python/Excel 结果一致。
+## 文件职责
+
+| 文件 | 功能 |
+| --- | --- |
+| [assemble_model.py](assemble_model.py) | 从财报缓存、行情股本、公告及研究输入组装快照 |
+| [registry.py](registry.py)、[industry_valuation.py](industry_valuation.py) | 注册行业、选择估值方法、生成三情景结果 |
+| [valuation_engines.py](valuation_engines.py)、[forecast.py](forecast.py) | 运行分行业预测、现金流折现、创新药管线与资本回报模型 |
+| [operations.py](operations.py)、[segment_fcff.py](segment_fcff.py) | 经营情景、有效产能、结构单价、六年分部 FCFF 与第三年退出 EV/EBITDA |
+| [relative_valuation.py](relative_valuation.py) | 正常化 PE、EV/EBITDA、NAV/PB 和 SOTP |
+| [financials.py](financials.py)、[infrastructure.py](infrastructure.py)、[materials.py](materials.py)、[manufacturing.py](manufacturing.py)、[consumer.py](consumer.py)、[healthcare.py](healthcare.py)、[specialized.py](specialized.py) | 按金融、基础设施、材料、制造、消费、医疗等商业模式定义行业规则 |
+| [base.py](base.py)、[common.py](common.py) | 共享行业接口、数学和财务辅助函数 |
+| [history.py](history.py)、[refresh_prices.py](refresh_prices.py) | 读取财报历史、按披露时点回算、更新收盘、风险扣分与研究池排序 |
+| [three_year_prices.py](three_year_prices.py)、[cross_listing.py](cross_listing.py) | 三年复权价格预测及历史样本检验、A/H 同日行情比较 |
+| [audit.py](audit.py)、[research_checks.py](research_checks.py) | 独立核查、反向估值与治理报告 |
+| [generate_reports.py](generate_reports.py)、[build_workbook.mjs](build_workbook.mjs)、[rebuild.py](rebuild.py) | 由快照生成 Markdown 和 Excel，并验证公式缓存与 Python 结果 |
+
+## 复算
+
+从仓库根运行命令，输入位于[数据目录](../数据/README.md)，完整流程及依赖见[项目说明](../../README.md)。
+
+```powershell
+python -B "Model/代码/rebuild.py" --write-snapshot
+python -B -m unittest discover -s "Model/测试" -v
+```
+
+有财务、行情及经营假设改动时，先按项目说明重新组装并估值，再更新三年预测和 A/H 行情，最后重建工作簿及报告。

@@ -4,6 +4,8 @@
 
 ## 主数据与模型输入
 
+各项数据通过证券代码、行业和报告期关联。结构化研究输入记录参数依据，model.json 为组装后估值快照。更新模型前应核对数据来源、市场日期和财报披露时间。
+
 - 行情股本与分红.json 保存收盘、股本和分红。118 家当前收盘获腾讯、新浪双源核对，其中 66 家另有同花顺当日线，52 家采用腾讯补位。40 组港股采用腾讯收盘和 Frankfurter v1 同日汇率。百济神州的当日后复权沿用前收因子 1。
 - 经营情景.csv 保存上市公司的扩产、需求、结构和价格假设。治理公告索引.csv 提供候选公告的原文链接。
 - 行业估值方法.json：30 个行业的估值方法族、增长、压力/修复幅度、转换率、折现率参数与驱动因素。
@@ -13,13 +15,25 @@
 - 行业EV-EBITDA倍数.csv：五个业务方向压力/中性/修复 EV/EBITDA 倍数与依据；不是行业统计中位数。东山精密、长电科技、通富微电、华天科技以该三情景为主估值，其余公司作为企业价值交叉核对。
 - 相对估值参数.json：14 家公司的相对估值和资产估值参数与依据，包括11家正常化EV/EBITDA、赣锋正常化PE、雅戈尔账面NAV/PB、上港核心经营PE＋股权投资组合NAV。
 - 公司护城河与周期研究.json：14 家公司的护城河四维、周期输入、track、判断摘要与证据边界，属于主观研究输入。
-- 公司治理风险核查.json：财务数据/披露质量、近一年大额发债、高位大额减持逐家事实、阈值、扣分 flags 与来源；已核实会计事项.json 保留五粮液和亿纬锂能的更正公告。
+- 公司治理风险核查.json：财务数据/披露质量、近一年发债、高位减持、发行、解禁、质押及近半年回购注销逐家事实、阈值、扣分 flags 与来源；已核实会计事项.json 保留五粮液和亿纬锂能的更正公告。
 - 三年预测赛道.json：57 个赛道的估值口径、历史锚、经营预测口径与来源；three_year_prices.py 据此校验覆盖并生成三年价格回测.csv、三年价格预测.csv。
-- 专项估值、保险内含价值、A/H 同日行情、公司护城河年报证据、估值冲突修正等数据字段沿用模型定义。
+- 专项估值假设.json 保存创新药、分部经营及其他企业特定估值参数与披露来源。
+- 保险内含价值-2026H1.json 保存保险企业半年报内含价值及相关口径。
+- 两地普通股同日行情.csv 保存 A/H 同日收盘与汇率，供相对价值比较。
+- 腾讯后复权月收盘.csv 提供历史复权价格，供三年价格预测及检验使用。
+- 公司护城河年报证据.json 保存公司年报的护城河相关证据。
+- 估值冲突修正.json 保存公司现金桥接及相关研究输入，用于统一计算估值分歧。
 
 ## 重建
 
-python -B Model/代码/assemble_model.py --output Model/数据/model.assembled.json
-python -B Model/代码/industry_valuation.py --snapshot Model/数据/model.assembled.json --output Model/数据/model.json
+在仓库根执行完整流程，环境及依赖见[项目说明](../../README.md)。
+
+```powershell
+python -B "Model/代码/assemble_model.py" --output "Model/数据/model.assembled.json"
+python -B "Model/代码/industry_valuation.py" --snapshot "Model/数据/model.assembled.json" --output "Model/数据/model.json"
+python -B "Model/代码/three_year_prices.py"
+python -B "Model/代码/cross_listing.py"
+python -B "Model/代码/rebuild.py" --write-snapshot
+```
 
 正式发布物由 rebuild.py 从 model.json 重建。研究结论见[行业估值方法研究](../研究/行业估值方法研究.md)，风险核查见[公司治理与财务风险核查](../研究/公司治理与财务风险核查.md)。

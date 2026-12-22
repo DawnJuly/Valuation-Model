@@ -148,8 +148,10 @@ def apply_governance(stock, governance):
     stock['bond_risk'] = bool((event.get('bond') or {}).get('flag'))
     stock['reduction_risk'] = bool((event.get('reduction') or {}).get('flag'))
     stock['disclosure_risk'] = bool((event.get('disclosure') or {}).get('flag'))
-    stock['risk_event_note'] = (event.get('summary') or '').strip()
-    stock['risk_event_url'] = (event.get('url') or '').strip()
+    stock['capital_events'] = event.get('capital_events', [])
+    stock['governance_note'] = (event.get('summary') or '').strip()
+    stock['risk_event_note'] = stock['governance_note']
+    stock['risk_event_url'] = (event.get('url') or next((x['url'] for x in stock['capital_events']), '')).strip()
 
 
 def build_leader(track, stocks):
