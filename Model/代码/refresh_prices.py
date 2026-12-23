@@ -5,6 +5,7 @@ import math
 from audit import dividend_check,refresh_leaders
 from cross_listing import DEFAULT_AH_POLICY, bonus as ah_bonus, current_spreads, tier as ah_tier
 from industry_valuation import run_cases
+from diagnostics import company_notes as diagnostic_notes
 from valuation_engines import nonoperating_per_share
 import statistics
 from collections import defaultdict
@@ -233,6 +234,12 @@ def model_ranks(d):
     ordered = sorted(d['stocks'], key=order)
     for i, stock in enumerate(ordered, 1):
         stock['full_rank'] = i
+    # run_cases rebuilds the method note for each company; append cross-check caveats only after all repricing is complete.
+    if d.get('diagnostics'):
+        diagnostic_map=diagnostic_notes(d['diagnostics'])
+        for stock in d['stocks']:
+            if stock['code'] in diagnostic_map:
+                stock['val_note']=str(stock.get('val_note') or '').rstrip('。')+'。'+diagnostic_map[stock['code']]
     chosen = [s for s in ordered if s['selected']]
     for i, stock in enumerate(chosen, 1):
         stock['global_rank'] = i

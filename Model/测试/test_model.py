@@ -148,9 +148,9 @@ class ForecastTest(unittest.TestCase):
         sector = stock['sector']
         # 招行 ROE 高于折现率：留存越多，剩余收益价值越高。
         low_payout = copy.deepcopy(stock)
-        low_payout['payout_proxy'] = 0.0
+        low_payout['payout_fy2025'] = 0.0
         high_payout = copy.deepcopy(stock)
-        high_payout['payout_proxy'] = 0.9
+        high_payout['payout_fy2025'] = 0.9
         base = copy.deepcopy(stock)
         base_cases = industry_valuation.run_cases(base, profiles[sector], data['sectors'][sector],
                                                   data['asof'], True)
@@ -160,7 +160,7 @@ class ForecastTest(unittest.TestCase):
                                             data['asof'], True)
         self.assertGreater(rich[1], base_cases[1])
         self.assertGreater(base_cases[1], thin[1])
-        full = dict(stock, payout_proxy=1.0)
+        full = dict(stock, payout_fy2025=1.0)
         actual = industry_valuation.run_cases(full, profiles[sector], data['sectors'][sector], data['asof'], True)[1]
         _, low, high, g_low, g_high, *_ = data['sectors'][sector]
         r, g = (low + high) / 2, (g_low + g_high) / 2
@@ -171,9 +171,9 @@ class ForecastTest(unittest.TestCase):
         # 兴业 ROE 低于折现率：留存反而毁灭价值，账面增长应压低估值。
         low_roe = next(s for s in data['stocks'] if s['code'] == '601166.SH')
         keep = copy.deepcopy(low_roe)
-        keep['payout_proxy'] = 0.0
+        keep['payout_fy2025'] = 0.0
         pay = copy.deepcopy(low_roe)
-        pay['payout_proxy'] = 0.9
+        pay['payout_fy2025'] = 0.9
         keep_cases = industry_valuation.run_cases(keep, profiles[low_roe['sector']],
                                                   data['sectors'][low_roe['sector']], data['asof'], True)
         pay_cases = industry_valuation.run_cases(pay, profiles[low_roe['sector']],
@@ -511,6 +511,133 @@ class ValuationGuardTest(unittest.TestCase):
         self.assertIn('大规模回购注销 +1', meidi['risk_note'])
         for code in pending_codes:
             self.assertTrue(any('仅观察' in str(p.get('note', '')) for p in gov['companies'][code]['pending_dilution']), code)
+
+class DiagnosticModelsTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.data = load()
+        cls.diag = cls.data['diagnostics']
+        cls.stocks = {s['code']: s for s in cls.data['stocks']}
+
+    def test_diagnostic_scope_and_policy(self):
+        self.assertEqual(set(self.diag), {'policy', 'reverse_dcf', 'bank_ddm', 'insurance_nbv', 'highway_roads'})
+        self.assertEqual({x['code'] for x in self.diag['reverse_dcf']}, {'600406.SH', '002415.SZ'})
+        self.assertEqual(len(self.diag['bank_ddm']), 12)
+        self.assertEqual(len(self.diag['insurance_nbv']), 5)
+        eligible = {x['code'] for x in self.diag['insurance_nbv'] if x['eligible_for_group_target']}
+        self.assertEqual(eligible, {'601318.SH', '601628.SH', '601336.SH', '601601.SH'})
+        self.assertIn('主排名保持各行业主法', self.diag['policy'])
+        self.assertEqual(sum(s['selected'] for s in self.stocks.values()), 29)
+        self.assertIn('P/EV', self.stocks['601318.SH']['val_note'])
+
+    def test_reverse_dcf_single_levers_and_joint_boundary(self):
+        rows = {x['code']: x for x in self.diag['reverse_dcf']}
+        expected = {'600406.SH': (0.0754493663, 23.80604258, False), '002415.SZ': (0.0793657731, 40.91568094, True)}
+        for code, (r_req, joint, reaches) in expected.items():
+            x = rows[code]
+            self.assertAlmostEqual(x['r_only']['required'], r_req, places=9)
+            self.assertAlmostEqual(x['value_rlo_with_history_max_margin'], joint, places=7)
+            self.assertEqual(x['history_margin_reaches_price_at_rlo'], reaches)
+            self.assertLess(x['r_only']['required'], x['r_only']['model_rlo'])
+            self.assertGreater(x['end_only']['required'], x['history_max'])
+            self.assertAlmostEqual(x['central'], self.stocks[code]['val_central_final'], places=7)
+
+    def test_layered_insurance_targets_enter_main_value_only_for_four_groups(self):
+        rows = {x['code']: x for x in self.diag['insurance_nbv']}
+        self.assertEqual(rows['601318.SH']['target_pev_mid'], .85)
+        self.assertEqual(rows['601628.SH']['target_pev_mid'], .85)
+        self.assertEqual(rows['601336.SH']['target_pev_mid'], .65)
+        self.assertEqual(rows['601601.SH']['target_pev_mid'], .65)
+        for code in ('601318.SH', '601628.SH', '601336.SH', '601601.SH'):
+            row, stock = rows[code], self.stocks[code]
+            self.assertEqual(stock['nbv_layer']['target_pev_mid'], row['target_pev_mid'])
+            self.assertAlmostEqual(stock['val_stress'], stock['ev_per_share'] * row['target_pev_low'], places=8)
+            self.assertAlmostEqual(stock['val_central_final'], stock['ev_per_share'] * row['target_pev_mid'], places=8)
+            self.assertAlmostEqual(stock['val_recovery'], stock['ev_per_share'] * row['target_pev_high'], places=8)
+        picc = rows['601319.SH']
+        self.assertFalse(picc['eligible_for_group_target'])
+        self.assertIsNone(picc['target_mid'])
+        self.assertNotIn('nbv_layer', self.stocks['601319.SH'])
+        self.assertGreater(self.stocks['601319.SH']['val_central_final'], 0)
+        self.assertAlmostEqual(picc['memo_human_life_target_price_mid'], 2.7739, places=4)
+
+    def test_bank_ddm_uses_annual_payout_and_all_twelve_pass_consistency(self):
+        rows = {x['code']: x for x in self.diag['bank_ddm']}
+        self.assertEqual(len(rows), 12)
+        self.assertEqual({x['name'] for x in rows.values() if x['price_zone'] == '低于压力值'}, {'平安银行', '兴业银行'})
+        for code, row in rows.items():
+            self.assertTrue(row['consistent_with_ri'], code)
+            self.assertLessEqual(abs(row['ddm_vs_ri_pct']), 10, code)
+            self.assertGreater(row['ddm_high'], row['ddm_central'], code)
+            self.assertGreater(row['ddm_central'], row['ddm_low'], code)
+            self.assertAlmostEqual(row['payout_fy2025'], self.stocks[code]['payout_fy2025'], places=10)
+            self.assertAlmostEqual(row['ri_primary'], self.stocks[code]['val_central_final'], places=8)
+        for code in ('601328.SH', '601658.SH'):
+            self.assertLess(rows[code]['payout_fy2025'], .32)
+            self.assertGreater(rows[code]['payout_ttm_legacy'], .4)
+            self.assertAlmostEqual(rows[code]['payout_fy2025'], .3, places=3)
+
+    def test_highway_road_model_and_sensitivities_remain_diagnostic(self):
+        roads = self.diag['highway_roads']
+        self.assertEqual(roads['meta']['ticker'], '600377.SH')
+        self.assertAlmostEqual(roads['base_illustrative']['value_per_share'], 7.682894709, places=7)
+        self.assertEqual(len(roads['base_illustrative']['rows']), 10)
+        self.assertEqual([x['value_per_share'] for x in roads['combined_scenarios']][0], min(x['value_per_share'] for x in roads['combined_scenarios']))
+        self.assertAlmostEqual(roads['anchors']['known_fixed_dates_only']['value_per_share'], 7.01174861, places=7)
+        self.assertAlmostEqual(roads['anchors']['unpriced_20y']['value_per_share'], 8.04356993, places=7)
+        self.assertLess(roads['base_illustrative']['value_per_share'], self.stocks['600377.SH']['price'])
+        self.assertIn('逐路收费期模型', self.stocks['600377.SH']['val_note'])
+        self.assertIn('仅诊断', self.stocks['600377.SH']['val_note'])
+
+    def test_diagnostic_workbook_sheets_and_reports_are_published(self):
+        book = load_workbook(WORKBOOK, data_only=True, read_only=True)
+        try:
+            for name in ('反向DCF', '银行DDM', '保险NBV', '高速逐路', '高速情景'):
+                self.assertIn(name, book.sheetnames)
+            self.assertLess(book.sheetnames.index('数据核验'), book.sheetnames.index('反向DCF'))
+            self.assertLess(book.sheetnames.index('高速情景'), book.sheetnames.index('来源'))
+            insurance = book['保险NBV']
+            self.assertEqual(insurance.cell(7, 8).value, '集团/寿险EV 亿元')
+            self.assertEqual(insurance.cell(7, 14).value, '模型中性价 元')
+            self.assertEqual(insurance.cell(7, 18).value, 'NBV质量分')
+            for row in range(8, 13):
+                code = next(x['code'] for x in self.diag['insurance_nbv'] if x['name'] == insurance.cell(row, 2).value)
+                expected = self.data['insurance_ev'].get(code, {}).get('amount')
+                if expected is None:
+                    self.assertIsNone(insurance.cell(row, 8).value)
+                else:
+                    self.assertAlmostEqual(insurance.cell(row, 8).value, expected, places=6)
+
+            roads = book['高速逐路']
+            unpriced = [roads.cell(row, 5).value for row in range(8, 18) if roads.cell(row, 2).value in {'G03a', 'G09'}]
+            self.assertEqual(unpriced, ['未核定（基准按10年情景假设）'] * 2)
+            self.assertEqual(roads.cell(8, 5).value, '2032-06-30')
+
+            scenarios = book['高速情景']
+            labels = [row[0] for row in scenarios.iter_rows(min_row=8, min_col=3, max_col=3, values_only=True) if row[0] is not None]
+            for label in ('WACC 7%', 'WACC 7.5%', 'WACC 8%', 'WACC 9%', 'WACC 10%', 'WACC 10.75%'):
+                self.assertIn(label, labels)
+            self.assertFalse(any(str(x).startswith('WACC +') for x in labels))
+            for label in ('永续增长 0%', '永续增长 +1%', '永续增长 +1.5%', '永续增长 +3%'):
+                self.assertIn(label, labels)
+        finally:
+            book.close()
+        summary = (REPO / '投资优先级汇总.md').read_text(encoding='utf8')
+        for text in ('交叉诊断的量化结果', '国电南瑞反向DCF', '海康威视反向DCF', '银行DDM交叉', '保险NBV分层', '宁沪高速逐路诊断'):
+            self.assertIn(text, summary)
+        self.assertNotIn('1.5倍以上仅提示', summary)
+        for name in ('反向DCF量化复核.md', '保险NBV分层与估值复核.md', '银行DDM交叉估值.md', '宁沪高速逐路收费期估值.md', '宁沪高速逐路收费来源.csv'):
+            self.assertTrue((PACKAGE / '研究' / name).is_file(), name)
+
+    def test_historical_dcf_helpers_remain_equivalent_to_primary_checks(self):
+        # 反向与DDM为独立同口径实现：估值值和反向解必须有限；不靠硬编码报告值通过。
+        for x in self.diag['reverse_dcf']:
+            self.assertTrue(math.isfinite(x['central']) and x['central'] > 0)
+            self.assertAlmostEqual(x['gap_per_share'], x['price'] - x['central'], places=10)
+            self.assertAlmostEqual(x['price_to_central'], x['price'] / x['central'], places=10)
+        for x in self.diag['bank_ddm']:
+            self.assertTrue(all(math.isfinite(x[k]) for k in ('ddm_low','ddm_central','ddm_high','ddm_implied_coe')))
+
 
 class WorkbookHeaderTest(unittest.TestCase):
     def test_data_validation_errors_visible_and_notes_exist(self):

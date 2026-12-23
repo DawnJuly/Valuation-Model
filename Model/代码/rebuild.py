@@ -43,7 +43,19 @@ def same_value(actual, expected, tol=1e-9):
 
 def expected_sheets(data):
     middle = (('两地定价',) if data.get('cross_listing') else ())
-    return BASE_SHEETS + middle + TAIL_SHEETS
+    # Diagnostic sheets are written only when their evidence is attached.
+    diagnostics = data.get('diagnostics') or {}
+    extra = []
+    if diagnostics.get('reverse_dcf'):
+        extra.append('反向DCF')
+    if diagnostics.get('bank_ddm'):
+        extra.append('银行DDM')
+    if diagnostics.get('insurance_nbv'):
+        extra.append('保险NBV')
+    if diagnostics.get('highway_roads'):
+        extra.extend(('高速逐路', '高速情景'))
+    # 工作簿在数据核验后追加诊断表，来源和计算底稿始终位于末尾。
+    return BASE_SHEETS + middle + TAIL_SHEETS[:7] + tuple(extra) + TAIL_SHEETS[7:]
 
 
 def heading(sheet):

@@ -23,7 +23,7 @@ const quotes = {
 const wb = Workbook.create();
 const order=["投资优先级","行业排名","行业估值","企业估值"];
 if(data.cross_listing?.length) order.push("两地定价");
-order.push("权重","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","来源","计算底稿");
+order.push("权重","行业周期展望","公司周期评分","公司护城河评分","龙头核验","财务指标","数据核验","反向DCF","银行DDM","保险NBV","高速逐路","高速情景","来源","计算底稿");
 const sheets=new Map(order.map(name=>[name,wb.worksheets.add(name)]));
 const ink = "#17354A", blue = "#1667AE", faint = "#EAF0F4", input = "#E8F3FF";
 const rowsStart = 8;
@@ -842,12 +842,19 @@ function scenarioFormula(stock,row,position,terminalOnly=false,reverseMargin=fal
   }else if(method.family==="roy"){
     if(terminalOnly) return '=""';
     if(method.target_pev && stock.ev_amount){
-      const tp=method.target_pev, target=[tp[0],(tp[0]+tp[1])/2,tp[1]][position], ev=v("ev");
+      const tp=method.target_pev, ev=v("ev");
+      // Listed insurers with an NBV layer use that layer's disclosed low/mid/high
+      // target P/EV. The industry range remains the fallback for other insurers.
+      const layer=stock.nbv_layer;
+      const target=layer?[layer.target_pev_low,layer.target_pev_mid,layer.target_pev_high][position]:[tp[0],(tp[0]+tp[1])/2,tp[1]][position];
       tests.push("ISNUMBER("+ev+")",ev+">0",shares+">0");
       value=`${ev}*${target}/${shares}`;
     }else{
       const book=f("bps"), target="MAX(0,"+normal+"+"+adjustment+")";
-      const payout=f("payout_proxy");
+      // Banks use disclosed FY2025 cash DPS / FY2025 parent earnings. TTM dividends
+      // span two interim payments and one annual payment for some banks, which would
+      // overstate payout and understate ROY. Other ROY sectors retain TTM payout_proxy.
+      const payout=(stock.sector==="银行" && stock.payout_fy2025!=null)?String(stock.payout_fy2025):f("payout_proxy");
       const retention="IF(ISNUMBER("+payout+"),MAX(0,MIN(1,1-"+payout+")),0)";
       tests.push(book+">0");
       let opening = "1";
@@ -1285,6 +1292,7 @@ box(audit,8,1,stocks.length,auditCols.length).format.rowHeight=46;
 sectionBands(audit,[["公司与核验结果",5],["行情与股息",6],["财务三项核对",9],["倍数与股本",6],
  ["财务算术",6],["公告及数据来源",4],["历史核验档案",3+periods*comparisonFields.length]]);
 const cols = (specs)=>specs.map((x,i)=>[String(i),...x]);
+const dcols = specs=>specs.map((x,i)=>[String(i),x[0],typeof x[1]==="number"?x[1]:({price3:100,num:105,pct:100,pct2:110,money:125,integer:80,text:155}[x[1]]??110),typeof x[1]==="string"&&x[1]!=="text"?x[1]:null]);
 function appendSection(s,r,title,note,fields,records){
   box(s,r,1,1,4).merge();
   put(s,r,1,title);
@@ -1303,6 +1311,129 @@ appendSection(rank,historyTitle,"十年历史估值月度样本",
  "同花顺未复权价、股本和财报回算。市场时间按收盘，财报时间按披露日。",
  [["证券代码"],["公司"],["采样交易日"],["未复权收盘价 元","num"],["总市值 亿元","money"],["市盈率 TTM","num"],["市净率 PB","num"],["估值或股价来源"],["回算财报期"],["回算披露日"]],
  history.map(row=>row.map((v,i)=>i===4&&typeof v==="number"?v/1e8:v)));
+const diagnostic = data.diagnostics ?? {};
+const reversal = diagnostic.reverse_dcf ?? [];
+if(reversal.length){
+  const report=rawSheet("反向DCF","国电南瑞、海康威视：现价隐含的八年DCF假设",[
+    "同口径复刻主模型的八年收入×线性现金利润率DCF，只把单变量反推到现价，其余固定中心值；反推值不是预测，不回写参数，不参与评分。",
+    "现金利润率=归母口径FCF/营收；历史最高为2021–2025年度合并FCF/营收×当前归母现金占比的代理值。"
+  ],dcols([
+    ["公司",120],["现价 元","price3"],["压力价 元","price3"],["中性价 元","price3"],["修复价 元","price3"],
+    ["缺口 元/股","price3"],["缺口 亿元","money"],["现价÷中性","num"],["现价÷修复","num"],
+    ["所需r","pct2"],["较中心r降 bp","width"],["所需g","pct2"],["所需前四年h","pct2"],["h超增长通道 pp","num"],["所需期末现金率","pct2"],
+    ["五年历史最高归母现金率代理","pct2"],["r降至模型下沿且期末达历史最高时 元","price3"],["该联合边界仍低于现价","text"],["所需r下终值占比","pct"],["诊断要点",420]
+  ]),reversal.map(d=>[
+    d.name,d.price,d.stress,d.central,d.recovery,d.gap_per_share,d.gap_market_value,d.price_to_central,d.price_to_recovery,
+    d.r_only.required,d.r_only.required_drop_bp,d.g_only.required,d.h_only.required,d.h_only.extra_required*100,d.end_only.required,
+    d.history_max,d.value_rlo_with_history_max_margin,d.history_margin_reaches_price_at_rlo?"否，仍低于现价":"是，联合边界可超过现价",d.r_only.terminal_share,
+    (d.h_only.extra_required>d.h_only.extra_allowed_upper?"单靠增长需h="+(d.h_only.required*100).toFixed(2)+"%，超过增长通道上限；":"")+
+    "单靠折现率需"+(d.r_only.required*100).toFixed(3)+"%，"+(d.r_only.required<d.r_only.model_rlo?"低于模型r带下沿；":"仍在模型r带内；")+
+    "单靠期末现金率需"+(d.end_only.required*100).toFixed(2)+"%"+ (d.requires_above_history_margin?"，高于五年历史最高归母代理。":"。")
+  ]));
+  box(report,8,20,reversal.length,1).format.wrapText=true;
+  box(report,8,1,reversal.length,20).format.rowHeight=48;
+}
+const ddmRows = diagnostic.bank_ddm ?? [];
+if(ddmRows.length){
+  const report=rawSheet("银行DDM","12家银行：两阶段清洁盈余股利贴现交叉估值",[
+    "仅在主PB-ROE/剩余收益之外交叉诊断，不替代主法、不进评分。五年ROE线性收敛，派息率线性降至1−g/终期ROE；终值后清洁盈余恒等式给出终值价值。",
+    "派息基数用2025年度现金DPS÷2025年度归母；TTM分红跨期会使交行、邮储等派息率偏高。压力：r12.5%/g1.5%/ROE−1pct；修复：r8.5%/g3.5%/ROE+0.3pct；非统计置信区间。"
+  ],dcols([
+    ["公司",115],["现价 元","price3"],["每股净资产 元","price3"],["ROE TTM","pct"],["正常化ROE","pct"],["2025年度DPS 元","price3"],["2025派息率","pct"],
+    ["DDM压力 元","price3"],["DDM中性 元","price3"],["DDM修复 元","price3"],["隐含要求回报r","pct2"],["现价÷DDM中性","num"],["现价区间","text"],
+    ["主模型RI中性 元","price3"],["DDM÷RI−1","pct2"],["与主法一致（±10%）","text"],["当前PB","num"],["DDM隐含PB","num"],
+    ["r=9.5%","price3"],["r=11.5%","price3"],["g=2.0%","price3"],["g=3.0%","price3"],["正常ROE−1pct","price3"],["正常ROE+1pct","price3"],["派息率+5pct","price3"],["派息率−5pct","price3"]
+  ]),ddmRows.map(d=>[
+    d.name,d.price,d.bps,d.roe_ttm,d.roe_normal,d.dps_fy2025,d.payout_fy2025,d.ddm_low,d.ddm_central,d.ddm_high,d.ddm_implied_coe,d.price/d.ddm_central,d.price_zone,
+    d.ri_primary,d.ddm_vs_ri_pct/100,d.consistent_with_ri?"是":"否",d.current_pb,d.ddm_implied_pb,
+    d.sensitivity.r9_5,d.sensitivity.r11_5,d.sensitivity.g2_0,d.sensitivity.g3_0,d.sensitivity.roe_minus_1pp,d.sensitivity.roe_plus_1pp,d.sensitivity.payout_plus_5pp,d.sensitivity.payout_minus_5pp
+  ]));
+  box(report,8,1,ddmRows.length,26).format.rowHeight=21;
+}
+const nbvRows = diagnostic.insurance_nbv ?? [];
+if(nbvRows.length){
+  const report=rawSheet("保险NBV","保险：按2026H1 NBV增速与NBV利润率分层",[
+    "两因子各0/1/2分，S=成长分+利润率分；目标P/EV中值=0.55+0.10×S，三档为中值±0.05倍（封顶0.95）。增速低<8%/中8–20%/高≥20%；利润率低<18%/中18–22%/高≥22%；是透明规则而非统计置信区间或券商目标。",
+    "EV日为2026-06-30、现价2026-12-22；未加EV至年末时间价值。国寿全公司NBVM、人保NBVM为派生代理；人保仅有寿险+健康EV，仅供人身险备忘，主模型仍用剩余收益，不能与集团市值直接P/EV比较。"
+  ],dcols([
+    ["公司",115],["质量档位","text"],["NBV增速","pct"],["NBV利润率","pct"],["利润率口径与限制",300],["2026H1 NBV 亿元","money"],["集团/寿险EV 亿元","money"],["每股EV 元","price3"],
+    ["分层目标P/EV低","num"],["分层目标P/EV中","num"],["分层目标P/EV高","num"],["模型压力价 元","price3"],["模型中性价 元","price3"],["模型修复价 元","price3"],["现价 元","price3"],["当前P/EV","num"],["NBV质量分","integer"],["结论",340]
+  ]),nbvRows.map(d=>[
+    d.name,d.tier,d.nbv_yoy_pct,d.nbvm_pct,d.nbvm_basis,d.nbv_yi,d.eligible_for_group_target?(d.ev_yi??data.insurance_ev?.[d.code]?.amount??null):null,d.ev_per_share,
+    d.target_pev_low,d.target_pev_mid,d.target_pev_high,d.val_stress,d.val_central,d.val_recovery,d.price,d.current_pev,d.score,
+    d.eligible_for_group_target?("P/EV分层价已进入主模型；Q3最新分化见交叉诊断报告"):("仅人身险EV备忘：参考价"+(d.memo_human_life_target_price_low??0).toFixed(2)+"/"+(d.memo_human_life_target_price_mid??0).toFixed(2)+"/"+(d.memo_human_life_target_price_high??0).toFixed(2)+"元；不进入集团P/EV或评分")
+  ]));
+  box(report,8,5,nbvRows.length,1).format.wrapText=true;
+  box(report,8,18,nbvRows.length,1).format.wrapText=true;
+  box(report,8,1,nbvRows.length,18).format.rowHeight=46;
+}
+const roadCase=diagnostic.highway_roads;
+if(roadCase?.base_illustrative?.rows?.length){
+  const baseRoad=roadCase.base_illustrative;
+  const actualStatus=r=>r.term_status==="unpriced"?("未核定（基准按"+Math.round(r.years_to_expiry)+"年情景假设）"):r.expiry;
+  const roadReport=rawSheet("高速逐路","宁沪高速：有限收费期、逐路经营自由现金流与账面桥接",[
+    "仅作宁沪高速的交叉诊断，不替换主模型的高速公路经营现金流代理，不回写参数或分值。以2026H1分部披露年化×2，按各路收费到期日逐期贴现；100%路产EV再经其他资产、总负债、少数股东权益桥接至归母每股价值。",
+    "期限未核定的锡宜、宁扬在基准示意中暂按10年；其他非收费资产按账面，纯维护capex按通行费收入4%假设。结果高度依赖这些假设，是条件情景而非目标价、统计置信区间或可交易高频定价。"
+  ],dcols([
+    ["路产编号",90],["路产单元／经营主体",245],["归母持股","pct"],["收费到期／未核定状态",175],["模型剩余年限 年","num"],
+    ["通行费收入 H1 亿元","money"],[" EBIT H1 亿元","money"],["特许经营权摊销 H1 亿元","money"],["其他折旧摊销分摊 H1 亿元","money"],["税后EBIT H1 亿元","money"],
+    ["维护capex H1 亿元","money"],["税后总部管理费分摊 H1 亿元","money"],["经营自由现金流 H1 亿元","money"],["年化经营自由现金流 亿元","money"],
+    ["100%路产现值 亿元","money"],["归属母公司现值 亿元","money"],["EBIT利润率","pct2"],["拆分口径与估计说明",420]
+  ]),baseRoad.rows.map(r=>[
+    r.id,r.name,r.ownership,actualStatus(r),r.years_to_expiry,r.revenue_h1/1e8,r.ebit_h1/1e8,r.concession_amort_h1/1e8,r.other_da_alloc_h1/1e8,r.after_tax_ebit_h1/1e8,
+    r.maint_capex_h1/1e8,r.alloc_unallocated_sga_aftertax_h1/1e8,r.fcf_h1/1e8,r.annual_fcf_runrate/1e8,r.ev100/1e8,r.pv_attributable_to_parent/1e8,r.ebit_margin_on_rev,r.split_note
+  ]),{freeze:2});
+  box(roadReport,8,2,baseRoad.rows.length,1).format.wrapText=true;
+  box(roadReport,8,18,baseRoad.rows.length,1).format.wrapText=true;
+  box(roadReport,8,1,baseRoad.rows.length,18).format.rowHeight=36;
+}
+if(roadCase){
+  const baseRoad=roadCase.base_illustrative;
+  const combined=roadCase.combined_scenarios??[], sens=roadCase.sensitivities??[];
+  const cnName={combined_downside:"综合压力",combined_mid:"综合基准（示意）",combined_upside:"综合修复"};
+  const groupCn={discount_rate:"折现率",growth:"永续增长",traffic_or_tariff_level:"通行费量价水平",maintenance_capex_pct_revenue:"维护性资本开支",tax_rate:"所得税率",unpriced_life_years:"未核定路期限",other_assets_markdown:"其他资产账面价值",core_extension_upper_bound:"沪宁收费期零capex延长上限"};
+  const fmtPct=v=>String(Math.round(v*10000)/100)+"%";
+  const pct=v=>(v>0?"+":"")+fmtPct(v);
+  const testLabel=x=>{
+    if(x.group==="discount_rate") return "WACC "+fmtPct(x.value);
+    if(x.group==="growth") return "永续增长 "+pct(x.value);
+    if(x.group==="traffic_or_tariff_level") return "通行费收入（量×价）"+pct(x.value);
+    if(x.group==="maintenance_capex_pct_revenue") return "维护capex=通行费收入×"+fmtPct(x.value);
+    if(x.group==="tax_rate") return "所得税率 "+fmtPct(x.value);
+    if(x.group==="unpriced_life_years") return x.value===0?"不纳入未核定期限路段（仅已知到期日）":"未核定期限路段按 "+x.value+" 年";
+    if(x.group==="other_assets_markdown") return x.value>=0?"其他资产账面减值 "+fmtPct(x.value):"其他资产账面增值 "+fmtPct(-x.value);
+    if(x.group==="core_extension_upper_bound") return x.value===0?"沪宁不延长收费期":"沪宁收费期延长 "+x.value+" 年（零追加capex，偏松上限）";
+    return x.label;
+  };
+  const combinedRows=combined.map(d=>{
+    const a=d.assumptions;
+    return ["综合情景",cnName[d.name]??d.name,d.value_per_share,d.value_per_share-baseRoad.value_per_share,roadCase.capital_structure.price/d.value_per_share,
+      a.r,a.g,a.maint_rate,a.tax_rate,null,a.unpriced_years,a.other_asset_haircut,0,d.ev_toll_100/1e8,d.parent_equity_value/1e8,
+      "联合参数同时变化；不是单变量敏感性，不是目标价或统计置信区间"];
+  });
+  const sensRows=sens.map(x=>{
+    let r=null,g=null,m=null,t=null,shock=null,life=null,hair=null,ext=null;
+    if(x.group==="discount_rate") r=x.value; else if(x.group==="growth") g=x.value;
+    else if(x.group==="traffic_or_tariff_level") shock=x.value; else if(x.group==="maintenance_capex_pct_revenue") m=x.value;
+    else if(x.group==="tax_rate") t=x.value; else if(x.group==="unpriced_life_years") life=x.value;
+    else if(x.group==="other_assets_markdown") hair=x.value; else if(x.group==="core_extension_upper_bound") ext=x.value;
+    return [groupCn[x.group]??x.group,testLabel(x),x.value_per_share,x.change_vs_base,roadCase.capital_structure.price/x.value_per_share,
+      r,g,m,t,shock,life,hair,ext,x.ev_toll_100/1e8,null,
+      x.group==="traffic_or_tariff_level"?"成本固定，仅税费及维护capex随收入变动，单变量测试":x.group==="core_extension_upper_bound"?"仅延长核心路产、不扣追加资本开支，是偏松上限":x.group==="other_assets_markdown"?"其他非收费资产整体按同一比例调整，未逐项重估":"其余参数维持基准示意值"];
+  });
+  const roadScenario=rawSheet("高速情景","宁沪高速：联合压力、修复与单变量敏感性",[
+    "基准示意：r=8%、永续增长1.5%、维护capex=通行费收入4%、税率25%、未核定期限路段10年、其他资产按账面。压力：r9%/g0%/维护6%/未核定期5年/其他资产−10%；修复：r7%/g3%/维护2%/未核定期20年/其他资产不减值。",
+    "机械WACC因用市价权重而循环，取8%独立基准并测试7–10.75%；归母股权=100%路产EV+其他资产账面（或折减）−总负债−少数股东权益；敏感性未重复扣少数股东权益，是归属前股权价值。均为条件情景，不应把基准7.68元当作目标价。"
+  ],dcols([
+    ["情景类别",140],["情景／测试项",330],["每股价值 元","price3"],["较基准 元/股","price3"],["现价÷价值","num"],["WACC","pct2"],["永续增长 g","pct2"],
+    ["维护capex／收入","pct2"],["所得税率","pct2"],["通行费收入冲击","pct2"],["未核定期限 年","num"],["其他资产折扣","pct2"],["沪宁延长 年","num"],
+    ["收费口径EV 亿元","money"],["归母股权价值 亿元","money"],["说明",360]
+  ]),[["综合情景","综合压力（联合参数）",...combinedRows[0].slice(2)],...combinedRows.slice(1).map(r=>r),...sensRows],{freeze:2});
+  box(roadScenario,8,2,combined.length+sens.length,1).format.wrapText=true;
+  box(roadScenario,8,16,combined.length+sens.length,1).format.wrapText=true;
+  box(roadScenario,8,1,combined.length+sens.length,16).format.rowHeight=32;
+}
+
 rawSheet('来源','主要数据源和估值依据',[
   "同花顺提供主数据，东方财富作对照。保险监管指标和会计更正参考公司公告。",
 ],cols([['来源',215],['网址',830]]),[

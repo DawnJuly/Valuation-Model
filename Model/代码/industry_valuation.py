@@ -8,6 +8,7 @@ from pathlib import Path
 from registry import apply_score_rules, for_sector, validate_profiles
 from common import annuity, positive
 from valuation_engines import cases_for, prepare
+from diagnostics import attach_inputs as attach_diagnostic_inputs, build as build_diagnostics, company_notes as diagnostic_notes, load_inputs as load_diagnostic_inputs
 
 
 VERSION = '2026-12-21.1'
@@ -82,7 +83,8 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             if not positive(book):
                 return [None] * 3
             target = max(0, normal + adjustment)
-            payout = stock.get('payout_proxy')
+            # 银行主模型用完整年度现金派息/年度归母；TTM字段保留作展示与复核。
+            payout = stock.get('payout_fy2025') if model.sector == '银行' else stock.get('payout_proxy')
             retention = 0 if payout is None else max(0, min(1, 1 - payout))
             # 标准剩余收益终值：book_end 是第五年末、也是第六年期初账面值，
             # RI6=(target-rate)*book_end，故除以 (rate-g) 后不再乘 (1+g)。
@@ -118,9 +120,14 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             terminal_equity_shares.append(terminal / (explicit + terminal) if explicit + terminal > 0 else None)
         cases.append(max(0, value))
     if family == 'roy' and model.sector == '保险' and stock.get('ev_amount') and positive(stock.get('ev_per_share')):
-        target_lo, target_hi = profile.get('target_pev', (.55, .95))
-        target_mid = (target_lo + target_hi) / 2
         ev_ps = stock['ev_per_share']
+        layer = stock.get('nbv_layer') or {}
+        if layer:
+            # 质量分层只改P/EV目标倍数。增速、NBVM为同日同口径的H1评分；目标倍数的上下沿为规则带，不是统计置信区间。
+            target_lo, target_mid, target_hi = (float(layer[k]) for k in ('target_pev_low', 'target_pev_mid', 'target_pev_high'))
+        else:
+            target_lo, target_hi = profile.get('target_pev', (.55, .95))
+            target_mid = (target_lo + target_hi) / 2
         cases = [max(0, ev_ps * target_lo), max(0, ev_ps * target_mid), max(0, ev_ps * target_hi)]
         if ri_cases[0] is None or ri_cases[2] is None:
             stock['val_ri_lo'] = stock['val_ri_hi'] = None
@@ -130,9 +137,17 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             stock['val_ri_lo'], stock['val_ri_hi'] = ri_cases[0], ri_cases[2]
             # val_start/val_normal 保留 ROE 与 ROE 锚，作为剩余收益交叉与 Excel 公式输入；
             # P/EV 三情景由本函数返回，写入 val_stress/val_central/val_recovery 与 fair 区间。
-            stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'
-                                 f'统一区间未按NBV增速、NBVM或集团品质分层，且H1至年末的时间价值偏保守；'
-                                 f'剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元为交叉，不参与计分')
+            if layer:
+                stock['val_note'] = (f"P/EV 法：NBV增速×NBVM两因子评分{layer.get('tier')}（{layer.get('score')}/4），目标P/EV {target_lo:.2f}/{target_mid:.2f}/{target_hi:.2f}倍 × 2026H1 EV；"
+                                     f"NBVM口径：{layer.get('nbvm_basis','')} 评分带为目标中值±0.05倍，是透明规则不是统计置信区间；"
+                                     f"EV停在6月30日，未加至12月22日的时间价值；Q3最新NBV减速/分化见专项复核；"
+                                     f"剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元仅为交叉，不参与计分")
+            else:
+                stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'
+                                     f'未加载质量分层，采用统一区间；H1至年末的时间价值偏保守；'
+                                     f'剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元为交叉，不参与计分')
+    if family == 'roy' and model.sector == '银行':
+        stock['val_note'] += '。银行主模型留存增长采用2025年度现金DPS／年度归母的payout；TTM股息率仍是近12月已除息展示口径'
     if forecast and forecast['method']=='owner_cycle':
         stock['val_note'] += '。提示：显式期按三年审慎收敛到中周期，非券商一致预测；应补5至8年路径、海外及产品组合敏感性，不得把单点中心值当作目标价。'
     if terminal_shares:
@@ -186,6 +201,8 @@ def main():
     validate_profiles(profiles)
     ev = json.loads(PROFILES.with_name('保险内含价值-2026H1.json').read_text(encoding='utf-8'))
     attach_insurance_ev(data, ev)
+    diagnostic_inputs = load_diagnostic_inputs()
+    attach_diagnostic_inputs(data, diagnostic_inputs)
     data.setdefault('model_version', VERSION)
     data.update(industry_valuation=profiles, insurance_ev=ev)
     apply_score_rules(data)
@@ -212,6 +229,12 @@ def main():
         if factor_id==6:
             factor[2]='基本面中性估值与收盘对比。行业历史倍数仅供参考；真龙头核验只加计分，不改变中性估值。'
     chosen = update_prices_and_scores(data, ago(date.fromisoformat(data['asof']), 5).isoformat())
+    diagnostics = build_diagnostics(data, profiles, diagnostic_inputs)
+    data['diagnostics'] = diagnostics
+    by_code = {s['code']: s for s in data['stocks']}
+    for code, text in diagnostic_notes(diagnostics).items():
+        s = by_code[code]
+        s['val_note'] = str(s.get('val_note') or '').rstrip('。') + '。' + text
     args.output.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print(f'Updated {len(data["stocks"])} companies and {len(profiles)} industries, selected {len(chosen)}.')
 

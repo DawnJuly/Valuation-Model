@@ -72,8 +72,8 @@ class Insurance(IndustryModel):
 
     def after_valuation(self, ctx, lines, items):
         ev = ctx.data.get('insurance_ev', {})
-        lines.extend(['主估值为 P/EV：目标 P/EV 0.55–0.95 倍 × 2026H1 内含价值；剩余收益（ROE 锚）作为交叉，不参与计分。',
-                      '对照使用同范围上市主体内含价值。人保仅披露寿险和健康险子公司的 EV，集团市值对应的 P/EV 留空，以剩余收益区间列示。'])
+        lines.extend(['主估值为 P/EV：按2026H1 NBV同比与NBV利润率各给0/1/2分，目标倍数中值＝0.55＋0.10×合计分，三档±0.05倍。平安、国寿为A档0.80／0.85／0.90倍，新华、太保为C档0.60／0.65／0.70倍；倍数是透明规则，不是统计置信区间。EV停留于2026-06-30，未加至年末的时间价值；集团/寿险范围与NBVM派生代理限制横比。剩余收益（ROE 锚）仅作交叉，不参与计分。',
+                      '对照使用同范围上市主体内含价值。人保仅披露寿险和健康险子公司的 EV，不能与集团市值直接相除；该人身险EV仅作P/EV备忘，主模型仍以剩余收益区间列示。'])
         ctx.table(['公司', '内含价值 亿元', 'P/EV（现价）', 'EV 估值区间 元', '剩余收益交叉 元', '主体', '财报'],
                   ([ctx.small(s), ctx.n(ev[s['code']]['amount']), ctx.n(s['val_ev_multiple']),
                     ctx.interval(s['fair_plo'], s['fair_phi']),
