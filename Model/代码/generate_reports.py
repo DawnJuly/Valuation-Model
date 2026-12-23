@@ -249,18 +249,24 @@ def sector_report(ind, ctx):
     lines.extend(['',('把模型估值余量权重设为 0 后，入选状态变化的公司有 **'+'、'.join(changed)+'**。') if changed else
         '把模型估值余量权重设为 0 后，本行业入选名单不变。','',
         '## 估值、分红与十年历史分位','',
-        '历史分位采用近十年的月度收盘观测，当前月取截止日。表内 PE、PB 分别统计有效月数。'])
-    table(['公司','总市值','PE 动','PE TTM','PE 静','PB','PE 历史分位','PB 历史分位','股息率 TTM','历史 PEG','样本起点','有效月 PE/PB','早期回算月'],
+        'PE TTM与PB历史分位直接采用同花顺F10官方估值走势接口的quantile，按近十年日度观测、截至最新收盘日；原值0–100百分位点除以100转为项目0–1比例。表内分别统计官方有效日样本数，上市不足十年者从可得日期起算。'])
+    table(['公司','总市值','PE 动','PE TTM','PE 静','PB','PE 历史分位','PB 历史分位','股息率 TTM','历史 PEG','官方样本起点','有效日 PE/PB'],
         ([small(s),n(s['market'],1),n(s['pe_dyn']),n(s['pe']),n(s['pe_static']),n(s['pb']),p(s['pe_pos']),p(s['pb_pos']),
-          p(s['div_yield']),n(s['peg']),s['first'],f"{s['pe_n']} / {s['pb_n']}",s['early_n']] for s in items),lines)
+          p(s['div_yield']),n(s['peg']),s['pe_start'],f"{s['pe_n']} / {s['pb_n']}"] for s in items),lines)
     gaps=[]
     for s in items:
-        changes=[abs(s[a]-s[b]) for a,b in (('pe_pos','pe_em_pct'),('pb_pos','pb_em_pct')) if None not in (s[a],s[b])]
-        if any(x>=.05 for x in changes) or any(x is not None and x>=.10 for x in (s['overlap_pe'],s['overlap_pb'])):
-            gaps.append([small(s),p(s['pe_em_pct']),p(s['pb_em_pct']),p(s['overlap_pe']),p(s['overlap_pb'])])
+        changes=[abs(s[a]-s[b]) for a,b in (('pe_pos','pe_em_pct'),('pb_pos','pb_em_pct'))]
+        if any(x>=.05 for x in changes):
+            gaps.append([small(s),p(s['pe_pos']),p(s['pe_em_pct']),n(abs(s['pe_pos']-s['pe_em_pct'])*100,2),
+                         p(s['pb_pos']),p(s['pb_em_pct']),n(abs(s['pb_pos']-s['pb_em_pct'])*100,2)])
     if gaps:
-        lines.append('列示与东财分位相差至少 5 个百分点，或同日重叠期倍数误差中位数达到 10% 的公司。')
-        table(['公司','PE 分位仅东财','PB 分位仅东财','重叠期 PE 误差','重叠期 PB 误差'],gaps,lines)
+        lines.append('东方财富日度估值分位只作独立辅助核验，不参与评分，不替换同花顺官方分位。下表列示两者绝对差至少5.00个百分点的公司；样本起点和可得区间不同，差异不等于官方数据错误。')
+        table(['公司','同花顺 PE','东财 PE 辅助','PE 差（百分点）','同花顺 PB','东财 PB 辅助','PB 差（百分点）'],gaps,lines)
+    else:
+        lines.append('东方财富日度估值分位仅作独立辅助核验，未参与评分；本行业各公司与其差异均小于5.00个百分点。')
+    short=[s for s in items if s['pe_start']!='2016-12-23']
+    if short:
+        lines.extend(['', '官方日度样本不足十年的公司：'+'；'.join(f"{small(s)}（{s['pe_start']}起，{s['pe_n']}个有效日）" for s in short)+'。较短样本不补造历史，阈值比较需考虑起点差异。', ''])
     lines.extend(['## 盈利质量、现金与资产负债',''])
     table(['公司','营收 TTM','归母 TTM','扣非 TTM','ROE','ROA','毛利率','净利率','资产负债率','经营现金流','资本开支','自由现金流','FCF 收益率'],
         ([small(s),n(s['rev'],1),n(s['parent'],1),n(s['adj'],1),p(s['roe']),p(s['roa']),p(s['gross']),p(s['net_margin']),p(s['leverage']),
@@ -406,16 +412,16 @@ def summary():
     chosen=sorted([s for s in STOCKS if s['selected']],key=lambda s:s['global_rank'])
     above=sum(s['price_status']=='高于区间' for s in chosen)
     hist=DATA['history']
-    diffs=DATA['overlap']
-    overlap_pe=median(abs(x[4]) for x in diffs if x[4] is not None)
-    overlap_pb=median(abs(x[7]) for x in diffs if x[7] is not None)
+    pe_gaps=[abs(s['pe_em_pct']-s['pe_pos'])*100 for s in STOCKS]
+    pb_gaps=[abs(s['pb_em_pct']-s['pb_pos'])*100 for s in STOCKS]
+    vp=(DATA.get('valuation_percentiles') or {}).get('official',{}).get('coverage',{})
     lines=['# A 股行业均衡研究池（未回测）','',
            f'**{len(SECTORS)} 个行业 · {len(STOCKS)} 家公司 · {len(chosen)} 家入选**','',
            f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。最终得分至少 {SELECTION["min_score"]} 分，含全部加减分。同分按代码。','',
            local('可编辑的投资优先级与估值模型 Excel',EXCEL),'',
            '## 行业均衡研究池','',
            f'默认参数下的前三名为 **{"、".join(small(x) for x in chosen[:3])}**。研究池中 **{above} 家高于各自估值上限**。行业配额和分数决定研究顺序，价格位置单列供定价判断。价格区间单位为元。']
-    table(['研究池次序','公司','行业','行业名次','分数','收盘／模型价格区间','中性价／收盘 − 1','估值状态','PE／PB 分位','股息率 TTM'],
+    table(['研究池次序','公司','行业','行业名次','分数','收盘／模型价格区间','中性价／收盘 − 1','估值状态','同花顺PE／PB十年分位','股息率 TTM'],
           ([s['global_rank'],small(s),s['sector'],s['rank'],n(s['score'],2),n(s['price'])+' / '+interval(s['fair_plo'],s['fair_phi']),
             p(s['val_central_final']/s['price']-1) if s.get('val_central_final') is not None else '—',
             s['price_status'],f"{p(s['pe_pos'])} / {p(s['pb_pos'])}",p(s['div_yield'])] for s in chosen),lines)
@@ -500,13 +506,13 @@ def summary():
       f'四项合计 24%。{len(DATA["company_evidence"])} 家有公司级核验线索；其余公司按维度核查年报。达到持续商业优势证据标准的分项使用原判断，其余分项向 50 分收缩一半。 '+web(*DATA['macro_sources'][-1]),'',
 
       '## 估值历史、财报和分红核验','',
-      f'- 估值窗口为 2016-12-15 至 2026-12-14，按同花顺及腾讯收盘、同花顺股本及披露后可用财报回算，得到 **{len(hist):,} 个可用公司月**。'+
-      (f'估值窗口内有 {DATA["history_coverage"]["candidate_months"]:,} 个候选公司月。' if DATA.get("history_coverage") else '')+'缺数据月份不补值。',
-      '- 分位只用有效正倍数。以低于当前倍数的样本数加一半同值样本数，再除以有效样本数。',
-      f'- 同日重叠核验保留 {len(diffs)} 个，误差中位数为 PE {p(overlap_pe,2)}、PB {p(overlap_pb,2)}；历史回算可能使用后续追溯修订的财报口径。',
+      f'- **主分位来源。** 50家公司的PE TTM、PB共100条序列直接取自同花顺F10官方估值走势接口（period=10，截至{DATA["asof"]}），脚本保存原始响应并校验后，采用接口返回的quantile原值；原值以0–100百分位点表示，例如0.206101显示为0.21，项目内除以100记为0–1比例。未用本地回算结果替代官方主分位。',
+      f'- **样本覆盖。** {int(vp.get("full_window_count",0))}家从{vp.get("earliest_sample_start","2016-12-23")}起有完整窗口，共{int(vp.get("instrument_count",50))*2}条PE/PB序列；另{len(vp.get("shorter_history",[]))}家从上市可得日起算（最早起点{vp.get("latest_sample_start","2022-04-21")}），有效日样本1134–2427个。较短历史不补值。',
+      f'- **辅助核验。** 东方财富日度估值分位仅用于独立核验，不参与评分、不回写主分位。两者样本期不同，绝对差平均PE {sum(pe_gaps)/len(pe_gaps):.2f}、PB {sum(pb_gaps)/len(pb_gaps):.2f}个百分点，最大PE {max(pe_gaps):.2f}、PB {max(pb_gaps):.2f}个百分点；低于0.25阈值的判断PE同向{sum((s["pe_pos"]<.25)==(s["pe_em_pct"]<.25) for s in STOCKS)}/50、PB同向{sum((s["pb_pos"]<.25)==(s["pb_em_pct"]<.25) for s in STOCKS)}/50。行业报告的逐公司表列出差值至少5个百分点的公司。',
+      f'- **本地回算的用途。** 按同花顺及腾讯收盘、同花顺股本及披露后可用财报只回算本地月线 **{len(hist):,} 个公司月**，用于相对估值的历史倍数锚P25/P75及交叉核验；这些回算值不作为主分位。历史回算可能使用后来追溯修订的财报口径，缺数据月份不补值。',
       '- TTM 流量按上一年年报加本年累计减上年同期。ROE 和 ROA 用两期平均权益与资产，毛利率及净利率从 TTM 财报计算。股息率为近 12 个月已除息的税前 A 股股息除以最新收盘价。',
-      '- 同花顺提供财报、未复权收盘、股本及分红。东方财富用来交叉核对三季报、行情、估值和股息率。 '+' · '.join(web(*item) for item in SOURCES),'',
-      '「行业排名」每家公司一行，列示行业次序、分项得分及历史估值摘要。「数据核验」每家公司一行，含财报交叉校验及该公司的全部同日回算记录。十年历史月度数据保存在隐藏的「计算底稿」。仅少数公司使用的行业专用参数默认隐藏，并在「行业估值」「企业估值」「财务指标」行末的「专项备注」按公司汇总；「行业排名」和「财务指标」的唯一扩展因子默认权重为 0、数值为空，对应列已隐藏。取消隐藏并在「权重」表给该因子填写名称与权重后可查看和启用。'
+      '- 同花顺提供财报、未复权收盘、股本、分红及官方估值分位。东方财富只作独立辅助核验：财报、行情、股息率及另一套日度估值分位，不替代主数据。 '+' · '.join(web(*item) for item in SOURCES),'',
+      '「行业排名」每家公司一行，列示行业次序、分项得分及历史估值摘要。「数据核验」每家公司一行，含财报交叉校验及本地回算月线与东财同日的倍数核对记录；该记录不是官方分位。主分位字段为同花顺F10官方值，东方财富分位另列辅助列。本地回算月线保存在底稿，只用于相对估值倍数锚与核验。仅少数公司使用的行业专用参数默认隐藏，并在「行业估值」「企业估值」「财务指标」行末的「专项备注」按公司汇总；「行业排名」和「财务指标」的唯一扩展因子默认权重为 0、数值为空，对应列已隐藏。取消隐藏并在「权重」表给该因子填写名称与权重后可查看和启用。'
     ])
     hold=[s for s in STOCKS if s.get('val_partial') or s['price_status']=='估值缺失']
     disagree=[s for s in STOCKS if s.get('valuation_disagreement')]

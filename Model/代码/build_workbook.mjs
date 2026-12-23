@@ -130,8 +130,8 @@ const rankingColumns=[
   ['price','收盘价 元',84,'num'],['fair_plo','估值下限 元',107,'num'],['fair_phi','估值上限 元',107,'num'],
   ['price_status','估值状态',95],['fair_gap','价格中值余量',105,'pct'],
   ['penalty','风险扣分',84,'num'],['bonus','十年加分',84,'num'],['coverage','有效权重',88,'pct'],
-  ['pe','PE TTM',83,'num'],['pb','PB',70,'num'],['pe_pos','PE历史分位',94,'pct'],
-  ['pb_pos','PB历史分位',94,'pct'],['div_yield','股息率 TTM',96,'pct']
+  ['pe','PE TTM',83,'num'],['pb','PB',70,'num'],['pe_pos','PE历史分位 THS',108,'pct2'],
+  ['pb_pos','PB历史分位 THS',108,'pct2'],['div_yield','股息率 TTM',96,'pct']
 ];
 const summaryCols=rankingColumns.filter(([key])=>!['full_rank','fair_gap','penalty','bonus','coverage'].includes(key));
 const selectedCount=stocks.filter(s=>s.selected).length;
@@ -149,10 +149,10 @@ const sectorViewCols=[
   ...['price','fair_plo','fair_phi','price_status','fair_gap','pe','pb','div_yield'].map(k=>rankedColumns.get(k)),
   ...factorColumns,rankedColumns.get('coverage'),
   rankedColumns.get('pe_pos'),rankedColumns.get('pb_pos'),
-  ['first','历史样本起点',113],['histn','观测月数',92,'integer'],
-  ['pe_n','有效PE月数',99,'integer'],['pb_n','有效PB月数',99,'integer'],
+  ['first','本地回算起点',113],['histn','本地回算月数',103,'integer'],
+  ['pe_start','同花顺官方样本起点',141],['pe_n','官方PE有效日数',112,'integer'],['pb_n','官方PB有效日数',112,'integer'],
   ['pe25','历史PE P25',103,'num'],['pe75','历史PE P75',102,'num'],['pb25','历史PB P25',103,'num'],['pb75','历史PB P75',103,'num'],
-  ['early_n','回算月数',92,'integer'],
+  ['early_n','本地早期回算月数',123,'integer'],
   ...Array.from({length:extras},(_,i)=>['extra'+i,'扩展因子',120,'wide'])
 ];
 const sectorView=page("行业排名",Object.keys(sectors).length + " 个行业的公司优先级",[
@@ -535,10 +535,11 @@ const metricFields = [
  ['pdf_solvency','综合偿付能力 母公司/单体',155,'pct'],['life_solvency','综合偿付能力 寿险子公司',156,'pct'],
  ['solvency','东财综合偿付能力',113,'pct'],['combined','财险综合成本率',112,'pct'],
  ['insurance_return','保险净投资收益率',124,'pct'],['pdf_nbv','新业务价值 前三季 亿元',144,'money'],['pdf_nbv_yoy','新业务价值 前三季同比',142,'pct'],
- ['pe_pos','PE TTM历史分位',118,'pct'],['pb_pos','PB历史分位',111,'pct'],
- ['pe_em_pct','PE分位 仅东财',110,'pct'],['pb_em_pct','PB分位 仅东财',110,'pct'],
+  ['pe_pos','PE TTM历史分位 同花顺官方',175,'pct2'],['pb_pos','PB历史分位 同花顺官方',160,'pct2'],
+  ['pe_start','同花顺PE/PB样本起始日',142],['pe_points','官方PE百分位点 0–100',156,'num'],['pb_points','官方PB百分位点 0–100',156,'num'],
+  ['pe_em_pct','东财PE分位 仅辅助',135,'pct'],['pb_em_pct','东财PB分位 仅辅助',135,'pct'],
  ['pe25','历史PE P25',103,'num'],['pe75','历史PE P75',102,'num'],['pb25','历史PB P25',103,'num'],['pb75','历史PB P75',103,'num'],
- ['first','估值首月采样日',122],['histn','观测月数',92,'integer'],['pe_n','有效PE月数',99,'integer'],['pb_n','有效PB月数',99,'integer'],['early_n','回算月数',93,'integer'],
+  ['first','本地回算首月',122],['histn','本地回算月数',105,'integer'],['pe_n','官方PE有效日数',112,'integer'],['pb_n','官方PB有效日数',112,'integer'],['early_n','本地早期回算月数',123,'integer'],
  ['moat','护城河待核验事项',386],['adj3annual','近三年年报扣非中位数',159,'money'],
  ['eps_anchor','混合扣非EPS 元',132,'num'],['ytd_cagr2','累计扣非两年CAGR',141,'pct'],
  ['f2_solvency','计分综合偿付能力',135,'pct'],['f2_solvency_date','偿付能力期末',112],
@@ -575,7 +576,7 @@ const financeExtra=extraLabels.map((name,i)=>['extra'+i,name,121,'wide']);
 const displayMetrics=[...metrics,...financeExtra];
 const mk=metrics.map(x=>x[0]);
 const inputs=page("财务指标","公司行情、财报和历史分位",[
-  "同花顺为主，TTM 截至 "+stocks[0].period+"。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。仅少数公司使用的行业专用参数（保险偿付能力、新业务价值、会计更正等）已隐藏，并在行末「专项备注」按公司汇总；扩展因子默认权重 0、数值为空，对应列已隐藏；取消隐藏可查看和编辑原列。空白为不适用、亏损或未披露。",
+  "同花顺为主，TTM 截至 "+stocks[0].period+"。PE TTM、PB历史分位直接取同花顺F10官方估值走势的quantile，原值0–100百分位点除以100记为比例；东财日度分位仅作辅助核验，不参与评分。本地月度回算只用于历史倍数锚P25/P75和交叉核验，其样本起点及月数与官方日度样本不同。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。仅少数公司使用的行业专用参数（保险偿付能力、新业务价值、会计更正等）已隐藏，并在行末「专项备注」按公司汇总；扩展因子默认权重 0、数值为空，对应列已隐藏；取消隐藏可查看和编辑原列。空白为不适用、亏损或未披露。",
   "本表为 "+closingDate+" 生成时快照；除蓝底扩展因子外，改写表内指标不会重算其他得分。计算底稿的扣非盈利韧性及部分现金转化／财务缓冲得分为预计算值，须更新源数据并重跑 build_workbook.mjs。"
 ],displayMetrics,last,{freeze:3});
 sectionBands(inputs,[...financeSections.map(([name,keys])=>[name,keys.length]),["其他财务、行情与历史指标",restMetrics.length],["扩展因子输入",extras]]);
@@ -602,7 +603,7 @@ const rankCols=[
  ['selected','入选',66],['global_rank','总优先级',86,'integer'],['price','收盘价 元',90,'num'],['fair_mlo','模型倍数低',104,'num'],['fair_mhi','模型倍数高',104,'num'],
  ['fair_plo','模型价格低 元',112,'num'],['fair_phi','模型价格高 元',112,'num'],
  ['fair_gap','价格中值余量',110,'pct'],['typ','模型口径',104],['pe','PE TTM',85,'num'],['pb','PB',77,'num'],
- ['pe_pos','PE TTM历史分位',115,'pct'],['pb_pos','PB历史分位',105,'pct'],['div_yield','股息率 TTM',104,'pct'],
+  ['pe_pos','PE历史分位 THS',125,'pct2'],['pb_pos','PB历史分位 THS',125,'pct2'],['div_yield','股息率 TTM',104,'pct'],
  ...factorColumns,
  ...extraLabels.map((x,i)=>['extra'+i,x,126,'wide']),
 ];
@@ -617,6 +618,7 @@ const rank=page("计算底稿","公司评分及历史估值来源",[
   "这一页保留公式及月度数据，供行业排名、行业估值与投资优先级引用。",
   "本表为 "+closingDate+" 生成时快照。扣非盈利韧性及非金融现金转化／财务缓冲得分为生成器预计算的静态值，其余主体得分与综合分为公式；修改财务指标不会自动重算静态列，须重跑 build_workbook.mjs。"
 ],rankCols,last);
+display(rank,rankCols,stocks.length);
 const rbox=(s,r,c,n,m)=>box(s,r,c,n,m);
 const rankCol=key=>col(1+rk.indexOf(key));
 const rcell=(key,r)=>rankCol(key)+r;
@@ -1239,8 +1241,8 @@ for(const row of overlap){
 for(const rows of overlapByCode.values()) rows.sort((a,b)=>a[1].localeCompare(b[1]));
 const periods=Math.max(...Array.from(overlapByCode.values(),rows=>rows.length));
 const comparisonFields=[
- ["同日交易日",112],["回算PE",92,"num"],["东财PE",92,"num"],["PE偏差",96,"pct"],
- ["回算PB",92,"num"],["东财PB",92,"num"],["PB偏差",96,"pct"],
+  ["同日交易日",112],["本地回算PE",102,"num"],["东财PE 辅助",102,"num"],["PE倍数差",96,"pct"],
+  ["本地回算PB",102,"num"],["东财PB 辅助",102,"num"],["PB倍数差",96,"pct"],
  ["回算财报期",114],["回算披露日",114]
 ];
 const auditCols=[
@@ -1256,15 +1258,14 @@ const auditCols=[
  ['bps','普通股每股净资产 元',149,'num'],['bps_eq','归母权益／总股本 元',144,'num'],['bps_gap','两种BPS差 元',122,'num'],
  ['fcf','快照FCF 亿元',116,'money'],['fcf_check','经营现金流减资本开支',152,'money'],['fcf_gap','FCF算术差额 亿元',130,'money'],
  ['notice','季报披露日',110],['pdf','季报公告原址',345],['div_source','同花顺分红原址',330],['share_source','同花顺股本原址',330],
- ['overlap_n','归档重叠月数',111,'integer'],['overlap_pe','归档PE误差中位',127,'pct'],['overlap_pb','归档PB误差中位',127,'pct'],
  ['valuation_source','收盘与估值口径',245],['close_url','替代收盘来源',338]
 ];
 const fixedAudit=auditCols.length;
 for(let i=0;i<periods;i++){
   auditCols.push(...comparisonFields.map(([label,width,fmt],j)=>["overlap"+i+"_"+j,"回算"+(i+1)+"｜"+label,width,fmt]));
 }
-const audit=rawSheet('数据核验','同花顺主数据与东方财富交叉核验',[
-  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源逐行列示。差额以模型采用值减东财；缺少同日东财行情或当期核对字段时对应列留空。历史回算列展示已归档的重叠样本。"
+const audit=rawSheet('数据核验','主数据交叉核验及本地回算倍数核对',[
+  "归母、扣非取累计数，资产取季末。收盘以同花顺为主，替代来源逐行列示。差额以模型采用值减东财；缺少同日东财行情或当期核对字段时对应列留空。右侧为本地回算月线与东财同日倍数核验，不是官方历史分位；主分位为同花顺F10 quantile，东财日度分位另列为辅助。"
 ],auditCols,stocks.map(s=>{
  const rows=overlapByCode.get(s.code)??[];
  const bpsEq=s.eq!==null&&s.shares>0?s.eq/s.shares:null;
@@ -1290,7 +1291,7 @@ for(const key of ["pdf","div_source","share_source"]){
 }
 box(audit,8,1,stocks.length,auditCols.length).format.rowHeight=46;
 sectionBands(audit,[["公司与核验结果",5],["行情与股息",6],["财务三项核对",9],["倍数与股本",6],
- ["财务算术",6],["公告及数据来源",4],["历史核验档案",3+periods*comparisonFields.length]]);
+ ["财务算术",6],["公告及数据来源",4],["本地回算与东财倍数核对（非主分位）",periods*comparisonFields.length]]);
 const cols = (specs)=>specs.map((x,i)=>[String(i),...x]);
 const dcols = specs=>specs.map((x,i)=>[String(i),x[0],typeof x[1]==="number"?x[1]:({price3:100,num:105,pct:100,pct2:110,money:125,integer:80,text:155}[x[1]]??110),typeof x[1]==="string"&&x[1]!=="text"?x[1]:null]);
 function appendSection(s,r,title,note,fields,records){
@@ -1307,8 +1308,8 @@ function appendSection(s,r,title,note,fields,records){
   box(s,r+3,1,records.length,fields.length).values=records;
   fields.forEach((f,i)=>{if(f[1]) box(s,r+3,i+1,records.length,1).setNumberFormat(format[f[1]]);});
 }
-appendSection(rank,historyTitle,"十年历史估值月度样本",
- "同花顺未复权价、股本和财报回算。市场时间按收盘，财报时间按披露日。",
+appendSection(rank,historyTitle,"本地回算月线底稿（P25/P75倍数锚，不是官方分位）",
+ "同花顺未复权价、股本和财报回算。用于相对估值的月线倍数锚和核验；官方PE/PB历史分位以同花顺F10 quantile为准，见财务指标。市场时间按收盘，财报时间按披露日。",
  [["证券代码"],["公司"],["采样交易日"],["未复权收盘价 元","num"],["总市值 亿元","money"],["市盈率 TTM","num"],["市净率 PB","num"],["估值或股价来源"],["回算财报期"],["回算披露日"]],
  history.map(row=>row.map((v,i)=>i===4&&typeof v==="number"?v/1e8:v)));
 const diagnostic = data.diagnostics ?? {};

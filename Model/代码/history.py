@@ -273,6 +273,8 @@ def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserv
     books={s['code']:(table_cache(cache,s['code'],'benefit'),table_cache(cache,s['code'],'debt')) for s in data['stocks']}
     original_coverage=data.get('history_coverage')
     refresh_history(data,ths,books,disclosed_periods(manifest),preserve_history=preserve_history)
+    from valuation_percentiles import apply_percentiles
+    apply_percentiles(data)
     if target==previous and original_coverage and original_coverage.get('usable_months')==len(data['history']):
         data['history_coverage']=original_coverage
     for stock in data['stocks']:
@@ -337,12 +339,8 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
         stock['early_n']=sum(row[2]<'2018-01-01' for row in ths_rows)
         for key,col in (('pe',5),('pb',6)):
             values=[row[col] for row in ths_rows]
-            stock[key+'_pos']=pct(values,stock[key])
-            stock[key+'_n']=sum(pos(x) for x in values)
+            # 本地回算月线只提供相对估值的 P25/P75 倍数锚；官方日度分位由 valuation_percentiles 写入。
             stock[key+'25'],stock[key+'75']=(q(values,cut) for cut in (.25,.75))
-            reference=[r[col] for r in original_rows if r[7]=='东方财富']
-            if reference:
-                stock[key+'_em_pct']=pct(reference,stock['em_'+key])
         stock['fcfy'],stock['earn_yield']=ratio(stock['fcf'],stock['market']),ratio(stock['parent'],stock['market'])
         stock['peg']=ratio(stock['pe'],100*stock['growth3']) if pos(stock['growth3']) else None
         events=source['dividends'][symbol]

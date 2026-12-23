@@ -443,11 +443,7 @@ def refresh(d, market_rows, dividend_events):
      for metric,col in (('pe',5),('pb',6)):
       values=[r[col] for r in hs]
       for p in (.25,.75):s[metric+str(int(p*100))]=q(values,p)
-      s[metric+'_pos']=pct(values,s[metric])
-      s[metric+'_em_pct']=pct([r[col] for r in hs if r[7]=='东方财富'],s[metric])
-      s[metric+'_n']=sum(pos(n) for n in values)
-     perc=[s[k+'_pos'] for k in ('pe','pb') if s[k+'_n']>=24 and s[k+'_pos'] is not None]
-     s['factor5']=100*(1-statistics.mean(perc)) if perc and s['first']<=eligibility_date else None
+      # 此旧式刷新分支不生成主分位；主分位仅由 valuation_percentiles 接入官方快照。
     s['factor4']=clip((s['div_yield']-.025)/(.08-.025)*100) if s['div_yield'] is not None else None
     return update_prices_and_scores(d, eligibility_date)
 

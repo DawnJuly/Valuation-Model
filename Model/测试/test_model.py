@@ -29,6 +29,7 @@ sys.path.insert(0, str(REPO / '采集/代码'))
 import audit
 import generate_reports
 import industry_valuation
+import valuation_percentiles
 import valuation_engines
 from cross_listing import (DEFAULT_AH_POLICY, PAIRS, bonus, snapshot, tier)
 import base, common, forecast, registry
@@ -664,6 +665,129 @@ class WorkbookHeaderTest(unittest.TestCase):
             self.assertGreater(ws.cell(row, ev).value, .98)
             self.assertLess(ws.cell(row, eh).value, 1)
             self.assertTrue(any(isinstance(c.value, str) and '未扣净债务' in c.value for c in ws[5]))
+        finally:
+            book.close()
+
+
+
+class OfficialValuationPercentileTest(unittest.TestCase):
+    """PE/PB主分位必须来自同花顺官方快照，东财与本地回算只承担辅助角色。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.model = json.loads(MODEL.read_text(encoding='utf-8'))
+        cls.official = json.loads((PACKAGE / '数据/同花顺估值分位.json').read_text(encoding='utf-8'))
+        cls.auxiliary = json.loads((PACKAGE / '数据/东方财富辅助估值分位.json').read_text(encoding='utf-8'))
+
+    def test_all_fifty_main_percentiles_equal_official_quantiles(self):
+        model, official, auxiliary = self.model, self.official, self.auxiliary
+        self.assertEqual(official['schema'], 'ths-official-valuation-percentile/1')
+        self.assertEqual(auxiliary['schema'], 'eastmoney-auxiliary-valuation-percentile/1')
+        self.assertEqual(len(model['stocks']), 50)
+        self.assertEqual(model['valuation_percentiles']['primary_fields'], ['pe_pos', 'pb_pos'])
+        self.assertEqual(model['valuation_percentiles']['auxiliary_fields'], ['pe_em_pct', 'pb_em_pct'])
+        self.assertIn('同花顺', model['valuation_percentiles']['official']['source']['publisher'])
+        self.assertEqual(official['coverage']['instrument_count'], 50)
+        self.assertEqual(official['coverage']['metric_count'], 100)
+        self.assertEqual(official['coverage']['full_window_count'], 42)
+        self.assertEqual(len(official['coverage']['shorter_history']), 8)
+        for stock in model['stocks']:
+            code, asof = stock['code'], model['asof']
+            for metric in ('pe', 'pb'):
+                raw = official['stocks'][code][metric]
+                self.assertEqual(stock[metric + '_points'], raw['quantile_points'], (code, metric))
+                self.assertEqual(stock[metric + '_pos'], raw['quantile_fraction'], (code, metric))
+                self.assertAlmostEqual(stock[metric + '_pos'], stock[metric + '_points'] / 100, places=14)
+                self.assertEqual(stock[metric + '_n'], raw['observations'])
+                self.assertEqual(stock[metric + '_start'], raw['sample_start'])
+                self.assertEqual(stock[metric + '_end'], asof)
+                self.assertGreater(stock[metric + '_n'], 0)
+                self.assertEqual(stock[metric + '_pos_source'], '同花顺F10官方估值走势')
+                # 主字段取官方原值；东财分位只保存到独立的辅助字段。
+                self.assertAlmostEqual(stock[metric + '_em_pct'], auxiliary['stocks'][code][metric]['percentile_fraction'], places=14)
+        self.assertEqual(official['asof'], model['asof'])
+        self.assertEqual(auxiliary['asof'], model['asof'])
+
+    def test_zhaoshang_official_readings_and_auxiliary_are_distinct(self):
+        stock = next(s for s in self.model['stocks'] if s['code'] == '600999.SH')
+        self.assertEqual(stock['name'], '招商证券')
+        for metric in ('pe', 'pb'):
+            self.assertEqual(stock[metric + '_points'], 0.206101)
+            self.assertEqual(stock[metric + '_pos'], 0.00206101)
+            self.assertEqual(round(stock[metric + '_points'], 2), 0.21)
+            self.assertEqual(stock[metric + '_n'], 2427)
+            self.assertEqual(stock[metric + '_start'], '2016-12-23')
+        # 同为低分位但数值不同；主字段是官方0.206101点，不是东财辅助值。
+        self.assertGreater(abs(stock['pe_em_pct'] - stock['pe_pos']), 1e-4)
+        self.assertGreater(abs(stock['pb_em_pct'] - stock['pb_pos']), 1e-4)
+        self.assertEqual(stock['pe_em_pct'], self.auxiliary['stocks']['600999.SH']['pe']['percentile_fraction'])
+        self.assertEqual(stock['pb_em_pct'], self.auxiliary['stocks']['600999.SH']['pb']['percentile_fraction'])
+
+    def test_loader_uses_official_as_primary_and_never_writes_auxiliary_into_it(self):
+        code = '600999.SH'
+        official = copy.deepcopy(self.official)
+        auxiliary = copy.deepcopy(self.auxiliary)
+        official['stocks'] = {code: official['stocks'][code]}
+        auxiliary['stocks'] = {code: auxiliary['stocks'][code]}
+        for metric in ('pe', 'pb'):
+            official['stocks'][code][metric]['quantile_points'] = 77.7
+            official['stocks'][code][metric]['quantile_fraction'] = 0.777
+            auxiliary['stocks'][code][metric]['percentile_fraction'] = 0.111
+            auxiliary['stocks'][code][metric]['percentile_points'] = 11.1
+        mini = {'asof': self.model['asof'], 'stocks': [{'code': code, 'name': '招商证券', 'pe': 1.0, 'pb': 1.0}]}
+        with TemporaryDirectory() as folder:
+            op, ap = Path(folder) / 'official.json', Path(folder) / 'aux.json'
+            op.write_text(json.dumps(official, ensure_ascii=False), encoding='utf-8')
+            ap.write_text(json.dumps(auxiliary, ensure_ascii=False), encoding='utf-8')
+            valuation_percentiles.apply_percentiles(mini, op, ap)
+            stock = mini['stocks'][0]
+            for metric in ('pe', 'pb'):
+                self.assertEqual(stock[metric + '_pos'], 0.777)
+                self.assertEqual(stock[metric + '_points'], 77.7)
+                self.assertEqual(stock[metric + '_em_pct'], 0.111)
+            official['asof'] = '2026-12-21'
+            op.write_text(json.dumps(official, ensure_ascii=False), encoding='utf-8')
+            with self.assertRaisesRegex(ValueError, '交易日或公司范围'):
+                valuation_percentiles.apply_percentiles({'asof': self.model['asof'], 'stocks': [{'code': code, 'name': '招商证券'}]}, op, ap)
+
+    def test_raw_official_and_auxiliary_responses_are_retained(self):
+        official_cache = REPO / '采集/数据/采集缓存/valuation'
+        auxiliary_cache = REPO / '采集/数据/采集缓存/valuation_em'
+        self.assertEqual(len(list(official_cache.glob('*.json.gz'))), 100)
+        self.assertEqual(len(list(auxiliary_cache.glob('*.json.gz'))), 50)
+
+    def test_published_workbook_shows_official_and_auxiliary_in_separate_columns(self):
+        book = load_workbook(WORKBOOK, data_only=True)
+        try:
+            ws = book['财务指标']
+            headers = {c.value: c.column for c in ws[7] if isinstance(c.value, str)}
+            row = next(i for i in range(8, ws.max_row + 1) if ws.cell(i, 3).value == '600999.SH')
+            for name, value in [('PE TTM历史分位 同花顺官方', 0.00206101), ('PB历史分位 同花顺官方', 0.00206101), ('官方PE百分位点 0–100', 0.206101), ('官方PB百分位点 0–100', 0.206101)]:
+                col = headers[name]
+                self.assertAlmostEqual(ws.cell(row, col).value, value, places=12)
+                if '百分位点' not in name:
+                    self.assertTrue(ws.cell(row, col).number_format.startswith('0.00%'), name)
+            for name in ('东财PE分位 仅辅助', '东财PB分位 仅辅助'):
+                self.assertAlmostEqual(ws.cell(row, headers[name]).value, 0.002756086357372531, places=14)
+            self.assertEqual(ws.cell(row, headers['同花顺PE/PB样本起始日']).value, '2016-12-23')
+            self.assertEqual(ws.cell(row, headers['官方PE有效日数']).value, 2427)
+            self.assertEqual(ws.cell(row, headers['官方PB有效日数']).value, 2427)
+            self.assertIn('同花顺F10官方估值走势', ws['B5'].value)
+            self.assertIn('东财日度分位仅作辅助核验', ws['B5'].value)
+            self.assertIn('本地回算月线底稿（P25/P75倍数锚，不是官方分位）', [c.value for row_cells in book['计算底稿'].iter_rows() for c in row_cells if isinstance(c.value, str)])
+            ws = book['行业排名']
+            headers = {c.value: c.column for c in ws[7] if isinstance(c.value, str)}
+            row = next(i for i in range(8, ws.max_row + 1) if ws.cell(i, 3).value == '600999.SH')
+            self.assertAlmostEqual(ws.cell(row, headers['PE历史分位 THS']).value, 0.00206101, places=12)
+            self.assertAlmostEqual(ws.cell(row, headers['PB历史分位 THS']).value, 0.00206101, places=12)
+            self.assertEqual(ws.cell(row, headers['官方PE有效日数']).value, 2427)
+            self.assertEqual(ws.cell(row, headers['本地回算月数']).value, 121)
+            old = ('同日重叠', '月线手算', '分位仅东财', '重叠期PE差', '有效月度PB')
+            for sheet in (book['财务指标'], book['行业排名'], book['数据核验']):
+                for row_cells in sheet.iter_rows():
+                    for cell in row_cells:
+                        if isinstance(cell.value, str):
+                            self.assertFalse(any(term in cell.value for term in old), (sheet.title, cell.coordinate, cell.value[:100]))
         finally:
             book.close()
 

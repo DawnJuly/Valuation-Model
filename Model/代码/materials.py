@@ -6,7 +6,7 @@ def _chemical_cycle_section(ctx, items, screen, lines):
     cutoff = screen['pb_percentile']
     minimum = screen['min_pb_observations']
     lines.extend(['## 低 PB 与周期底部筛选', '',
-                  f'观察门槛取各公司自身有效月度 PB 的历史 {ctx.p(cutoff, 0)} 分位，至少 {minimum} 个有效月。并看正常化 ROE、净资产减值风险和 FCFF 中性估值。低 PB 与以下四项全通过才进入周期底部候选。',
+                  f'观察门槛取同花顺F10官方日度PB历史分位不超过 {ctx.p(cutoff, 0)}，且官方有效日样本至少 {minimum} 个。并看正常化 ROE、净资产减值风险和 FCFF 中性估值。低 PB 与以下四项全通过才进入周期底部候选。',
                   '',
                   '1. 近三份完整年报的经营现金流逐年为正。观察当期 TTM，并复核应收、存货和预收变化。',
                   '2. 用近三年扣非最低年度和最新 TTM 检查正盈利底线。最低年度只是财务代理，主力产品价差和开工率能确认行业低谷时，才完成周期底部核验。',

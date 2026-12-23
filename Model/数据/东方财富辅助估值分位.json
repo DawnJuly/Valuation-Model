@@ -1,0 +1,1525 @@
+{
+  "schema": "eastmoney-auxiliary-valuation-percentile/1",
+  "asof": "2026-12-22",
+  "purpose": "仅作独立辅助核验；不参与模型评分，不替换同花顺官方主分位。",
+  "source": {
+    "publisher": "东方财富",
+    "page": "https://data.eastmoney.com/gzfx/",
+    "api": "https://datacenter-web.eastmoney.com/api/data/v1/get",
+    "report": "RPT_VALUEANALYSIS_DET",
+    "fields": "PE_TTM, PB_MRQ, TRADE_DATE"
+  },
+  "definition": {
+    "percentile_fraction": "在该接口截至 asof 返回的正值日度样本中，当前值不高于历史观测的比例（含等值）。",
+    "points": "fraction × 100。仅作方向性交叉核验；可得样本较短，不等同于同花顺十年分位。"
+  },
+  "coverage": {
+    "instrument_count": 50,
+    "sample_start_min": "2018-01-02",
+    "sample_start_max": "2022-04-21",
+    "sample_end_max": "2026-12-22",
+    "max_abs_gap_points": 11.427874980248042
+  },
+  "stocks": {
+    "601318.SH": {
+      "code": "601318.SH",
+      "name": "中国平安",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 9.96804868,
+        "percentile_fraction": 0.628387689480937,
+        "percentile_points": 62.8387689480937,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 5.78977179,
+        "max": 19.94005614,
+        "ths_points": 53.338829,
+        "gap_vs_ths_points": 9.499939948093704
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.94078192,
+        "percentile_fraction": 0.19338539274230593,
+        "percentile_points": 19.33853927423059,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.76022704,
+        "max": 3.04161566,
+        "ths_points": 16.158285,
+        "gap_vs_ths_points": 3.1802542742305917
+      }
+    },
+    "601319.SH": {
+      "code": "601319.SH",
+      "name": "中国人保",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 9.82568989,
+        "percentile_fraction": 0.45139949109414756,
+        "percentile_points": 45.13994910941476,
+        "observations": 1965,
+        "sample_start": "2018-11-16",
+        "sample_end": "2026-12-22",
+        "min": 5.57651136,
+        "max": 39.73624198,
+        "ths_points": 46.843177,
+        "gap_vs_ths_points": -1.7032278905852394
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.92535607,
+        "percentile_fraction": 0.06564885496183206,
+        "percentile_points": 6.564885496183207,
+        "observations": 1965,
+        "sample_start": "2018-11-16",
+        "sample_end": "2026-12-22",
+        "min": 0.84303949,
+        "max": 3.72139596,
+        "ths_points": 4.175153,
+        "gap_vs_ths_points": 2.389732496183207
+      }
+    },
+    "601336.SH": {
+      "code": "601336.SH",
+      "name": "新华保险",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 6.32184752,
+        "percentile_fraction": 0.13642627468994029,
+        "percentile_points": 13.642627468994029,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.50929618,
+        "max": 42.55018352,
+        "ths_points": 14.509481,
+        "gap_vs_ths_points": -0.8668535310059706
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.26119065,
+        "percentile_fraction": 0.3596692696371153,
+        "percentile_points": 35.96692696371153,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.72864457,
+        "max": 3.47133099,
+        "ths_points": 32.31657,
+        "gap_vs_ths_points": 3.6503569637115305
+      }
+    },
+    "601601.SH": {
+      "code": "601601.SH",
+      "name": "中国太保",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 6.77219114,
+        "percentile_fraction": 0.08314193844740468,
+        "percentile_points": 8.314193844740467,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 4.87883262,
+        "max": 27.57526777,
+        "ths_points": 8.037923,
+        "gap_vs_ths_points": 0.27627084474046804
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.90682615,
+        "percentile_fraction": 0.07671107028020212,
+        "percentile_points": 7.671107028020212,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.78100633,
+        "max": 2.83858922,
+        "ths_points": 5.647156,
+        "gap_vs_ths_points": 2.023951028020212
+      }
+    },
+    "601628.SH": {
+      "code": "601628.SH",
+      "name": "中国人寿",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 12.88832316,
+        "percentile_fraction": 0.20624712907671108,
+        "percentile_points": 20.624712907671107,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.8647164,
+        "max": 77.83645835,
+        "ths_points": 18.301731,
+        "gap_vs_ths_points": 2.3229819076711067
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.49691873,
+        "percentile_fraction": 0.011943040881947635,
+        "percentile_points": 1.1943040881947635,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.42450074,
+        "max": 3.51766955,
+        "ths_points": 1.360264,
+        "gap_vs_ths_points": -0.1659599118052364
+      }
+    },
+    "000408.SZ": {
+      "code": "000408.SZ",
+      "name": "藏格矿业",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 13.61804201,
+        "percentile_fraction": 0.21546692607003892,
+        "percentile_points": 21.54669260700389,
+        "observations": 2056,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 6.02416071,
+        "max": 18386.16996128,
+        "ths_points": 22.382523,
+        "gap_vs_ths_points": -0.8358303929961082
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 5.42979849,
+        "percentile_fraction": 0.7841065686724851,
+        "percentile_points": 78.4106568672485,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.94208736,
+        "max": 9.17085811,
+        "ths_points": 71.39324,
+        "gap_vs_ths_points": 7.0174168672485
+      }
+    },
+    "000333.SZ": {
+      "code": "000333.SZ",
+      "name": "美的集团",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 14.77333554,
+        "percentile_fraction": 0.5374368396876436,
+        "percentile_points": 53.74368396876436,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 9.50000503,
+        "max": 30.26446938,
+        "ths_points": 52.349547,
+        "gap_vs_ths_points": 1.3941369687643572
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 3.15175123,
+        "percentile_fraction": 0.5264124942581534,
+        "percentile_points": 52.64124942581534,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 2.01885675,
+        "max": 6.41609555,
+        "ths_points": 46.166529,
+        "gap_vs_ths_points": 6.474720425815342
+      }
+    },
+    "000651.SZ": {
+      "code": "000651.SZ",
+      "name": "格力电器",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 8.88890527,
+        "percentile_fraction": 0.5695911805236564,
+        "percentile_points": 56.95911805236564,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 6.27655796,
+        "max": 25.69585848,
+        "ths_points": 50.577082,
+        "gap_vs_ths_points": 6.382036052365642
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.46581251,
+        "percentile_fraction": 0.05420303169499311,
+        "percentile_points": 5.420303169499311,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.35296577,
+        "max": 5.26416526,
+        "ths_points": 4.492993,
+        "gap_vs_ths_points": 0.9273101694993109
+      }
+    },
+    "600690.SH": {
+      "code": "600690.SH",
+      "name": "海尔智家",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 12.57937009,
+        "percentile_fraction": 0.26825907211759303,
+        "percentile_points": 26.825907211759304,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 9.6893543,
+        "max": 46.23520802,
+        "ths_points": 25.968673,
+        "gap_vs_ths_points": 0.8572342117593053
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.75592981,
+        "percentile_fraction": 0.07854846118511713,
+        "percentile_points": 7.854846118511713,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.44873113,
+        "max": 5.23173909,
+        "ths_points": 7.21352,
+        "gap_vs_ths_points": 0.6413261185117127
+      }
+    },
+    "600066.SH": {
+      "code": "600066.SH",
+      "name": "宇通客车",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 13.57878898,
+        "percentile_fraction": 0.27698667891593937,
+        "percentile_points": 27.698667891593935,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 8.84631082,
+        "max": 65.91569469,
+        "ths_points": 32.605111,
+        "gap_vs_ths_points": -4.906443108406066
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 5.17677745,
+        "percentile_fraction": 0.973817179604961,
+        "percentile_points": 97.38171796049609,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.10295011,
+        "max": 5.76676275,
+        "ths_points": 96.619951,
+        "gap_vs_ths_points": 0.7617669604960895
+      }
+    },
+    "600660.SH": {
+      "code": "600660.SH",
+      "name": "福耀玻璃",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 18.29839231,
+        "percentile_fraction": 0.3247588424437299,
+        "percentile_points": 32.475884244372985,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 12.1630554,
+        "max": 70.33551057,
+        "ths_points": 36.809563,
+        "gap_vs_ths_points": -4.333678755627012
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 4.03117537,
+        "percentile_fraction": 0.6844281120808452,
+        "percentile_points": 68.44281120808452,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 2.10476095,
+        "max": 7.40927072,
+        "ths_points": 73.000824,
+        "gap_vs_ths_points": -4.558012791915473
+      }
+    },
+    "600938.SH": {
+      "code": "600938.SH",
+      "name": "中国海油",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 10.30283929,
+        "percentile_fraction": 0.6790123456790124,
+        "percentile_points": 67.90123456790124,
+        "observations": 1134,
+        "sample_start": "2022-04-21",
+        "sample_end": "2026-12-22",
+        "min": 5.54143426,
+        "max": 16.74084206,
+        "ths_points": 68.755516,
+        "gap_vs_ths_points": -0.8542814320987588
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.69288271,
+        "percentile_fraction": 0.5696649029982364,
+        "percentile_points": 56.96649029982363,
+        "observations": 1134,
+        "sample_start": "2022-04-21",
+        "sample_end": "2026-12-22",
+        "min": 1.21708316,
+        "max": 2.57025886,
+        "ths_points": 54.8985,
+        "gap_vs_ths_points": 2.0679902998236344
+      }
+    },
+    "601088.SH": {
+      "code": "601088.SH",
+      "name": "中国神华",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 20.50479998,
+        "percentile_fraction": 0.9935691318327974,
+        "percentile_points": 99.35691318327974,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 6.43581212,
+        "max": 21.35000456,
+        "ths_points": 99.464138,
+        "gap_vs_ths_points": -0.10722481672026163
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 2.51240519,
+        "percentile_fraction": 0.9940284795590262,
+        "percentile_points": 99.40284795590262,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.79070104,
+        "max": 2.58574039,
+        "ths_points": 99.546579,
+        "gap_vs_ths_points": -0.1437310440973789
+      }
+    },
+    "601225.SH": {
+      "code": "601225.SH",
+      "name": "陕西煤业",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 13.45201237,
+        "percentile_fraction": 0.936150666054203,
+        "percentile_points": 93.61506660542031,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 4.30509075,
+        "max": 16.66798327,
+        "ths_points": 93.239901,
+        "gap_vs_ths_points": 0.37516560542030675
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 2.64359335,
+        "percentile_fraction": 0.9559026182820395,
+        "percentile_points": 95.59026182820395,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.13569212,
+        "max": 3.01101614,
+        "ths_points": 94.435284,
+        "gap_vs_ths_points": 1.154977828203954
+      }
+    },
+    "601898.SH": {
+      "code": "601898.SH",
+      "name": "中煤能源",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 10.40261575,
+        "percentile_fraction": 0.5098759761139182,
+        "percentile_points": 50.98759761139182,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 5.30618972,
+        "max": 29.76357761,
+        "ths_points": 50.412201,
+        "gap_vs_ths_points": 0.5753966113918167
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.12094089,
+        "percentile_fraction": 0.8525493798805696,
+        "percentile_points": 85.25493798805695,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.49817349,
+        "max": 1.60296498,
+        "ths_points": 85.449299,
+        "gap_vs_ths_points": -0.19436101194304456
+      }
+    },
+    "002128.SZ": {
+      "code": "002128.SZ",
+      "name": "电投能源",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 10.63640313,
+        "percentile_fraction": 0.8576022048690859,
+        "percentile_points": 85.7602204869086,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 5.48977427,
+        "max": 15.43428475,
+        "ths_points": 78.112119,
+        "gap_vs_ths_points": 7.648101486908587
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.49350585,
+        "percentile_fraction": 0.8153422140560405,
+        "percentile_points": 81.53422140560404,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.79848177,
+        "max": 2.27843968,
+        "ths_points": 74.484749,
+        "gap_vs_ths_points": 7.04947240560405
+      }
+    },
+    "600674.SH": {
+      "code": "600674.SH",
+      "name": "川投能源",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 17.99554329,
+        "percentile_fraction": 0.915480018373909,
+        "percentile_points": 91.5480018373909,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 10.35133979,
+        "max": 21.59527206,
+        "ths_points": 92.8277,
+        "gap_vs_ths_points": -1.279698162609094
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.90249719,
+        "percentile_fraction": 0.793752870923289,
+        "percentile_points": 79.37528709232889,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.38824008,
+        "max": 2.46542313,
+        "ths_points": 69.455894,
+        "gap_vs_ths_points": 9.919393092328889
+      }
+    },
+    "600886.SH": {
+      "code": "600886.SH",
+      "name": "国投电力",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 18.04244266,
+        "percentile_fraction": 0.7175011483693156,
+        "percentile_points": 71.75011483693156,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 9.70136571,
+        "max": 38.27787408,
+        "ths_points": 75.680132,
+        "gap_vs_ths_points": -3.9300171630684417
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.81987569,
+        "percentile_fraction": 0.7331189710610932,
+        "percentile_points": 73.31189710610933,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.32542485,
+        "max": 2.65352586,
+        "ths_points": 74.402308,
+        "gap_vs_ths_points": -1.0904108938906774
+      }
+    },
+    "600900.SH": {
+      "code": "600900.SH",
+      "name": "长江电力",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 22.88432621,
+        "percentile_fraction": 0.8268259072117593,
+        "percentile_points": 82.68259072117593,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 13.94882945,
+        "max": 30.07797236,
+        "ths_points": 85.57296,
+        "gap_vs_ths_points": -2.8903692788240676
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 3.27181849,
+        "percentile_fraction": 0.8741387230133211,
+        "percentile_points": 87.4138723013321,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 2.27562336,
+        "max": 3.95933348,
+        "ths_points": 88.417148,
+        "gap_vs_ths_points": -1.003275698667892
+      }
+    },
+    "600406.SH": {
+      "code": "600406.SH",
+      "name": "国电南瑞",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 24.07982214,
+        "percentile_fraction": 0.37253100597152045,
+        "percentile_points": 37.25310059715204,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 19.04355277,
+        "max": 51.39757594,
+        "ths_points": 40.024732,
+        "gap_vs_ths_points": -2.7716314028479587
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 3.81781362,
+        "percentile_fraction": 0.4869085898024805,
+        "percentile_points": 48.690858980248045,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 2.49093385,
+        "max": 7.07729641,
+        "ths_points": 37.262984,
+        "gap_vs_ths_points": 11.427874980248042
+      }
+    },
+    "600026.SH": {
+      "code": "600026.SH",
+      "name": "中远海能",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 10.49794306,
+        "percentile_fraction": 0.055131004366812224,
+        "percentile_points": 5.513100436681222,
+        "observations": 1832,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 9.05098619,
+        "max": 3936.84850349,
+        "ths_points": 14.715581,
+        "gap_vs_ths_points": -9.202480563318778
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.80068809,
+        "percentile_fraction": 0.6940744143316491,
+        "percentile_points": 69.4074414331649,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.58876341,
+        "max": 3.17754346,
+        "ths_points": 71.681781,
+        "gap_vs_ths_points": -2.2743395668350956
+      }
+    },
+    "002415.SZ": {
+      "code": "002415.SZ",
+      "name": "海康威视",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 18.52282002,
+        "percentile_fraction": 0.08268259072117592,
+        "percentile_points": 8.268259072117592,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 16.65659776,
+        "max": 50.32223166,
+        "ths_points": 6.100577,
+        "gap_vs_ths_points": 2.167682072117592
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 3.90955635,
+        "percentile_fraction": 0.2958199356913183,
+        "percentile_points": 29.581993569131832,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.07485201,
+        "max": 13.46417599,
+        "ths_points": 24.484749,
+        "gap_vs_ths_points": 5.097244569131831
+      }
+    },
+    "600941.SH": {
+      "code": "600941.SH",
+      "name": "中国移动",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 17.76456252,
+        "percentile_fraction": 0.9576059850374065,
+        "percentile_points": 95.76059850374065,
+        "observations": 1203,
+        "sample_start": "2022-01-05",
+        "sample_end": "2026-12-22",
+        "min": 10.44827696,
+        "max": 18.60483736,
+        "ths_points": 96.589018,
+        "gap_vs_ths_points": -0.8284194962593432
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.62809055,
+        "percentile_fraction": 0.600166251039069,
+        "percentile_points": 60.0166251039069,
+        "observations": 1203,
+        "sample_start": "2022-01-05",
+        "sample_end": "2026-12-22",
+        "min": 0.99457433,
+        "max": 1.88869453,
+        "ths_points": 59.317804,
+        "gap_vs_ths_points": 0.6988211039068943
+      }
+    },
+    "601728.SH": {
+      "code": "601728.SH",
+      "name": "中国电信",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 22.38208244,
+        "percentile_fraction": 0.9644238205723125,
+        "percentile_points": 96.44238205723124,
+        "observations": 1293,
+        "sample_start": "2021-08-20",
+        "sample_end": "2026-12-22",
+        "min": 12.59623476,
+        "max": 24.52009638,
+        "ths_points": 97.368421,
+        "gap_vs_ths_points": -0.9260389427687556
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.38084471,
+        "percentile_fraction": 0.822892498066512,
+        "percentile_points": 82.2892498066512,
+        "observations": 1293,
+        "sample_start": "2021-08-20",
+        "sample_end": "2026-12-22",
+        "min": 0.7802251,
+        "max": 1.73956515,
+        "ths_points": 82.120743,
+        "gap_vs_ths_points": 0.16850680665119455
+      }
+    },
+    "000001.SZ": {
+      "code": "000001.SZ",
+      "name": "平安银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 5.32011373,
+        "percentile_fraction": 0.3853927423059256,
+        "percentile_points": 38.539274230592554,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.61369796,
+        "max": 17.66332833,
+        "ths_points": 35.531739,
+        "gap_vs_ths_points": 3.007535230592552
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.48524871,
+        "percentile_fraction": 0.14193844740468534,
+        "percentile_points": 14.193844740468533,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.41653918,
+        "max": 1.64581596,
+        "ths_points": 12.324815,
+        "gap_vs_ths_points": 1.8690297404685339
+      }
+    },
+    "600000.SH": {
+      "code": "600000.SH",
+      "name": "浦发银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 6.8451636,
+        "percentile_fraction": 0.8745980707395499,
+        "percentile_points": 87.45980707395499,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.74200455,
+        "max": 9.725353,
+        "ths_points": 86.232481,
+        "gap_vs_ths_points": 1.227326073954984
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.46667718,
+        "percentile_fraction": 0.46531924666972896,
+        "percentile_points": 46.5319246669729,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.31171743,
+        "max": 1.01307739,
+        "ths_points": 38.994229,
+        "gap_vs_ths_points": 7.537695666972901
+      }
+    },
+    "600036.SH": {
+      "code": "600036.SH",
+      "name": "招商银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 7.08171483,
+        "percentile_fraction": 0.38952687184198437,
+        "percentile_points": 38.95268718419844,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 4.70197563,
+        "max": 14.52670258,
+        "ths_points": 35.61418,
+        "gap_vs_ths_points": 3.3385071841984413
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.915982,
+        "percentile_fraction": 0.20211299954065226,
+        "percentile_points": 20.211299954065225,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.75120997,
+        "max": 2.19857592,
+        "ths_points": 16.446826,
+        "gap_vs_ths_points": 3.764473954065224
+      }
+    },
+    "600919.SH": {
+      "code": "600919.SH",
+      "name": "江苏银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 6.64381636,
+        "percentile_fraction": 0.9186954524575104,
+        "percentile_points": 91.86954524575104,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.77753061,
+        "max": 8.07868459,
+        "ths_points": 82.605111,
+        "gap_vs_ths_points": 9.264434245751048
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.87334868,
+        "percentile_fraction": 0.934313275149288,
+        "percentile_points": 93.4313275149288,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.56740946,
+        "max": 1.05229197,
+        "ths_points": 83.017312,
+        "gap_vs_ths_points": 10.414015514928792
+      }
+    },
+    "601166.SH": {
+      "code": "601166.SH",
+      "name": "兴业银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 5.55307796,
+        "percentile_fraction": 0.6237942122186495,
+        "percentile_points": 62.37942122186495,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.45203856,
+        "max": 8.64629889,
+        "ths_points": 56.553998,
+        "gap_vs_ths_points": 5.825423221864952
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.48994445,
+        "percentile_fraction": 0.1956821313734497,
+        "percentile_points": 19.56821313734497,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.41911764,
+        "max": 1.08736449,
+        "ths_points": 15.704864,
+        "gap_vs_ths_points": 3.8633491373449687
+      }
+    },
+    "601288.SH": {
+      "code": "601288.SH",
+      "name": "农业银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 8.46637448,
+        "percentile_fraction": 0.9402847955902618,
+        "percentile_points": 94.02847955902618,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.77790948,
+        "max": 10.41811089,
+        "ths_points": 95.053586,
+        "gap_vs_ths_points": -1.0251064409738149
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.89651162,
+        "percentile_fraction": 0.9039963252181902,
+        "percentile_points": 90.39963252181902,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.43556758,
+        "max": 1.145751,
+        "ths_points": 84.830998,
+        "gap_vs_ths_points": 5.568634521819021
+      }
+    },
+    "601328.SH": {
+      "code": "601328.SH",
+      "name": "交通银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 7.67842274,
+        "percentile_fraction": 0.9857602204869086,
+        "percentile_points": 98.57602204869086,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.62738336,
+        "max": 8.20034317,
+        "ths_points": 98.969497,
+        "gap_vs_ths_points": -0.39347495130914467
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.64590472,
+        "percentile_fraction": 0.8089113458888378,
+        "percentile_points": 80.89113458888379,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.40056525,
+        "max": 0.87229701,
+        "ths_points": 70.733718,
+        "gap_vs_ths_points": 10.157416588883791
+      }
+    },
+    "601398.SH": {
+      "code": "601398.SH",
+      "name": "工商银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 8.09647464,
+        "percentile_fraction": 0.9664676159853008,
+        "percentile_points": 96.64676159853009,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.99352375,
+        "max": 9.74454057,
+        "ths_points": 97.485573,
+        "gap_vs_ths_points": -0.8388114014699113
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.77672885,
+        "percentile_fraction": 0.7464400551217272,
+        "percentile_points": 74.64400551217271,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.47357222,
+        "max": 1.35303927,
+        "ths_points": 66.694147,
+        "gap_vs_ths_points": 7.94985851217271
+      }
+    },
+    "601658.SH": {
+      "code": "601658.SH",
+      "name": "邮储银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 7.41197001,
+        "percentile_fraction": 0.7848769050410317,
+        "percentile_points": 78.48769050410317,
+        "observations": 1706,
+        "sample_start": "2019-12-10",
+        "sample_end": "2026-12-22",
+        "min": 4.19180693,
+        "max": 9.16733489,
+        "ths_points": 80.175953,
+        "gap_vs_ths_points": -1.6882624958968364
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.62744477,
+        "percentile_fraction": 0.31770222743259086,
+        "percentile_points": 31.770222743259087,
+        "observations": 1706,
+        "sample_start": "2019-12-10",
+        "sample_end": "2026-12-22",
+        "min": 0.52987493,
+        "max": 1.08973319,
+        "ths_points": 29.73607,
+        "gap_vs_ths_points": 2.034152743259085
+      }
+    },
+    "601939.SH": {
+      "code": "601939.SH",
+      "name": "建设银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 8.507461,
+        "percentile_fraction": 0.9627928341754708,
+        "percentile_points": 96.27928341754708,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 4.12432085,
+        "max": 10.26767067,
+        "ths_points": 97.320692,
+        "gap_vs_ths_points": -1.0414085824529167
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.8234305,
+        "percentile_fraction": 0.7473587505741847,
+        "percentile_points": 74.73587505741847,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.49412769,
+        "max": 1.44260518,
+        "ths_points": 66.158285,
+        "gap_vs_ths_points": 8.577590057418462
+      }
+    },
+    "601988.SH": {
+      "code": "601988.SH",
+      "name": "中国银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 8.69111919,
+        "percentile_fraction": 0.9770326136885622,
+        "percentile_points": 97.70326136885622,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.90578052,
+        "max": 9.62140027,
+        "ths_points": 98.062655,
+        "gap_vs_ths_points": -0.35939363114378864
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.78739694,
+        "percentile_fraction": 0.9301791456132292,
+        "percentile_points": 93.01791456132293,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.43877877,
+        "max": 1.00356935,
+        "ths_points": 84.171476,
+        "gap_vs_ths_points": 8.846438561322927
+      }
+    },
+    "601998.SH": {
+      "code": "601998.SH",
+      "name": "中信银行",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 7.24338571,
+        "percentile_fraction": 0.9476343592099219,
+        "percentile_points": 94.7634359209922,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 3.47425515,
+        "max": 9.3579205,
+        "ths_points": 88.252267,
+        "gap_vs_ths_points": 6.511168920992191
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.69248721,
+        "percentile_fraction": 0.8323380799265043,
+        "percentile_points": 83.23380799265043,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.39265617,
+        "max": 1.09226162,
+        "ths_points": 73.948887,
+        "gap_vs_ths_points": 9.284920992650427
+      }
+    },
+    "600600.SH": {
+      "code": "600600.SH",
+      "name": "青岛啤酒",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 17.83976706,
+        "percentile_fraction": 0.0707395498392283,
+        "percentile_points": 7.07395498392283,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 14.67441903,
+        "max": 78.48294585,
+        "ths_points": 6.389118,
+        "gap_vs_ths_points": 0.6848369839228301
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 2.39928089,
+        "percentile_fraction": 0.07349563619660082,
+        "percentile_points": 7.349563619660082,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 2.07605085,
+        "max": 7.28228522,
+        "ths_points": 7.625721,
+        "gap_vs_ths_points": -0.2761573803399182
+      }
+    },
+    "600887.SH": {
+      "code": "600887.SH",
+      "name": "伊利股份",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 21.61079036,
+        "percentile_fraction": 0.36701883325677537,
+        "percentile_points": 36.701883325677535,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 11.12114883,
+        "max": 42.90866577,
+        "ths_points": 39.40643,
+        "gap_vs_ths_points": -2.704546674322465
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 3.78031736,
+        "percentile_fraction": 0.42351860358291227,
+        "percentile_points": 42.351860358291226,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 2.5673921,
+        "max": 10.34793991,
+        "ths_points": 36.974444,
+        "gap_vs_ths_points": 5.377416358291228
+      }
+    },
+    "603288.SH": {
+      "code": "603288.SH",
+      "name": "海天味业",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 29.42369546,
+        "percentile_fraction": 0.05604042259990813,
+        "percentile_points": 5.604042259990813,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 26.07596996,
+        "max": 114.39951859,
+        "ths_points": 6.512778,
+        "gap_vs_ths_points": -0.9087357400091873
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 5.30813385,
+        "percentile_fraction": 0.06706476802939826,
+        "percentile_points": 6.706476802939826,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 4.51742361,
+        "max": 38.01593683,
+        "ths_points": 5.935697,
+        "gap_vs_ths_points": 0.7707798029398258
+      }
+    },
+    "605499.SH": {
+      "code": "605499.SH",
+      "name": "东鹏饮料",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 18.50661183,
+        "percentile_fraction": 0.06577974870657798,
+        "percentile_points": 6.577974870657798,
+        "observations": 1353,
+        "sample_start": "2021-05-27",
+        "sample_end": "2026-12-22",
+        "min": 15.05857527,
+        "max": 113.96775604,
+        "ths_points": 6.878698,
+        "gap_vs_ths_points": -0.30072312934220236
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 4.78655978,
+        "percentile_fraction": 0.08425720620842572,
+        "percentile_points": 8.425720620842572,
+        "observations": 1353,
+        "sample_start": "2021-05-27",
+        "sample_end": "2026-12-22",
+        "min": 3.97835872,
+        "max": 47.60793068,
+        "ths_points": 9.023669,
+        "gap_vs_ths_points": -0.5979483791574278
+      }
+    },
+    "600377.SH": {
+      "code": "600377.SH",
+      "name": "宁沪高速",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 15.22201474,
+        "percentile_fraction": 0.7909967845659164,
+        "percentile_points": 79.09967845659163,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 9.06337071,
+        "max": 20.75028543,
+        "ths_points": 82.605111,
+        "gap_vs_ths_points": -3.505432543408361
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.586696,
+        "percentile_fraction": 0.38263665594855306,
+        "percentile_points": 38.263665594855304,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.15497688,
+        "max": 2.24468352,
+        "ths_points": 32.893652,
+        "gap_vs_ths_points": 5.370013594855301
+      }
+    },
+    "601899.SH": {
+      "code": "601899.SH",
+      "name": "紫金矿业",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 9.22513179,
+        "percentile_fraction": 0.008268259072117593,
+        "percentile_points": 0.8268259072117593,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 8.54977528,
+        "max": 63.69984945,
+        "ths_points": 0.700742,
+        "gap_vs_ths_points": 0.12608390721175933
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 3.15971738,
+        "percentile_fraction": 0.41846577859439593,
+        "percentile_points": 41.84657785943959,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.84560033,
+        "max": 7.28121513,
+        "ths_points": 44.311624,
+        "gap_vs_ths_points": -2.4650461405604105
+      }
+    },
+    "601600.SH": {
+      "code": "601600.SH",
+      "name": "中国铝业",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 6.73302266,
+        "percentile_fraction": 0.0036747818098300414,
+        "percentile_points": 0.3674781809830041,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 6.47205279,
+        "max": 303.80676767,
+        "ths_points": 0.288541,
+        "gap_vs_ths_points": 0.07893718098300412
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.54756346,
+        "percentile_fraction": 0.4322462103812586,
+        "percentile_points": 43.22462103812586,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.95323742,
+        "max": 3.59484903,
+        "ths_points": 38.128607,
+        "gap_vs_ths_points": 5.096014038125858
+      }
+    },
+    "000807.SZ": {
+      "code": "000807.SZ",
+      "name": "云铝股份",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 5.30068991,
+        "percentile_fraction": 0.00516795865633075,
+        "percentile_points": 0.516795865633075,
+        "observations": 1935,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 5.20136732,
+        "max": 81.57327279,
+        "ths_points": 10.387469,
+        "gap_vs_ths_points": -9.870673134366925
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.67077126,
+        "percentile_fraction": 0.3270555810748737,
+        "percentile_points": 32.70555810748737,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.02563437,
+        "max": 5.07057549,
+        "ths_points": 26.793075,
+        "gap_vs_ths_points": 5.912483107487368
+      }
+    },
+    "600030.SH": {
+      "code": "600030.SH",
+      "name": "中信证券",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 10.38620841,
+        "percentile_fraction": 0.012861736334405145,
+        "percentile_points": 1.2861736334405145,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 9.85387908,
+        "max": 35.94783214,
+        "ths_points": 0.618302,
+        "gap_vs_ths_points": 0.6678716334405145
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.22938584,
+        "percentile_fraction": 0.1267799724391364,
+        "percentile_points": 12.67799724391364,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 1.01506699,
+        "max": 2.459886,
+        "ths_points": 10.67601,
+        "gap_vs_ths_points": 2.001987243913641
+      }
+    },
+    "601211.SH": {
+      "code": "601211.SH",
+      "name": "国泰海通",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 8.65849645,
+        "percentile_fraction": 0.006430868167202572,
+        "percentile_points": 0.6430868167202572,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 8.39441666,
+        "max": 28.32828848,
+        "ths_points": 0.206101,
+        "gap_vs_ths_points": 0.43698581672025727
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.80770327,
+        "percentile_fraction": 0.010105649977032614,
+        "percentile_points": 1.0105649977032614,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.77717646,
+        "max": 2.07603452,
+        "ths_points": 0.824402,
+        "gap_vs_ths_points": 0.1861629977032614
+      }
+    },
+    "600999.SH": {
+      "code": "600999.SH",
+      "name": "招商证券",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 6.39667255,
+        "percentile_fraction": 0.002756086357372531,
+        "percentile_points": 0.2756086357372531,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 6.32126973,
+        "max": 28.76162831,
+        "ths_points": 0.206101,
+        "gap_vs_ths_points": 0.06950763573725308
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.01161396,
+        "percentile_fraction": 0.002756086357372531,
+        "percentile_points": 0.2756086357372531,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.99968924,
+        "max": 2.68704399,
+        "ths_points": 0.206101,
+        "gap_vs_ths_points": 0.06950763573725308
+      }
+    },
+    "601881.SH": {
+      "code": "601881.SH",
+      "name": "中国银河",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 9.5897508,
+        "percentile_fraction": 0.07028020211299954,
+        "percentile_points": 7.028020211299954,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 8.43385952,
+        "max": 51.98010562,
+        "ths_points": 5.56941,
+        "gap_vs_ths_points": 1.4586102112999537
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.96528141,
+        "percentile_fraction": 0.00964630225080386,
+        "percentile_points": 0.964630225080386,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.90051233,
+        "max": 2.32480989,
+        "ths_points": 0.831255,
+        "gap_vs_ths_points": 0.13337522508038602
+      }
+    },
+    "600018.SH": {
+      "code": "600018.SH",
+      "name": "上港集团",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 9.00788808,
+        "percentile_fraction": 0.3706936150666054,
+        "percentile_points": 37.06936150666054,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 6.48578424,
+        "max": 22.53222099,
+        "ths_points": 34.583677,
+        "gap_vs_ths_points": 2.48568450666054
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 0.92415822,
+        "percentile_fraction": 0.11621497473587505,
+        "percentile_points": 11.621497473587505,
+        "observations": 2177,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-22",
+        "min": 0.74939375,
+        "max": 2.59492806,
+        "ths_points": 10.140148,
+        "gap_vs_ths_points": 1.481349473587505
+      }
+    },
+    "601298.SH": {
+      "code": "601298.SH",
+      "name": "青岛港",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 13.39121696,
+        "percentile_fraction": 0.9276418532014575,
+        "percentile_points": 92.76418532014576,
+        "observations": 1921,
+        "sample_start": "2019-01-21",
+        "sample_end": "2026-12-22",
+        "min": 7.89988122,
+        "max": 19.99631677,
+        "ths_points": 93.072917,
+        "gap_vs_ths_points": -0.30873167985424743
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 1.47161557,
+        "percentile_fraction": 0.8677771993753254,
+        "percentile_points": 86.77771993753254,
+        "observations": 1921,
+        "sample_start": "2019-01-21",
+        "sample_end": "2026-12-22",
+        "min": 0.93559758,
+        "max": 2.40089144,
+        "ths_points": 86.822917,
+        "gap_vs_ths_points": -0.0451970624674658
+      }
+    }
+  }
+}

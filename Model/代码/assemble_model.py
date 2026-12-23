@@ -64,7 +64,7 @@ def build_stock(code, name, sector, meta, notice_row, cache, data, exceptions, g
                  cycle_reason=meta['cycle_reason'], moat_scores=list(meta['moat_scores']),
                  cycle_input=list(meta['cycle_input']),
                  price=None, shares=None, pe=None, pb=None, div_yield=None,
-                 pe_em_pct=None, pb_em_pct=None, overlap_n=0, overlap_pe=None, overlap_pb=None,
+                 pe_em_pct=None, pb_em_pct=None, em_pe=None, em_pb=None,
                  q3em=None, q3diff=None, adjem=None, adjdiff=None, assets_em=None, assets_diff=None,
                  valuation_review_url=notice_row['来源'])
     for table, values in (
