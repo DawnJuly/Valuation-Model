@@ -14,6 +14,25 @@ from diagnostics import attach_inputs as attach_diagnostic_inputs, build as buil
 VERSION = '2026-12-21.1'
 PROFILES = Path(__file__).resolve().parent.parent / '数据/行业估值方法.json'
 YEARS = 5
+MOAT_KEYS = ('intangible', 'switching', 'network', 'cost')
+
+
+def apply_moat_factors(stock, entry, verified_codes, generic_multiplier):
+    """按年报证据口径写入四维护城河因子，与工作簿的收缩规则一致。
+
+    有公司分项证据时使用原始分；没有证据的维度先向 50 中性分收缩，避免
+    把尚未核实的护城河直接计入高分。entry 为同一年报证据中的单家公司记录。
+    """
+    supported = bool(entry and entry.get('supported'))
+    dimension = entry.get('dimension') if supported else None
+    raw = stock['moat_scores']
+    for index, _key in enumerate(MOAT_KEYS):
+        value = raw[index]
+        company_evidence = stock['code'] in verified_codes
+        dimension_evidence = supported and dimension == index
+        if generic_multiplier and not (company_evidence or dimension_evidence):
+            value = 50 + generic_multiplier * (value - 50)
+        stock[f'factor{9 + index}'] = value
 
 
 def attach_insurance_ev(data, ev=None):
@@ -211,15 +230,14 @@ def main():
     from audit import cash_quality, refresh_leaders
     data['audit_revision']=True
     evidence=json.loads(PROFILES.with_name('公司护城河年报证据.json').read_text(encoding='utf8'))
+    generic_multiplier=data.get('review_policy',{}).get('generic_moat_multiplier')
+    verified_codes=data.get('company_evidence',{})
     for stock in data['stocks']:
         entry=evidence.get(stock['code'])
-        if not entry:
-            continue
-        stock['moat_report']=entry
-        stock['moat_evidence_type']='公司年报分项证据'
-        if entry['supported']:
-            dimension=entry['dimension']
-            stock[f'factor{9+dimension}']=stock['moat_scores'][dimension]
+        if entry:
+            stock['moat_report']=entry
+            stock['moat_evidence_type']='公司年报分项证据'
+        apply_moat_factors(stock, entry, verified_codes, generic_multiplier)
     prepare(data,args.cache)
     cash_quality(data,args.cache)
     refresh_leaders(data)

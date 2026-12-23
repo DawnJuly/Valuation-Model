@@ -916,5 +916,60 @@ class HistoricalValuationScoreTest(unittest.TestCase):
         self.assertEqual(checked, 50)
 
 
+    def test_official_sample_start_column_matches_snapshot(self):
+        # 行业排名页的样本起点必须索引计算底稿里真实存放日期的列，不能落到空列。
+        ws, view = self.workbook['行业排名'], self.formulas['行业排名']
+        headers = [cell.value for cell in ws[7]]
+        col = headers.index('同花顺官方样本起点') + 1
+        self.assertEqual(get_column_letter(col), 'AQ')
+        rank = self.workbook['计算底稿']
+        rank_headers = [cell.value for cell in rank[7]]
+        source_col = get_column_letter(rank_headers.index('同花顺PE/PB样本起始日') + 1)
+        self.assertEqual(source_col, 'AK')
+        by_code = {s['code']: s for s in self.model['stocks']}
+        checked = 0
+        for row in range(8, ws.max_row + 1):
+            code = ws.cell(row, 3).value
+            if code not in by_code:
+                continue
+            checked += 1
+            self.assertEqual(ws.cell(row, col).value, by_code[code]['pe_start'])
+            formula = view.cell(row, col).value or ''
+            self.assertIn(f"INDEX('计算底稿'!${source_col}$", formula)
+            self.assertNotIn("INDEX('计算底稿'!$A$", formula)
+        self.assertEqual(checked, 50)
+
+class MoatFactorReproducibilityTest(unittest.TestCase):
+    """护城河原始分、分项证据与通用收缩必须能由 Python 流水线重现。"""
+
+    def test_generic_shrink_and_supported_dimension_rules(self):
+        stock = {'code': 'TEST.SH', 'moat_scores': [90.0, 80.0, 70.0, 60.0]}
+        # 没有年报证据的维度向 50 分收缩；有分项证据的维度保留原始分。
+        industry_valuation.apply_moat_factors(stock, {'supported': True, 'dimension': 1}, {}, .5)
+        self.assertEqual([stock[f'factor{i}'] for i in range(9, 13)], [70.0, 80.0, 60.0, 55.0])
+        stock = {'code': 'TEST.SH', 'moat_scores': [90.0, 80.0, 70.0, 60.0]}
+        industry_valuation.apply_moat_factors(stock, {'supported': False, 'dimension': 1}, {}, .5)
+        self.assertEqual([stock[f'factor{i}'] for i in range(9, 13)], [70.0, 65.0, 60.0, 55.0])
+        # 有公司整体证据时四维均为原始分。
+        stock = {'code': 'TEST.SH', 'moat_scores': [90.0, 80.0, 70.0, 60.0]}
+        industry_valuation.apply_moat_factors(stock, None, {'TEST.SH'}, .5)
+        self.assertEqual([stock[f'factor{i}'] for i in range(9, 13)], [90.0, 80.0, 70.0, 60.0])
+
+    def test_all_fifty_stored_moat_scores_reproduce_from_raw_scores(self):
+        data = load()
+        evidence = json.loads((PACKAGE / '数据/公司护城河年报证据.json').read_text(encoding='utf-8'))
+        multiplier = data['review_policy']['generic_moat_multiplier']
+        shrunk = 0
+        for stock in data['stocks']:
+            expected = [stock[f'factor{i}'] for i in range(9, 13)]
+            rebuilt = {k: copy.deepcopy(stock[k]) for k in ('code', 'moat_scores')}
+            industry_valuation.apply_moat_factors(rebuilt, evidence.get(stock['code']), data['company_evidence'], multiplier)
+            actual = [rebuilt[f'factor{i}'] for i in range(9, 13)]
+            for old, new, raw in zip(expected, actual, stock['moat_scores']):
+                self.assertAlmostEqual(old, new, places=10, msg=stock['name'])
+                if not math.isclose(new, raw): shrunk += 1
+        self.assertGreater(shrunk, 0, '通用向50收缩应实际参与评分')
+
+
 if __name__ == '__main__':
     unittest.main()

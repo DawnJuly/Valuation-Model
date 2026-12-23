@@ -607,7 +607,7 @@ const rankCols=[
  ...factorColumns,
  ...extraLabels.map((x,i)=>['extra'+i,x,126,'wide']),
 ];
-const historyKeys=['first','histn','pe_n','pb_n','pe25','pe75','pb25','pb75','early_n'];
+const historyKeys=['first','pe_start','histn','pe_n','pb_n','pe25','pe75','pb25','pb75','early_n'];
 rankCols.push(...historyKeys.map(k=>metrics.find(m=>m[0]===k)));
 rankCols.push(['price_status','估值状态',98],['full_rank','全样本名次',100,'integer'],['selection_reason','名额核对',113],
   ['score_base','基础分',82,'num'],['bonus','十年加分',82,'num'],['penalty','风险扣分',82,'num'],['risk_note','扣分依据',230],['ah_bonus','A/H相对价值加分',120,'num'],
@@ -1013,7 +1013,7 @@ box(rank,8,1+rk.indexOf("extra0"),stocks.length,extras).formulas=stocks.map((s,i
 }));
 box(rank,8,1+rk.indexOf("first"),stocks.length,historyKeys.length).formulas=stocks.map((s,i)=>historyKeys.map(k=>{
  const v=source("财务指标",mk,k,i+8);
- return k==="first"?'='+v:'=IF(ISNUMBER('+v+'),'+v+',"")';
+ return (k==="first"||k==="pe_start")?'='+v:'=IF(ISNUMBER('+v+'),'+v+',"")';
 }));
 rbox(rank,7,1+rk.indexOf("extra0"),1,extras).formulas=[extraLabels.map((_,i)=>"='权重'!B"+(extraStart+i))];
 box(rank,rowsStart,1+rk.indexOf('price_status'),stocks.length,3).formulas=stocks.map((_,i)=>{
