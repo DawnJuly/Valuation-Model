@@ -1,7 +1,9 @@
-"""把同花顺官方估值走势分位接入模型，并用东方财富日度口径作独立辅助核验。
+"""把同花顺官方估值走势分位接入评分，并用东方财富日度口径作独立辅助核验。
 
 主分位 pe_pos、pb_pos 只来自 Model/数据/同花顺估值分位.json 的官方 quantile。
-东方财富结果只写入 pe_em_pct、pb_em_pct 及核对字段，不参与评分，不替换主分位。
+历史估值位置因子以 100×(1−官方分位) 计分，PE、PB 均适用时等权平均。
+TTM 盈利或 PE 不适用时只用 PB；两项都不适用时留空，不按 0 分处理。
+东方财富结果只写入 pe_em_pct、pb_em_pct 及核对字段，不计入历史估值位置因子，不替换主分位。
 本地回算的 pe25/pe75/pb25/pb75 是相对估值倍数锚，不是主分位。
 """
 from __future__ import annotations
@@ -19,6 +21,32 @@ def _read(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
 
 
+HISTORY_WEIGHT = 6
+VALUATION_WEIGHT = 10
+
+
+def valuation_position(stock):
+    """返回历史估值位置得分（0–100）和实际计分口径。
+
+    每项有效分位贡献 100×(1−分位)：分位越低，当前相对自身历史越便宜，得分越高。
+    PE TTM 仅在 TTM 归母净利润为正、PE 为正且官方分位有效时适用；PB 独立判断。
+    有有效项时等权平均，只有 PB 时只用 PB；没有有效项返回 (None, None)。
+    """
+    parts = {}
+    parent, pe, pe_pos = stock.get("parent"), stock.get("pe"), stock.get("pe_pos")
+    if (parent is not None and math.isfinite(parent) and parent > 0
+            and pe is not None and math.isfinite(pe) and pe > 0
+            and pe_pos is not None and math.isfinite(pe_pos) and 0 <= pe_pos <= 1):
+        parts["PE"] = 100 * (1 - pe_pos)
+    pb, pb_pos = stock.get("pb"), stock.get("pb_pos")
+    if (pb is not None and math.isfinite(pb) and pb > 0
+            and pb_pos is not None and math.isfinite(pb_pos) and 0 <= pb_pos <= 1):
+        parts["PB"] = 100 * (1 - pb_pos)
+    if not parts:
+        return None, None
+    return sum(parts.values()) / len(parts), "+".join(parts)
+
+
 def apply_percentiles(data, official_path=OFFICIAL, auxiliary_path=AUXILIARY):
     official = _read(official_path)
     auxiliary = _read(auxiliary_path)
@@ -34,7 +62,7 @@ def apply_percentiles(data, official_path=OFFICIAL, auxiliary_path=AUXILIARY):
         'auxiliary': {k: auxiliary[k] for k in ('schema', 'asof', 'purpose', 'source', 'definition', 'coverage')},
         'primary_fields': ['pe_pos', 'pb_pos'],
         'auxiliary_fields': ['pe_em_pct', 'pb_em_pct'],
-        'score_effect': '主分位只来自同花顺；东方财富分位和本地月线倍数锚不替代官方分位。',
+        'score_effect': '官方分位计入历史估值位置因子。PE、PB均适用时各占一半，得分=100×[1−(PE分位+PB分位)/2]；TTM归母净利润或PE为负等使PE不适用时只用PB，得分=100×(1−PB分位)。无有效项时留空。东方财富分位与本地月线倍数锚不替代官方分位，也不直接计分。',
     }
     for stock in data['stocks']:
         code = stock['code']
@@ -71,5 +99,5 @@ def apply_percentiles(data, official_path=OFFICIAL, auxiliary_path=AUXILIARY):
         stock['em_primary_pe_gap_pp'] = (stock['pe_em_pct'] - stock['pe_pos']) * 100
         stock['em_primary_pb_gap_pp'] = (stock['pb_em_pct'] - stock['pb_pos']) * 100
         stock['em_vs_model_pe'] = abs(stock['pe'] - stock['em_pe']) / abs(stock['pe'])
-        stock['em_vs_model_pb'] = abs(stock['pb'] - stock['em_pb']) / abs(stock['pb'])
+        stock['factor5'], stock['factor5_basis'] = valuation_position(stock)
     return official

@@ -308,7 +308,7 @@ class LeaderVerificationTest(unittest.TestCase):
             optional = [r for r in rows if r[0] == '扩展因子']
             self.assertEqual(len(optional), 1)
             self.assertEqual(optional[0][1], 0)
-            self.assertEqual(len(rows), 13, rows)
+            self.assertEqual(len(rows), 14, rows)
             self.assertEqual(sum(r[1] for r in rows), 100)
             self.assertEqual(sum(r[1] for r in rows if r[1] > 0), 100)
             finance = book['财务指标']
@@ -734,7 +734,7 @@ class OfficialValuationPercentileTest(unittest.TestCase):
             official['stocks'][code][metric]['quantile_fraction'] = 0.777
             auxiliary['stocks'][code][metric]['percentile_fraction'] = 0.111
             auxiliary['stocks'][code][metric]['percentile_points'] = 11.1
-        mini = {'asof': self.model['asof'], 'stocks': [{'code': code, 'name': '招商证券', 'pe': 1.0, 'pb': 1.0}]}
+        mini = {'asof': self.model['asof'], 'stocks': [{'code': code, 'name': '招商证券', 'parent': 100.0, 'pe': 1.0, 'pb': 1.0}]}
         with TemporaryDirectory() as folder:
             op, ap = Path(folder) / 'official.json', Path(folder) / 'aux.json'
             op.write_text(json.dumps(official, ensure_ascii=False), encoding='utf-8')
@@ -745,6 +745,9 @@ class OfficialValuationPercentileTest(unittest.TestCase):
                 self.assertEqual(stock[metric + '_pos'], 0.777)
                 self.assertEqual(stock[metric + '_points'], 77.7)
                 self.assertEqual(stock[metric + '_em_pct'], 0.111)
+            # 得分只读同花顺官方分位；东财辅助值即使更低，也不会替代主分位。
+            self.assertAlmostEqual(stock['factor5'], 100 * (1 - .777))
+            self.assertEqual(stock['factor5_basis'], 'PE+PB')
             official['asof'] = '2026-12-21'
             op.write_text(json.dumps(official, ensure_ascii=False), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, '交易日或公司范围'):
@@ -790,6 +793,128 @@ class OfficialValuationPercentileTest(unittest.TestCase):
                             self.assertFalse(any(term in cell.value for term in old), (sheet.title, cell.coordinate, cell.value[:100]))
         finally:
             book.close()
+
+class HistoricalValuationScoreTest(unittest.TestCase):
+    """同花顺官方分位确实进入综合评分，而不是只展示在报告里。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.model = load()
+        cls.workbook = load_workbook(WORKBOOK, data_only=True)
+        cls.formulas = load_workbook(WORKBOOK, data_only=False)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.workbook.close()
+        cls.formulas.close()
+
+    def test_weights_and_factor_order(self):
+        data = self.model
+        self.assertEqual(data['factor_ids'], list(range(13)))
+        weights = {row[0]: row[1] for row in data['factors']}
+        self.assertEqual(weights['历史估值位置'], 6)
+        self.assertEqual(weights['模型估值余量'], 10)
+        self.assertEqual(sum(weights.values()), 100)
+        self.assertEqual(len(weights), 13)
+
+    def test_position_score_pe_pb_equal_weight_and_pb_only_fallback(self):
+        score = valuation_percentiles.valuation_position
+        # PE、PB 各计 100×(1−分位)，再等权平均；辅助字段即使存在也不读取。
+        both = {'parent': 100.0, 'pe': 10.0, 'pe_pos': .20, 'pb': 2.0, 'pb_pos': .80,
+                'pe_em_pct': .99, 'pb_em_pct': .99}
+        self.assertEqual(score(both), (50.0, 'PE+PB'))
+        got, basis = score(both)
+        self.assertAlmostEqual(got, 50.0)
+        self.assertEqual(basis, 'PE+PB')
+        for bad in ({'parent': -.1}, {'parent': 0.0}, {'pe': -.1}, {'pe': 0.0}, {'pe_pos': None}, {'pe_pos': 1.01}, {'pe_pos': float('nan')}):
+            case = {'parent': 100.0, 'pe': 10.0, 'pe_pos': .20, 'pb': 2.0, 'pb_pos': .80, **bad}
+            got, basis = score(case)
+            self.assertAlmostEqual(got, 20.0, msg=bad)
+            self.assertEqual(basis, 'PB', bad)
+        # PB 不适用只回退到 PE；两项都不适用必须留空，不能按 0 分压低评分。
+        for bad in ({'pb': 0.0}, {'pb': -.1}, {'pb_pos': None}, {'pb_pos': -.1}, {'pb_pos': float('nan')}):
+            case = {'parent': 100.0, 'pe': 10.0, 'pe_pos': .20, 'pb': 2.0, 'pb_pos': .80, **bad}
+            got, basis = score(case)
+            self.assertAlmostEqual(got, 80.0, msg=bad)
+            self.assertEqual(basis, 'PE', bad)
+        self.assertEqual(score({'parent': -.1, 'pe': 10.0, 'pe_pos': .2, 'pb': -.1, 'pb_pos': .8}), (None, None))
+        self.assertEqual(score({}), (None, None))
+
+    def test_all_fifty_scores_use_weighted_official_position(self):
+        data = self.model
+        ids = data['factor_ids']
+        weights = [f[1] for f in data['factors']]
+        for stock in data['stocks']:
+            expected_factor, basis = valuation_percentiles.valuation_position(stock)
+            self.assertEqual(basis, 'PE+PB')
+            self.assertAlmostEqual(stock['factor5'], 100 * (1 - (stock['pe_pos'] + stock['pb_pos']) / 2), places=10)
+            self.assertAlmostEqual(stock['factor5'], expected_factor, places=10)
+            self.assertEqual(stock['factor5_basis'], basis)
+            values = [stock['factor' + str(fid)] for fid in ids]
+            self.assertTrue(all(v is not None for v in values))
+            present = sum(weights)
+            self.assertEqual(stock['weight_present'], present)
+            self.assertEqual(present, 100)
+            base = sum(v * w for v, w in zip(values, weights)) / present
+            expected = min(100.0, max(0.0, base + stock.get('bonus', 0) + stock.get('ah_bonus', 0) + stock.get('leader_bonus', 0) + stock.get('buyback_bonus', 0) - stock.get('penalty', 0)))
+            self.assertAlmostEqual(stock['score'], expected, places=9, msg=stock['name'])
+        # 招商证券的官方分位为 0.206101 点：历史估值位置接近满分。
+        zhaoshang = next(s for s in data['stocks'] if s['code'] == '600999.SH')
+        self.assertAlmostEqual(zhaoshang['factor5'], 100 * (1 - .00206101), places=9)
+        self.assertGreater(zhaoshang['score'], 66.0)
+
+    def test_workbook_weight_total_factor_formula_and_cached_results(self):
+        book, formulas = self.workbook, self.formulas
+        self.assertEqual(len(book.sheetnames), 19)
+        self.assertEqual(book['权重']['C29'].value, 100)
+        self.assertEqual(formulas['权重']['C29'].value, '=SUM(C8:C21)')
+        rows = [(book['权重'].cell(r, 2).value, book['权重'].cell(r, 3).value) for r in range(8, 22)]
+        self.assertIn(('历史估值位置', 6), rows)
+        self.assertIn(('模型估值余量', 10), rows)
+        self.assertEqual(sum(w for _, w in rows), 100)
+        self.assertEqual(book['权重']['B13'].value, '历史估值位置')
+        self.assertEqual(book['权重']['C14'].value, 10)
+        ws, view = book['行业排名'], formulas['行业排名']
+        headers = [c.value for c in ws[7]]
+        hist_col, score_col = headers.index('历史估值位置') + 1, headers.index('得分 /100') + 1
+        by_name = {s['code']: s for s in self.model['stocks']}
+        checked = 0
+        for row in range(8, ws.max_row + 1):
+            code = ws.cell(row, 3).value
+            if code not in by_name: continue
+            checked += 1
+            stock = by_name[code]
+            self.assertAlmostEqual(ws.cell(row, hist_col).value, stock['factor5'], places=9)
+            self.assertAlmostEqual(ws.cell(row, score_col).value, stock['score'], places=8)
+            self.assertAlmostEqual(ws.cell(row, hist_col).value, 100 * (1 - (stock['pe_pos'] + stock['pb_pos']) / 2), places=9)
+            self.assertIn('INDEX(', str(view.cell(row, hist_col).value))
+        self.assertEqual(checked, 50)
+        # 计算底稿的公式直接读 TTM 归母利润、PE/PB 与同花顺官方分位两列，不读取东财辅助列。
+        ws, view = book['计算底稿'], formulas['计算底稿']
+        headers = [c.value for c in ws[7]]
+        hist_col = headers.index('历史估值位置') + 1
+        fin = book['财务指标']
+        fin_headers = {c.value: get_column_letter(c.column) for c in fin[7] if isinstance(c.value, str)}
+        parent_col = fin_headers['归母利润 TTM 亿元']; pe_col = fin_headers['市盈率 TTM']
+        pb_col = fin_headers['市净率 PB']; pe_pos_col = fin_headers['PE TTM历史分位 同花顺官方']; pb_pos_col = fin_headers['PB历史分位 同花顺官方']
+        checked = 0
+        for row in range(8, ws.max_row + 1):
+            code = ws.cell(row, 3).value
+            if code not in by_name: continue
+            checked += 1
+            stock = by_name[code]
+            cached = ws.cell(row, hist_col).value
+            self.assertAlmostEqual(cached, stock['factor5'], places=9)
+            self.assertAlmostEqual(cached, 100 * (1 - (stock['pe_pos'] + stock['pb_pos']) / 2), places=9)
+            formula = view.cell(row, hist_col).value
+            self.assertIsInstance(formula, str)
+            fin_row = next(r for r in range(8, fin.max_row + 1) if fin.cell(r, 3).value == code)
+            for letter in (parent_col, pe_col, pb_col, pe_pos_col, pb_pos_col):
+                self.assertIn(f"'财务指标'!{letter}{fin_row}", formula, (stock['name'], letter))
+            self.assertIn(f"100*(1-'财务指标'!{pe_pos_col}{fin_row})", formula)
+            self.assertIn(f"100*(1-'财务指标'!{pb_pos_col}{fin_row})", formula)
+        self.assertEqual(checked, 50)
+
 
 if __name__ == '__main__':
     unittest.main()

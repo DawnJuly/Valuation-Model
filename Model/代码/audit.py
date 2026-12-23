@@ -156,6 +156,7 @@ def audit(data,cache):
     from base import AuditContext
     from refresh_prices import ago, update_prices_and_scores
     from valuation_engines import prepare
+    from valuation_percentiles import valuation_position
     stocks=data['stocks']
     assert len(stocks)==len({s['code'] for s in stocks})
     assert sum(x[1] for x in data['factors'])==100
@@ -172,6 +173,7 @@ def audit(data,cache):
         else:
             assert s['fair_plo']<=s['val_central_final']<=s['fair_phi']
         assert not s['history_applied']
+        assert valuation_position(s) == (s.get('factor5'), s.get('factor5_basis')), s['code']
         assert s['eligibility_score']==s['score']
         assert not s['selected'] or s['score']>=data['selection']['min_score']
         dist=data['dividends_ths'][s['code']]

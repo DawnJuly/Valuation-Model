@@ -178,7 +178,7 @@ weightInputs.setNumberFormat(format.integer);
 rule(weightInputs,"whole",0,1000000);
 editable(weights,extraStart,1,extras,1);
 put(weights,29,1,"权重合计");
-box(weights,29,2,1,1).formulas=[["=SUM(C8:C20)"]];
+box(weights,29,2,1,1).formulas=[["=SUM(C"+rowsStart+":C"+(extraStart+extras-1)+")"]];
 put(weights,29,3,"加权得分＝有数值的因子得分×相应权重之和 ÷ 对应权重之和。0分为有效数据。");
 put(weights,30,1,"大组入选比例");
 put(weights,30,2,selection.ratio);
@@ -576,7 +576,7 @@ const financeExtra=extraLabels.map((name,i)=>['extra'+i,name,121,'wide']);
 const displayMetrics=[...metrics,...financeExtra];
 const mk=metrics.map(x=>x[0]);
 const inputs=page("财务指标","公司行情、财报和历史分位",[
-  "同花顺为主，TTM 截至 "+stocks[0].period+"。PE TTM、PB历史分位直接取同花顺F10官方估值走势的quantile，原值0–100百分位点除以100记为比例；东财日度分位仅作辅助核验，不参与评分。本地月度回算只用于历史倍数锚P25/P75和交叉核验，其样本起点及月数与官方日度样本不同。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。仅少数公司使用的行业专用参数（保险偿付能力、新业务价值、会计更正等）已隐藏，并在行末「专项备注」按公司汇总；扩展因子默认权重 0、数值为空，对应列已隐藏；取消隐藏可查看和编辑原列。空白为不适用、亏损或未披露。",
+  "同花顺为主，TTM 截至 "+stocks[0].period+"。PE TTM、PB历史分位直接取同花顺F10官方估值走势的quantile，原值0–100百分位点除以100记为比例。官方分位驱动历史估值位置因子：每项有效指标计100×(1−分位)，PE、PB均适用时各占一半；TTM归母净利润为正且PE为正时PE适用，PE不适用时只用PB，两项均不适用时留空，不按0分。东财日度分位仅作辅助核验，不替代官方分位，也不计入该因子。本地月度回算只用于历史倍数锚P25/P75和交叉核验，其样本起点及月数与官方日度样本不同。现金归母比例只用于合并现金流估算。分红覆盖按当前股本折算，仅供核查。仅少数公司使用的行业专用参数（保险偿付能力、新业务价值、会计更正等）已隐藏，并在行末「专项备注」按公司汇总；扩展因子默认权重 0、数值为空，对应列已隐藏；取消隐藏可查看和编辑原列。空白为不适用、亏损或未披露。",
   "本表为 "+closingDate+" 生成时快照；除蓝底扩展因子外，改写表内指标不会重算其他得分。计算底稿的扣非盈利韧性及部分现金转化／财务缓冲得分为预计算值，须更新源数据并重跑 build_workbook.mjs。"
 ],displayMetrics,last,{freeze:3});
 sectionBands(inputs,[...financeSections.map(([name,keys])=>[name,keys.length]),["其他财务、行情与历史指标",restMetrics.length],["扩展因子输入",extras]]);
@@ -990,6 +990,15 @@ rbox(rank,rowsStart,1+rk.indexOf("factor6"),stocks.length,2).formulas=stocks.map
   const score=policy&&s.valuation_review_hold?'MIN(50,'+smooth+')':smooth;
   return ['=IFERROR(IF(ISNUMBER('+margin+'),'+score+',"") ,"")',
           '=IFERROR(50+200*('+bounded(q)+'+'+bounded(ytd)+')/COUNT('+q+','+ytd+'),"")'];
+});
+rbox(rank,rowsStart,1+rk.indexOf("factor5"),stocks.length,1).formulas=stocks.map((_,i)=>{
+  const row=rowsStart+i;
+  const read=k=>source('财务指标',mk,k,row);
+  const parent=read('parent'), pe=read('pe'), pb=read('pb'), pePos=read('pe_pos'), pbPos=read('pb_pos');
+  const peValid='AND(ISNUMBER('+parent+'),'+parent+'>0,ISNUMBER('+pe+'),'+pe+'>0,ISNUMBER('+pePos+'),'+pePos+'>=0,'+pePos+'<=1)';
+  const pbValid='AND(ISNUMBER('+pb+'),'+pb+'>0,ISNUMBER('+pbPos+'),'+pbPos+'>=0,'+pbPos+'<=1)';
+  const formula='=IF(OR('+peValid+','+pbValid+'),(IF('+peValid+',100*(1-'+pePos+'),0)+IF('+pbValid+',100*(1-'+pbPos+'),0))/(IF('+peValid+',1,0)+IF('+pbValid+',1,0)),"")';
+  return [formula];
 });
 rbox(rank,rowsStart,1+rk.indexOf("factor8"),stocks.length,5).formulas=stocks.map((s,i)=>{
   return ['cycle','intangible','switching','network','cost'].map(key=>{

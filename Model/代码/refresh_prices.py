@@ -6,6 +6,7 @@ from audit import dividend_check,refresh_leaders
 from cross_listing import DEFAULT_AH_POLICY, bonus as ah_bonus, current_spreads, tier as ah_tier
 from industry_valuation import run_cases
 from diagnostics import company_notes as diagnostic_notes
+from valuation_percentiles import valuation_position
 from valuation_engines import nonoperating_per_share
 import statistics
 from collections import defaultdict
@@ -359,6 +360,7 @@ def update_prices_and_scores(d, eligibility_date):
       if policy and s.get('valuation_review_hold') and s['factor6'] is not None:
        s['factor6']=min(50,s['factor6'])
       s['factor4']=clip((s['div_yield']-.025)/(.08-.025)*100) if s.get('div_yield') is not None else None
+      s['factor5'], s['factor5_basis'] = valuation_position(s)
       if d.get('suppress_leader_bonus'):
        s['leader_bonus']=0.0
       valid=[(s[f'factor{i}'],f[1]) for i,f in zip(factor_ids,d['factors']) if s.get(f'factor{i}') is not None]

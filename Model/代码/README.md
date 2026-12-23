@@ -14,7 +14,7 @@
 | [financials.py](financials.py)、[infrastructure.py](infrastructure.py)、[materials.py](materials.py)、[manufacturing.py](manufacturing.py)、[consumer.py](consumer.py)、[specialized.py](specialized.py) | 按金融、基础设施、材料、制造、消费等商业模式定义行业规则 |
 | [base.py](base.py)、[common.py](common.py) | 共享行业接口、数学和财务辅助函数 |
 | [history.py](history.py)、[refresh_prices.py](refresh_prices.py) | 读取财报历史、按披露时点回算、更新收盘、风险扣分与研究池排序；本地月线回算用于历史倍数锚P25/P75和核对 |
-| [valuation_percentiles.py](valuation_percentiles.py) | 校验同花顺官方分位快照并写入PE/PB主分位、样本起止及有效日数；东方财富分位仅写入辅助字段，不复算或替代主分位 |
+| [valuation_percentiles.py](valuation_percentiles.py) | 校验同花顺官方分位快照并写入PE/PB主分位、样本起止及有效日数；按官方分位计算历史估值位置因子（6分、PE/PB等权，PE不适用仅PB，均不适用留空）。东方财富分位仅写入辅助字段，不计分、不复算或替代主分位 |
 | [screen_latest.py](screen_latest.py) | 按指定日期更新收盘、实际派息率及总市值，重新计算 TTM 毛利率、每股经营现金流并输出筛选原因。银行、保险、证券毛利率留空。 |
 | [cross_listing.py](cross_listing.py) | A/H 同日行情比较及历史对照（可用 `--fetch --codes A股代码` 单独补采指定配对） |
 | [diagnostics.py](diagnostics.py)、[highway_valuation.py](highway_valuation.py) | 在原模型内做反向DCF、12家银行DDM、按NBV增速与利润率给险企P/EV分层，并逐路贴现宁沪收费权；输出结构化诊断和表格数据。反向折现求解、DDM和逐路不回写主估值；NBV分层用于四家集团险企主估值。审计规则及表达式见[模型说明](../说明/模型说明.md) |
