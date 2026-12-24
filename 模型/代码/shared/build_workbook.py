@@ -210,7 +210,7 @@ def _add_valuations(wb, data):
             stock.get('val_note') or '—',
         ))
     formats = [None, None, None, '0.00', '0.00', '0.00', '0.00', '0.0%', None,
-               '0.0', '0.0%', '0.00', '0.0%', '0.0%', '0.0%', '0.0%', '#,##0.0', None]
+               '0.0', '0.00%', '0.00', '0.00%', '0.0%', '0.0%', '0.0%', '#,##0.0', None]
     align = {2: 'center'}
     align.update({i: 'right' for i in range(4, 18) if i != 9})
     _data_sheet(
