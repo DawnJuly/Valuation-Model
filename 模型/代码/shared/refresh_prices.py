@@ -14,7 +14,7 @@ for _path in (SHARED, CODE):
 from audit import dividend_check,refresh_leaders
 from cross_listing import DEFAULT_AH_POLICY, bonus as ah_bonus, current_spreads, tier as ah_tier
 from industry_valuation import run_cases
-from diagnostics import company_notes as diagnostic_notes
+from diagnostics import company_notes as diagnostic_notes, replace_company_note
 from valuation_percentiles import valuation_position
 from valuation_engines import nonoperating_per_share
 import statistics
@@ -124,16 +124,23 @@ def capital_adjustments(events, asof, shares=None, central=None):
         '质押': ([.5, 2, 5], [.5, 1, 2, 4]),
         '司法拍卖': ([1, 5], [2, 4, 6]),
     }
+
+    def eligible(event):
+        disclosed = date.fromisoformat(event['published'])
+        when = date.fromisoformat(event.get('date') or event['published'])
+        return (event.get('url') and event.get('confirmed')
+                and disclosed <= end and annual <= when <= end)
+
     # 同一批股份先计入发行、后在限售期届满时计入流通增加，只能扣一次。
     issued_lots={event.get('lot_id') for event in events
-                 if event['kind']=='发行或转股' and event.get('lot_id')}
+                 if event['kind']=='发行或转股' and event.get('lot_id') and eligible(event)}
     applied, bonus = {}, 0
     for event in events:
         kind = event['kind']
+        if not eligible(event):
+            continue
         disclosed = date.fromisoformat(event['published'])
         when = date.fromisoformat(event.get('date') or event['published'])
-        if not event.get('url') or not event.get('confirmed') or disclosed > end or not annual <= when <= end:
-            continue
         if kind=='流通增加' and event.get('lot_id') in issued_lots:
             continue
         if kind == '回购注销':
@@ -248,7 +255,7 @@ def model_ranks(d):
         diagnostic_map=diagnostic_notes(d['diagnostics'])
         for stock in d['stocks']:
             if stock['code'] in diagnostic_map:
-                stock['val_note']=str(stock.get('val_note') or '').rstrip('。')+'。'+diagnostic_map[stock['code']]
+                stock['val_note']=replace_company_note(stock.get('val_note'), diagnostic_map[stock['code']])
     chosen = [s for s in ordered if s['selected']]
     for i, stock in enumerate(chosen, 1):
         stock['global_rank'] = i

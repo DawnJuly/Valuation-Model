@@ -231,6 +231,22 @@ def build(data, profiles, inputs=None):
     return {"policy": "保险NBV分层用于四家集团险企的主估值；反向DCF、银行DDM和高速逐路仅用于复核与披露，不回写模型参数或分值。主排名保持各行业主法。",
             "reverse_dcf": reverse, "bank_ddm": ddms, "insurance_nbv": ins,
             "highway_roads": roads}
+NOTE_PREFIXES = ('反向DCF复核（仅诊断，不计分）：', '银行DDM交叉（仅诊断，不计分）：',
+                 '逐路收费期模型（仅诊断，不计分）：')
+
+
+def replace_company_note(note, text):
+    """Replace a previously appended diagnostic paragraph instead of stacking copies."""
+    base = str(note or '')
+    for prefix in NOTE_PREFIXES:
+        index = base.find(prefix)
+        if index >= 0:
+            base = base[:index]
+            break
+    base = base.rstrip('。')
+    return (base + '。' if base else '') + text
+
+
 def company_notes(diag):
     """Plain-language company annotations derived only from the completed diagnostics."""
     notes = {}

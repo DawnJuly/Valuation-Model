@@ -19,7 +19,7 @@ for _path in (SHARED, CODE):
         sys.path.insert(0, str(_path))
 
 from audit import cash_quality, refresh_leaders
-from history import ago, field, finance_history, growth, median, reprice, table_cache, ttm
+from history import FINANCIAL, ago, field, finance_history, growth, median, reprice, table_cache, ttm
 from refresh_prices import clip, pos, ratio, update_prices_and_scores
 from valuation_engines import prepare
 
@@ -35,6 +35,10 @@ STALE_VAL_KEYS = ('val_stress', 'val_central', 'val_recovery', 'val_central_fina
                   'val_nonoperating_per_share', 'val_partial', 'val_note', 'val_start', 'val_normal',
                   'val_term', 'val_ri_lo', 'val_ri_hi', 'val_pipeline_central', 'val_ev_lo', 'val_ev_hi',
                   'val_central_lo', 'val_central_hi', 'valuation_review_hold', 'valuation_disagreement')
+# 东方财富独立核验字段与专项复核链接由采集/研究环节写入，重建基础财务时保留。
+PRESERVE_FIELDS = ('adjem', 'adjdiff', 'assets_em', 'assets_diff', 'q3em', 'q3diff', 'valuation_review_url')
+# 金融企业不适用自由现金流口径，沿用快照中的既有约定，避免重建时改变估值输入。
+FINANCIAL_FCF_FIELDS = ('fcf', 'capex_ratio', 'fcf5', 'fcf3', 'cfo3pct', 'fcf_anchor', 'fcfy')
 
 
 def read_json(path):
@@ -65,7 +69,8 @@ def build_stock(code, name, sector, meta, notice_row, cache, data, exceptions, g
                  dir=code[:6]+name, moat=meta['thesis'], moat_evidence_type='公司专属核验线索',
                  cycle_reason=meta['cycle_reason'], moat_scores=list(meta['moat_scores']),
                  cycle_input=list(meta['cycle_input']),
-                 price=None, shares=None, pe=None, pb=None, div_yield=None,
+                 price=meta.get('price'), shares=meta.get('shares'), market=meta.get('market'),
+                 pe=None, pb=None, div_yield=None,
                  pe_em_pct=None, pb_em_pct=None, em_pe=None, em_pb=None,
                  q3em=None, q3diff=None, adjem=None, adjdiff=None, assets_em=None, assets_diff=None,
                  valuation_review_url=notice_row['来源'])
@@ -155,7 +160,11 @@ def build(args):
     profiles = read_json(args.profiles)
     source = read_json(args.source)
     governance = read_json(args.governance)
-    companies = {r['代码'] for r in csv.DictReader(COMPANIES.open(encoding='utf-8-sig'))}
+    exceptions_path = DATA / '已核实会计事项.json'
+    exceptions = read_json(exceptions_path) if exceptions_path.exists() else {}
+    notices = notices_by_code(manifest_rows())
+    with COMPANIES.open(encoding='utf-8-sig') as handle:
+        companies = {r['代码'] for r in csv.DictReader(handle)}
     if companies != {s['code'] for s in data['stocks']}:
         raise ValueError('公司清单和估值快照范围不一致')
     if set(profiles) != set(data['sectors']):
@@ -165,6 +174,24 @@ def build(args):
     data['industry_valuation'] = profiles
     data['special_valuation'] = read_json(DATA / '专项估值假设.json')
     for stock in data['stocks']:
+        before = deepcopy(stock)
+        meta = {key: stock[key] for key in ('track', 'moat', 'cycle_reason', 'moat_scores', 'cycle_input',
+                                             'price', 'shares', 'market')}
+        meta['thesis'] = meta.pop('moat')
+        notice_row = notices.get(stock['code'], {}).get(PERIOD)
+        if notice_row is None:
+            notice_row = {'披露日期': stock['notice'], '来源': stock['pdf']}
+        fresh = build_stock(stock['code'], stock['name'], stock['sector'], meta, notice_row,
+                            args.cache, data, exceptions, governance)
+        for key in PRESERVE_FIELDS:
+            fresh[key] = before.get(key)
+        if stock['sector'] in FINANCIAL:
+            for key in FINANCIAL_FCF_FIELDS:
+                fresh[key] = before.get(key)
+            old_fcf = {row['year']: row.get('fcf') for row in before.get('annual_finance', [])}
+            for row in fresh.get('annual_finance', []):
+                row['fcf'] = old_fcf.get(row['year'], row.get('fcf'))
+        stock.update(fresh)
         apply_governance(stock, governance)
         for key in STALE_VAL_KEYS:
             stock.pop(key, None)

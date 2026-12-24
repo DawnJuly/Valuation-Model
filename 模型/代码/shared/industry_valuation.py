@@ -15,7 +15,7 @@ for _path in (SHARED, CODE):
 from registry import apply_score_rules, for_sector, validate_profiles
 from common import annuity, positive
 from valuation_engines import cases_for, prepare
-from diagnostics import attach_inputs as attach_diagnostic_inputs, build as build_diagnostics, company_notes as diagnostic_notes, load_inputs as load_diagnostic_inputs
+from diagnostics import attach_inputs as attach_diagnostic_inputs, build as build_diagnostics, company_notes as diagnostic_notes, load_inputs as load_diagnostic_inputs, replace_company_note
 
 
 PROFILES = Path(__file__).resolve().parents[2] / '数据/行业估值方法.json'
@@ -258,7 +258,7 @@ def main():
     by_code = {s['code']: s for s in data['stocks']}
     for code, text in diagnostic_notes(diagnostics).items():
         s = by_code[code]
-        s['val_note'] = str(s.get('val_note') or '').rstrip('。') + '。' + text
+        s['val_note'] = replace_company_note(s.get('val_note'), text)
     args.output.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False), encoding='utf-8')
     print(f'Updated {len(data["stocks"])} companies and {len(profiles)} industries, selected {len(chosen)}.')
 

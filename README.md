@@ -28,7 +28,7 @@
 
 ## 本地复算
 
-使用 Python 3.10；Python 依赖见 [requirements.txt](requirements.txt)。工作簿由 Python 的 openpyxl 直接生成，不需要 Node.js 或外部 Excel 插件；重建命令位置见[代码说明](模型/代码/README.md)。
+使用 Python 3.10；Python 依赖见 [requirements.txt](requirements.txt)。工作簿由 Python 的 openpyxl 直接生成，不需要 Node.js 或外部 Excel 插件；六张表均为静态结果，五张数据表已冻结表头与关键列并启用表头筛选，默认显示全部记录。重建命令位置见[代码说明](模型/代码/README.md)。
 
 ```powershell
 # 从统一快照重算评分、行业估值和报告，并写回快照
@@ -44,4 +44,4 @@ python -B "模型/代码/shared/industry_valuation.py" --snapshot "模型/数据
 python -B "模型/代码/shared/rebuild.py" --write-snapshot
 ```
 
-组装结果只含基础财务与预测输入，不含完整的行业估值档案；不要把组装命令直接指向正式快照。工作簿和汇总由快照生成，不应直接改生成结果当作输入。PDF 只作查证原件，[财报](财报/README.md)和[采集缓存](采集/README.md)保留原始证据，根目录保留工作簿、总榜和说明。研究结果不构成投资建议。
+组装结果以现有快照为底稿重建基础财务与预测输入，保留辅助字段和金融企业既有现金流口径，但行业估值档案尚未更新；不要把组装命令直接指向正式快照。工作簿和汇总由快照生成，不应直接改生成结果当作输入。PDF 只作查证原件，[财报](财报/README.md)和[采集缓存](采集/README.md)保留原始证据，根目录保留工作簿、总榜和说明。研究结果不构成投资建议。

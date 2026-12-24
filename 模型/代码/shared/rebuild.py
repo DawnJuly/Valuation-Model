@@ -55,6 +55,12 @@ def _reason(stock, selection):
     return '超过行业名额'
 
 
+def _space(price, value):
+    if price in (None, 0) or value is None:
+        return None
+    return value / price - 1
+
+
 def verify_snapshot(book, snapshot):
     """Check every displayed core result against the snapshot data model."""
     assert tuple(book.sheetnames) == SHEETS, book.sheetnames
@@ -90,8 +96,13 @@ def verify_snapshot(book, snapshot):
             assert math.isclose(actual, expected, abs_tol=tol), (stock['code'], label, actual, expected)
         bonus = sum((stock.get(key) or 0) for key in ('bonus', 'ah_bonus', 'buyback_bonus', 'leader_bonus'))
         assert math.isclose(priority.cell(row, columns['加分合计']).value, bonus, abs_tol=1e-7), stock['code']
-        assert priority.cell(row, columns['入选']).value == ('是' if stock['selected'] else '否'), stock['code']
         assert priority.cell(row, columns['入选状态']).value == _reason(stock, selection), stock['code']
+        gap = priority.cell(row, columns['中性价空间']).value
+        expected_gap = _space(stock.get('price'), stock.get('val_central_final'))
+        if expected_gap is None:
+            assert gap == '—', (stock['code'], gap)
+        else:
+            assert math.isclose(gap, expected_gap, abs_tol=1e-7), (stock['code'], gap, expected_gap)
         assert priority.cell(row, columns['估值状态']).value == stock['price_status'], stock['code']
     assert len(top) == sum(1 for s in stocks if s['selected'])
 
@@ -118,11 +129,11 @@ def verify_snapshot(book, snapshot):
         assert industries.cell(row, 14).value == (raw[7] if len(raw) > 7 and raw[7] else '—')
         assert industries.cell(row, 15).value == (profile.get('source_name') or profile.get('source') or '—')
 
-    # 企业估值：按样本原顺序核对每家公司核心数值与说明。
+    # 企业估值：按全样本名次核对每家公司核心数值与说明。
     valuation = book['企业估值']
     valuation_columns = heading(valuation)
     assert valuation.max_row == len(stocks) + 5, valuation.max_row
-    for row, stock in enumerate(stocks, 6):
+    for row, stock in enumerate(sorted(stocks, key=lambda s: s['full_rank']), 6):
         assert valuation.cell(row, valuation_columns['证券代码']).value == stock['code']
         for label, key, tol in (
             ('收盘价 元', 'price', 1e-7), ('压力价 元', 'val_stress', 1e-7),
@@ -134,6 +145,12 @@ def verify_snapshot(book, snapshot):
         ):
             actual = valuation.cell(row, valuation_columns[label]).value
             assert math.isclose(actual, stock[key], abs_tol=tol), (stock['code'], key, actual, stock[key])
+        gap = valuation.cell(row, valuation_columns['中性价空间']).value
+        expected_gap = _space(stock.get('price'), stock.get('val_central_final'))
+        if expected_gap is None:
+            assert gap == '—', (stock['code'], gap)
+        else:
+            assert math.isclose(gap, expected_gap, abs_tol=1e-7), (stock['code'], gap, expected_gap)
         gross_cell = valuation.cell(row, valuation_columns['销售毛利率 TTM']).value
         if stock.get('gross') is None:
             assert gross_cell == '—', (stock['code'], gross_cell)
