@@ -80,7 +80,6 @@ def _data_sheet(ws, title, meta, note, headers, rows, widths, formats=None,
         ws.column_dimensions[get_column_letter(index)].width = width
     last_row = 5 + len(rows)
     ws.freeze_panes = 'A6'
-    ws.auto_filter.ref = f'A5:{last_col}{last_row}'
     for r_index, c_index, url in links or []:
         cell = ws.cell(row=r_index, column=c_index)
         if url:
@@ -192,32 +191,42 @@ def _add_valuations(wb, data):
     ws = wb.create_sheet('企业估值')
     headers = (
         '公司', '证券代码', '行业', '收盘价 元', '压力价 元', '中性价 元',
-        '修复价 元', '区间中值空间', '估值状态', 'PE TTM', 'PB',
-        'ROE TTM', '股息率 TTM', '总市值 亿元', '估值方法与说明',
+        '修复价 元', '区间中值空间', '估值状态', 'PE TTM', 'PE TTM 十年分位',
+        'PB', 'PB 十年分位', 'ROE TTM', '销售毛利率 TTM', '股息率 TTM',
+        '总市值 亿元', '估值方法与说明',
     )
     rows = []
     for stock in data['stocks']:
+        def show(value, fallback='—'):
+            return fallback if value is None else value
+
         rows.append((
             stock['name'], stock['code'], stock['sector'], stock['price'],
             stock['val_stress'], stock['val_central_final'], stock['val_recovery'],
-            stock['fair_gap'], stock['price_status'], stock['pe'], stock['pb'],
-            stock['roe'], stock['div_yield'], stock['market'], stock.get('val_note') or '—',
+            stock['fair_gap'], stock['price_status'], stock['pe'],
+            show(stock.get('pe_pos')), stock['pb'], show(stock.get('pb_pos')),
+            show(stock.get('roe')), show(stock.get('gross')),
+            show(stock.get('div_yield')), show(stock.get('market')),
+            stock.get('val_note') or '—',
         ))
     formats = [None, None, None, '0.00', '0.00', '0.00', '0.00', '0.0%', None,
-               '0.0', '0.00', '0.0%', '0.0%', '#,##0.0', None]
+               '0.0', '0.0%', '0.00', '0.0%', '0.0%', '0.0%', '0.0%', '#,##0.0', None]
     align = {2: 'center'}
-    align.update({i: 'right' for i in range(4, 15) if i != 9})
+    align.update({i: 'right' for i in range(4, 18) if i != 9})
     _data_sheet(
         ws, '企业估值：三档情景与核心指标', (
             f"样本：{len(data['stocks'])} 家　|　股价日期：{data['asof']}　|　"
-            f"财务数据截至：{data['periods']['ttm']}　|　市盈率、ROE、股息率均为 TTM"
+            f"财务数据截至：{data['periods']['ttm']}　|　"
+            f"PE TTM、ROE、毛利率、股息率均为 TTM；PB 为最新报告期普通股口径"
         ),
         '压力价、中性价、修复价是三种情景下的每股股权价值，不是目标价。“区间中值空间”='
-        '（压力价+修复价）÷2÷收盘价−1。最后一列保留各公司的估值方法、关键假设与边界；'
+        '（压力价+修复价）÷2÷收盘价−1。PE TTM、PB 的十年历史分位采用同花顺 F10 官方日度序列，'
+        '不足十年从上市后首个可得交易日起算；“销售毛利率 TTM”对银行、保险、证券不适用，显示“—”。'
+        '最后一列保留各公司的估值方法、关键假设与边界；'
         '反向 DCF、银行 DDM、保险 NBV 与高速逐路复核不另设表，详见「模型/研究」。',
         headers, rows,
-        [13, 12, 13, 10, 10, 10, 10, 11, 11, 9, 8, 9, 10, 12, 100],
-        formats, wrap_cols={15}, row_height=50, align_cols=align,
+        [13, 12, 13, 10, 10, 10, 10, 11, 11, 9, 11, 8, 10, 9, 10, 10, 12, 100],
+        formats, wrap_cols={18}, row_height=50, align_cols=align,
     )
 
 
@@ -348,7 +357,7 @@ def _add_readme(wb, data):
         ('工作表', '内容', [
             ('投资优先级', f"{len(data['stocks'])} 家样本的最终得分、基础分、加分合计、风险扣分、行业名次、入选状态、收盘价、中性价和估值状态。"),
             ('行业估值', f"{len(data['sectors'])} 个行业的估值方法、要求回报与增长区间、压力/修复调整、核心驱动、跟踪变量和权威方法来源。"),
-            ('企业估值', '每家公司收盘价、压力价、中性价、修复价、区间中值空间、估值状态、PE TTM、PB、ROE TTM、股息率 TTM、总市值及完整估值说明。'),
+            ('企业估值', '每家公司收盘价、压力价、中性价、修复价、区间中值空间、估值状态、PE TTM、PE TTM 十年分位、PB、PB 十年分位、ROE TTM、销售毛利率 TTM、股息率 TTM、总市值及完整估值说明。'),
             ('两地定价', f"{len(data.get('cross_listing', []))} 对 A+H 公司同日价格、港元折算、A股相对H股折溢价、A股中性价、近三年历史分位、估值提示和 A/H 加分。"),
             ('权重', '13 个评分因子及权重、扩容预留的扩展因子、行业名额规则、风险扣分参数、A/H 与真龙头加分规则。'),
             ('说明', '本页。'),
@@ -368,7 +377,8 @@ def _add_readme(wb, data):
         ]),
         ('数据与边界', '', [
             ('数据日期', f"股价日期为 {data['asof']}；TTM 财务数据截至 {data['periods']['ttm']}。"),
-            ('估值分位', 'PE/PB 历史分位使用同花顺 F10 官方估值走势；东方财富仅作辅助核验，不参与评分。'),
+            ('估值分位', 'PE TTM、PB 十年历史分位使用同花顺 F10 官方估值走势（PB 为最新报告期普通股口径）；东方财富仅作辅助核验，不参与评分。'),
+            ('销售毛利率', 'TTM 销售毛利率 = 1 − TTM 营业成本 ÷ TTM 营业收入；银行、保险、证券不适用，显示“—”。'),
             ('币种与单位', '除港股价格标为港元外，金额均为人民币；总市值单位为亿元。'),
             ('静态快照', '本工作簿不含公式，也不随原始数据自动刷新。更新数据、参数或专用假设后，请按模型说明重建，不要手工修改结果区。'),
             ('专题复核', '反向 DCF、银行 DDM、保险 NBV、宁沪高速逐路收费和高速情景区间不另设工作表，完整推导见「模型/研究」。'),

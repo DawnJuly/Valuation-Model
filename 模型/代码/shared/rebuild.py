@@ -128,11 +128,17 @@ def verify_snapshot(book, snapshot):
             ('收盘价 元', 'price', 1e-7), ('压力价 元', 'val_stress', 1e-7),
             ('中性价 元', 'val_central_final', 1e-7), ('修复价 元', 'val_recovery', 1e-7),
             ('区间中值空间', 'fair_gap', 1e-7), ('PE TTM', 'pe', 1e-7),
-            ('PB', 'pb', 1e-7), ('ROE TTM', 'roe', 1e-7),
+            ('PE TTM 十年分位', 'pe_pos', 1e-7), ('PB', 'pb', 1e-7),
+            ('PB 十年分位', 'pb_pos', 1e-7), ('ROE TTM', 'roe', 1e-7),
             ('股息率 TTM', 'div_yield', 1e-7), ('总市值 亿元', 'market', 1e-7),
         ):
             actual = valuation.cell(row, valuation_columns[label]).value
             assert math.isclose(actual, stock[key], abs_tol=tol), (stock['code'], key, actual, stock[key])
+        gross_cell = valuation.cell(row, valuation_columns['销售毛利率 TTM']).value
+        if stock.get('gross') is None:
+            assert gross_cell == '—', (stock['code'], gross_cell)
+        else:
+            assert math.isclose(gross_cell, stock['gross'], abs_tol=1e-7), (stock['code'], gross_cell, stock['gross'])
         assert valuation.cell(row, valuation_columns['估值状态']).value == stock['price_status']
         assert valuation.cell(row, valuation_columns['估值方法与说明']).value == (stock.get('val_note') or '—')
 

@@ -75,6 +75,7 @@ class WorkbookLayoutTest(unittest.TestCase):
             raw.close()
         for ws in self.book.worksheets:
             self.assertEqual(len(ws.data_validations.dataValidation), 0, ws.title)
+            self.assertIsNone(ws.auto_filter.ref, ws.title)
         for name in ('投资优先级', '行业估值', '企业估值', '两地定价', '权重'):
             ws = self.book[name]
             for row in ws.iter_rows(min_row=5, values_only=True):
@@ -686,7 +687,10 @@ class WorkbookHeaderTest(unittest.TestCase):
             headers = [c.value for c in book['企业估值'][5]]
             self.assertEqual(headers[-1], '估值方法与说明')
             self.assertIn('PE TTM', headers)
+            self.assertIn('PE TTM 十年分位', headers)
             self.assertIn('PB', headers)
+            self.assertIn('PB 十年分位', headers)
+            self.assertIn('销售毛利率 TTM', headers)
             text = '\n'.join(str(c.value) for ws in book.worksheets for row in ws.iter_rows()
                              for c in row if c.value)
             for bad in ('旧方法 TTM', '旧版', '版本'):
@@ -794,12 +798,21 @@ class OfficialValuationPercentileTest(unittest.TestCase):
         try:
             ws = book['企业估值']
             headers = {c.value: c.column for c in ws[5] if isinstance(c.value, str)}
-            for name in ('PE TTM', 'PB', 'ROE TTM', '股息率 TTM'):
+            for name in ('PE TTM', 'PE TTM 十年分位', 'PB', 'PB 十年分位',
+                         'ROE TTM', '销售毛利率 TTM', '股息率 TTM'):
                 self.assertIn(name, headers)
             stock = next(s for s in self.model['stocks'] if s['code'] == '600999.SH')
             row = next(i for i in range(6, ws.max_row + 1) if ws.cell(i, 2).value == '600999.SH')
             for name, key in [('PE TTM', 'pe'), ('PB', 'pb'), ('ROE TTM', 'roe'), ('股息率 TTM', 'div_yield')]:
                 self.assertAlmostEqual(ws.cell(row, headers[name]).value, stock[key], places=9)
+            for name, key in [('PE TTM 十年分位', 'pe_pos'), ('PB 十年分位', 'pb_pos')]:
+                self.assertAlmostEqual(ws.cell(row, headers[name]).value, stock[key], places=9)
+            # 证券、银行、保险没有可比销售毛利率，不能留空或填 0。
+            self.assertEqual(ws.cell(row, headers['销售毛利率 TTM']).value, '—')
+            gross_stock = next(s for s in self.model['stocks'] if s['code'] == '600690.SH')
+            gross_row = next(i for i in range(6, ws.max_row + 1) if ws.cell(i, 2).value == '600690.SH')
+            self.assertAlmostEqual(ws.cell(gross_row, headers['销售毛利率 TTM']).value,
+                                   gross_stock['gross'], places=9)
             self.assertNotIn('东财PE分位 仅辅助', headers)
             self.assertNotIn('东财PB分位 仅辅助', headers)
             all_text = '\n'.join(str(c.value) for row_cells in ws.iter_rows() for c in row_cells if c.value)
