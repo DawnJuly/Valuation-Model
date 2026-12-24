@@ -29,6 +29,14 @@ from urllib3.util.retry import Retry
 API = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 THS_API = "https://basic.10jqka.com.cn/basicapi/finance/index/v1/app_data/"
 THS_MARKETS = {"SH": 17, "SZ": 33, "BJ": 151}
+MIN_YEAR = 2016
+CACHE_DAYS = 7
+DISCLOSURE_GRACE_DAYS = 7
+CLOCK = timezone(timedelta(hours=8))
+PRIMARY_SOURCE = "同花顺"
+VERIFICATION_SOURCE = "东方财富"
+DEFAULT_MISSING_WHITELIST = Path(__file__).resolve().parents[1] / "数据" / "报表缺失白名单.csv"
+MISSING_WHITELIST_FIELDS = ("证券代码", "公司", "报告期", "缺少报表", "原因", "依据")
 TABLES = {
     "资产负债表": ("GBALANCE", "BBALANCE", "SBALANCE", "IBALANCE"),
     "利润表": ("GINCOME",),
@@ -121,6 +129,120 @@ def report_dates(year: int, annual: bool) -> list[date]:
     return [date(year, month, day) for month, day in pairs]
 
 
+def resolve_year_range(start: int, end: int | None, today: date) -> list[int]:
+    """Return the selected inclusive year range, defaulting to the current year."""
+    if end is None:
+        end = today.year
+    if not MIN_YEAR <= start <= end <= today.year:
+        raise ValueError(f"年份须满足 {MIN_YEAR} ≤ 起始年 ≤ 结束年 ≤ {today.year}。")
+    return list(range(start, end + 1))
+
+
+def disclosure_deadline(period: date) -> date:
+    """Statutory deadline for the regular report covering ``period``."""
+    if (period.month, period.day) == (12, 31):
+        return date(period.year + 1, 4, 30)
+    deadlines = {(3, 31): (4, 30), (6, 30): (8, 31), (9, 30): (10, 31)}
+    try:
+        month, day = deadlines[(period.month, period.day)]
+    except KeyError as exc:
+        raise ValueError(f"未知报告期：{period.isoformat()}") from exc
+    return date(period.year, month, day)
+
+
+def period_needs_refresh(period: date, today: date) -> bool:
+    """Whether a new or late report could still appear after a cached response."""
+    return period <= today <= disclosure_deadline(period) + timedelta(days=DISCLOSURE_GRACE_DAYS)
+
+
+def refresh_required(periods: list[date], today: date) -> bool:
+    """Bypass the fixed cache TTL while any selected period is still being disclosed."""
+    return any(period_needs_refresh(period, today) for period in periods)
+
+
+def load_missing_whitelist(path: Path | None) -> dict[tuple[str, str], dict]:
+    """Load explicit exemptions for missing statements; malformed entries fail closed."""
+    if path is None:
+        return {}
+    path = Path(path)
+    if not path.is_file():
+        raise ValueError(f"报表缺失白名单不存在：{path}")
+    entries: dict[tuple[str, str], dict] = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        reader = csv.DictReader(stream)
+        missing_columns = [name for name in MISSING_WHITELIST_FIELDS if name not in (reader.fieldnames or ())]
+        if missing_columns:
+            raise ValueError(f"报表缺失白名单缺少必要列：{'、'.join(missing_columns)}")
+        for line, row in enumerate(reader, start=2):
+            try:
+                symbol = security_code(row["证券代码"] or "")
+                period_text = (row["报告期"] or "").strip()
+                period = date.fromisoformat(period_text)
+            except ValueError as exc:
+                raise ValueError(f"报表缺失白名单第 {line} 行证券代码或报告期无效。") from exc
+            if (period.month, period.day) not in PERIODS:
+                raise ValueError(f"报表缺失白名单第 {line} 行报告期须为季末日期。")
+            tables = []
+            for name in re.split(r"[、,，]", row["缺少报表"] or ""):
+                name = name.strip()
+                if not name:
+                    continue
+                if name not in TABLES:
+                    raise ValueError(f"报表缺失白名单第 {line} 行含未知报表：{name}")
+                if name in tables:
+                    raise ValueError(f"报表缺失白名单第 {line} 行报表重复：{name}")
+                tables.append(name)
+            if not tables:
+                raise ValueError(f"报表缺失白名单第 {line} 行未填写缺少报表。")
+            for name in ("公司", "原因", "依据"):
+                if not (row[name] or "").strip():
+                    raise ValueError(f"报表缺失白名单第 {line} 行未填写{name}。")
+            key = (symbol, period.isoformat())
+            if key in entries:
+                raise ValueError(f"报表缺失白名单第 {line} 行与已有条目重复：{symbol} {period.isoformat()}")
+            entries[key] = {
+                "证券代码": symbol, "公司": row["公司"].strip(), "报告期": period.isoformat(),
+                "缺少报表": tuple(tables), "原因": row["原因"].strip(), "依据": row["依据"].strip(),
+            }
+    return entries
+
+
+def missing_report_rows(tables, periods, symbols, today):
+    """List missing statements only for due periods whose grace window has closed."""
+    gaps = []
+    for period in sorted(periods):
+        if period > today or period_needs_refresh(period, today):
+            continue
+        for symbol in sorted(symbols):
+            missing = tuple(
+                table for table in TABLES
+                if not tables[table].get((symbol, period.isoformat()))
+            )
+            if missing:
+                gaps.append({
+                    "证券代码": symbol, "报告期": period.isoformat(), "缺少报表": missing,
+                })
+    return gaps
+
+
+def audit_missing_reports(gaps, whitelist):
+    """Split gaps into allowed and blocked; an exemption must cover every missing table."""
+    allowed, blocked, stale = [], [], []
+    gap_keys = set()
+    for gap in gaps:
+        key = (gap["证券代码"], gap["报告期"])
+        gap_keys.add(key)
+        entry = whitelist.get(key)
+        if entry is not None and set(gap["缺少报表"]) <= set(entry["缺少报表"]):
+            allowed.append(gap)
+        else:
+            blocked.append(gap)
+    for key, entry in whitelist.items():
+        if key not in gap_keys:
+            stale.append(entry)
+    return allowed, blocked, stale
+
+
 @contextmanager
 def atomic_path(path: Path):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -163,10 +285,10 @@ class Eastmoney:
         except (requests.RequestException, ValueError) as exc:
             raise SourceError(f"{report} 第 {page_number} 页请求失败：{type(exc).__name__}") from exc
 
-    def fetch(self, report: str, filter_text: str, columns: str = "ALL") -> list[dict]:
+    def fetch(self, report: str, filter_text: str, columns: str = "ALL", force: bool = False) -> list[dict]:
         key = hashlib.sha256(f"{report}|{filter_text}|{columns}".encode()).hexdigest()
         cache = self.cache_dir / f"{key}.json.gz"
-        records = cached_records(cache, self.refresh)
+        records = cached_records(cache, self.refresh or force)
         if records is not None:
             return records
 
@@ -209,7 +331,7 @@ class Eastmoney:
 
 def cached_records(path: Path, refresh: bool) -> list[dict] | None:
     try:
-        if not refresh and time.time() - path.stat().st_mtime < 7 * 86400:
+        if not refresh and time.time() - path.stat().st_mtime < CACHE_DAYS * 86400:
             with gzip.open(path, "rt", encoding="utf-8") as stream:
                 records = json.load(stream)
             if isinstance(records, list):
@@ -238,10 +360,12 @@ class Ths:
         self.errors = set()
         self.fetch = lru_cache(maxsize=96)(self.fetch)
 
-    def fetch(self, symbol: str, table: str) -> list[dict]:
+    def fetch(self, symbol: str, table: str, force: bool = False) -> list[dict]:
         query = THS_TABLES[table]
         cache = self.cache_dir / f"{symbol}-{query}.json.gz"
-        records = cached_records(cache, self.refresh and (symbol, table) not in self.refreshed)
+        records = cached_records(
+            cache, (self.refresh or force) and (symbol, table) not in self.refreshed,
+        )
         if records is not None:
             return records
         if (symbol, table) in self.errors:
@@ -350,12 +474,14 @@ class Ths:
 
 def fetch_verification(
     client: Eastmoney, periods: list[date], codes: list[str] | None, today: date,
+    force: bool | None = None,
 ) -> tuple[dict, dict]:
     selected = [period.isoformat() for period in periods if period <= today]
     tables: dict[str, dict[tuple[str, str], dict]] = {table: {} for table in TABLES}
     errors = {}
     if not selected:
         return tables, errors
+    refresh = refresh_required(periods, today) if force is None else force
 
     # Market-wide requests use one date per query to keep pagination bounded.
     date_filters = [selected] if codes is not None else [[period] for period in selected]
@@ -375,7 +501,7 @@ def fetch_verification(
                         query_keys + (fields[:3] if variant in {"BBALANCE", "SBALANCE", "IBALANCE"} else fields)
                     )
                     try:
-                        rows = client.fetch(report, filter_text, columns)
+                        rows = client.fetch(report, filter_text, columns, force=refresh)
                     except SourceError as exc:
                         LOG.warning("东方财富核验查询失败：%s", exc)
                         for period in dates:
@@ -404,6 +530,7 @@ def collect_ths(client: Ths, symbols, periods, prior_periods, today):
     prior = {period.isoformat() for period in prior_periods}
     if not selected:
         return tables, baseline
+    refresh = refresh_required(periods + prior_periods, today)
     prior_fields = {
         "资产负债表": ("TOTAL_PARENT_EQUITY",),
         "利润表": ("TOTAL_OPERATE_INCOME", "PARENT_NETPROFIT"),
@@ -415,7 +542,7 @@ def collect_ths(client: Ths, symbols, periods, prior_periods, today):
             LOG.info("同花顺已处理 %d/%d 个证券代码。", index - 1, len(symbols))
         for table in TABLES:
             fields = standard_fields[table]
-            for raw in client.fetch(symbol, table):
+            for raw in client.fetch(symbol, table, force=refresh):
                 period = raw["REPORT_DATE"]
                 key = (symbol, period)
                 if period in selected:
@@ -524,8 +651,8 @@ def analysis_row(
         "现金流量表披露日期": date_text(cash.get("NOTICE_DATE")),
         "公司类型": next((item["ORG_TYPE"] for item in raw if item.get("ORG_TYPE")), None),
         "币种": " / ".join(sorted(currencies)),
-        "金额来源": "同花顺" if any(raw) else None,
-        "披露日期来源": "东方财富" if any(item.get("NOTICE_DATE") for item in raw) else None,
+        "金额来源": PRIMARY_SOURCE if any(raw) else None,
+        "披露日期来源": VERIFICATION_SOURCE if any(item.get("NOTICE_DATE") for item in raw) else None,
     }
     for label, (table, field) in AMOUNTS.items():
         row[label] = number(statements[table].get(field))
@@ -629,6 +756,7 @@ def write_csv(path, fields, rows):
 
 
 def run(args, codes, today):
+    whitelist = load_missing_whitelist(getattr(args, "missing_whitelist", None))
     with requests.Session() as session:
         session.trust_env = not args.direct
         retry = Retry(
@@ -640,8 +768,8 @@ def run(args, codes, today):
         verifier = Eastmoney(session, args.cache_dir, args.refresh, args.delay)
         annual = args.period == "annual"
         total_records = 0
-        partial = False
         source_errors = False
+        gaps = []
         for year in range(args.start_year, args.end_year + 1):
             LOG.info("采集 %d 年。", year)
             dates = report_dates(year, annual)
@@ -672,38 +800,64 @@ def run(args, codes, today):
             write_csv(destination / "采集概况.csv", SUMMARY_FIELDS, coverage)
             count = sum(len(rows) for rows in tables.values())
             total_records += count
-            partial |= any(row["采集状态"] in {"来源无记录", "部分取得"} for row in coverage)
+            gap_symbols = set(symbols or ())
+            gap_symbols.update(symbol for records in tables.values() for symbol, _ in records)
+            gaps.extend(missing_report_rows(tables, dates, gap_symbols, today))
             source_errors |= bool(ths_failures or errors)
             del tables, verification, records
             LOG.info("%d 年已导出 %d 条报表记录。", year, count)
         if total_records == 0:
             LOG.warning("未获取到同花顺报表，详见各年份的采集概况。")
             return 1 if source_errors else 2
-        if partial:
-            LOG.warning("部分报告期缺少报表，详见各年份的采集概况。")
+        allowed, blocked, stale = audit_missing_reports(gaps, whitelist)
+        for entry in stale:
+            LOG.warning("白名单条目对应报告期已不再缺失，可复核删除：%s %s", entry["证券代码"], entry["报告期"])
+        if allowed:
+            LOG.info("白名单放行 %d 个缺失报告期；其余缺失报告期仍会阻止发布。", len(allowed))
+        if blocked:
+            preview = "、".join(
+                f"{gap['证券代码']} {gap['报告期']}（{'、'.join(gap['缺少报表'])}）"
+                for gap in blocked[:5]
+            )
+            suffix = " 等" if len(blocked) > 5 else ""
+            LOG.error(
+                "存在 %d 个未列入白名单的缺失报告期，已阻止发布：%s%s。"
+                "如需放行，请逐项登记 采集/数据/报表缺失白名单.csv 并核对依据。",
+                len(blocked), preview, suffix,
+            )
         if source_errors:
             LOG.warning("部分源请求失败，已导出成功记录和核验状态。")
+            return 1
+        if blocked:
+            return 3
         LOG.info("共导出 %d 条报表记录。输出目录 %s", total_records, args.output.resolve())
-        return 1 if source_errors else 0
+        return 0
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="采集 2016–2026 年同花顺 A 股合并财务报表，使用东方财富核验。")
+def parse_args(argv=None, today=None):
+    today = today or datetime.now(CLOCK).date()
+    parser = argparse.ArgumentParser(description="采集同花顺 A 股合并财务报表，使用东方财富核验。")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--codes", nargs="+", help="证券代码，如 600519 000001 920992.BJ")
     group.add_argument("--codes-file", type=Path, help="UTF-8 代码清单，支持换行、空格或逗号")
     group.add_argument("--all", action="store_true", help="采集来源覆盖的沪深北 A 股记录")
-    parser.add_argument("--start-year", type=int, default=2016, help="起始年，默认 2016")
-    parser.add_argument("--end-year", type=int, default=2026, help="结束年，默认 2026")
+    parser.add_argument("--start-year", type=int, default=MIN_YEAR, help=f"起始年，默认 {MIN_YEAR}")
+    parser.add_argument("--end-year", type=int, default=None, help="结束年，默认当前年份")
     parser.add_argument("--period", choices=("all", "annual"), default="all", help="全报告期或仅年报")
     parser.add_argument("--output", type=Path, default=Path("output"), help="输出目录，默认 output")
     parser.add_argument("--cache-dir", type=Path, help="缓存目录，默认输出目录下的 .cache")
     parser.add_argument("--refresh", action="store_true", help="重新请求接口并更新缓存")
     parser.add_argument("--direct", action="store_true", help="直接连接接口，忽略系统代理配置")
     parser.add_argument("--delay", type=float, default=0.2, help="请求启动间隔秒数，默认 0.2")
+    parser.add_argument(
+        "--missing-whitelist", type=Path, default=DEFAULT_MISSING_WHITELIST,
+        help="缺失报表白名单 CSV；未列入的缺失报告期会阻止发布",
+    )
     args = parser.parse_args(argv)
-    if not 2016 <= args.start_year <= args.end_year <= 2026:
-        parser.error("年份须满足 2016 ≤ 起始年 ≤ 结束年 ≤ 2026。")
+    try:
+        args.end_year = resolve_year_range(args.start_year, args.end_year, today)[-1]
+    except ValueError as exc:
+        parser.error(str(exc))
     if not math.isfinite(args.delay) or args.delay < 0:
         parser.error("--delay 须为非负有限数字。")
     if args.cache_dir is None:
@@ -716,12 +870,15 @@ def main(argv=None):
         codes = None if args.all else sorted({security_code(item) for item in args.codes})
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
+    return args, codes, today
 
+
+def main(argv=None):
+    args, codes, today = parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
-    today = datetime.now(timezone(timedelta(hours=8))).date()
     try:
         return run(args, codes, today)
-    except (OSError, SourceError) as exc:
+    except (OSError, ValueError, SourceError) as exc:
         LOG.error("%s", exc)
         return 1
     except KeyboardInterrupt:

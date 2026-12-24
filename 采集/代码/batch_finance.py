@@ -26,6 +26,9 @@ from batch_xlsx import publish_workbook
 
 PROJECT = Path(__file__).resolve().parent
 DATA = PROJECT.parent / "数据"
+ARCHIVE = PROJECT.parents[1] / "财报"
+MANIFEST = DATA / "采集清单.csv"
+VERIFICATION_DIR = "数据核验"
 LOG = logging.getLogger(__name__)
 
 
@@ -161,14 +164,20 @@ def run_builder(builder, node_bin, node_modules, stage, export):
 def report_summary(companies, years, root, announcements, errors, input_data, today):
     reports = {(row["symbol"], row["year"], row["period"]): row for row in announcements}
     periods = {row["symbol"]: row["periods"] for row in input_data["companies"]}
+    # The canonical manifest is shared with valuation/archive tools and stores
+    # paths relative to the repository root.  For a separate output directory
+    # keep them relative to that directory instead.
+    manifest_base = ARCHIVE.parent if root.resolve() == ARCHIVE.resolve() else root
     summary = []
     for company in companies:
         for year in years:
             for kind, (_, suffix, _) in PERIODS.items():
                 stamp = f"{year}-{suffix}"
                 record = reports.get((company.symbol, year, kind), {})
-                pdf = company.folder(root) / str(year) / (kind + ".pdf")
-                if is_pdf(pdf):
+                pdf = company.year_folder(root, year) / (kind + ".pdf")
+                if record.get("downloaded") is False:
+                    status = "下载失败"
+                elif is_pdf(pdf):
                     status = "已下载"
                 elif stamp > today.isoformat():
                     status = "报告期未结束"
@@ -181,7 +190,8 @@ def report_summary(companies, years, root, announcements, errors, input_data, to
                     "报告期": stamp, "报告类型": kind, "PDF状态": status,
                     "同花顺状态": periods[company.symbol][stamp]["status"],
                     "披露日期": record.get("published"), "公告标题": record.get("title"),
-                    "来源": record.get("url"), "文件": str(pdf.relative_to(root)) if status == "已下载" else None,
+                    "来源": record.get("url"),
+                    "文件": str(pdf.resolve().relative_to(manifest_base.resolve())) if status == "已下载" else None,
                 })
     finance.write_csv(root / "采集清单.csv", tuple(summary[0]), summary)
     error_fields = ("证券代码", "报告期", "报告类型", "阶段", "错误")
@@ -190,38 +200,108 @@ def report_summary(companies, years, root, announcements, errors, input_data, to
     return sum(row["PDF状态"] == "已下载" for row in summary)
 
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description="按行业批量归档 A 股财报 PDF，生成公司环比、同比和行业对比 Excel。")
+def parse_args(argv=None, today=None):
+    """Parse batch options and resolve the default end year at runtime."""
+    today = today or datetime.now(CLOCK).date()
+    parser = argparse.ArgumentParser(description="按行业/公司/年份批量归档 A 股财报 PDF，生成公司环比、同比和行业对比 Excel。")
     parser.add_argument("--companies", type=Path, default=DATA / "companies.csv", help="UTF-8 CSV，包含代码、公司、行业")
-    parser.add_argument("--start-year", type=int, default=2016)
-    parser.add_argument("--end-year", type=int, default=2026)
-    parser.add_argument("--output", type=Path, default=Path("行业财报"))
+    parser.add_argument("--start-year", type=int, default=finance.MIN_YEAR)
+    parser.add_argument("--end-year", type=int, default=None, help="结束年，默认当前年份")
+    parser.add_argument("--output", type=Path, default=ARCHIVE, help="输出目录，默认项目财报目录")
     parser.add_argument("--cache-dir", type=Path, default=DATA / "采集缓存")
     parser.add_argument("--finance-cache", type=Path, help="复用已有采集程序的缓存目录")
-    parser.add_argument("--reuse-root", type=Path, help="已下载的公司根目录，用于复制已核对的 PDF")
+    parser.add_argument("--reuse-root", type=Path, help="已有财报根目录，用于按行业/公司/年份或旧布局复制已核对的 PDF")
     parser.add_argument("--reuse-index", type=Path, help="已下载 PDF 的公告索引 JSON，配合 --reuse-root")
     parser.add_argument("--pdf-workers", type=int, default=5)
     parser.add_argument("--announcement-delay", type=float, default=1.55, help="公告请求间隔秒数")
     parser.add_argument("--direct", action="store_true")
     parser.add_argument("--refresh", action="store_true")
+    parser.add_argument(
+        "--missing-whitelist", type=Path, default=finance.DEFAULT_MISSING_WHITELIST,
+        help="缺失报表白名单 CSV；未列入的缺失报告期会阻止发布",
+    )
+    parser.add_argument("--allow-partial-overwrite", action="store_true",
+                        help="允许局部范围覆盖已有输出目录；会覆盖全期清单和比较工作簿，通常仅用于测试")
     parser.add_argument("--node-bin", type=Path)
     parser.add_argument("--node-modules", type=Path)
     args = parser.parse_args(argv)
-    if not 2016 <= args.start_year <= args.end_year <= 2026:
-        parser.error("请提供 2016 至 2026 年的有效区间。")
+    try:
+        years = finance.resolve_year_range(args.start_year, args.end_year, today)
+    except ValueError as exc:
+        parser.error(str(exc))
+    args.end_year = years[-1]
     if not 1 <= args.pdf_workers <= 8 or not math.isfinite(args.announcement_delay) or args.announcement_delay < 0:
         parser.error("PDF 下载线程数须在 1 至 8 之间，公告请求间隔须为非负有限数字。")
+    return args, today, years
+
+
+def is_full_scope(companies, years, today, reference=None):
+    """Return whether the run covers every configured company and year to date."""
+    if years != list(range(finance.MIN_YEAR, today.year + 1)):
+        return False
+    reference = read_companies(DATA / "companies.csv") if reference is None else reference
+    return {(company.symbol, company.sector, company.name) for company in companies} == {
+        (company.symbol, company.sector, company.name) for company in reference
+    }
+
+
+def ensure_safe_output(root, full_scope, allow_partial_overwrite=False):
+    """Refuse a scoped run against an existing archive that holds broader outputs."""
+    if full_scope:
+        return
+    if root.exists() and not root.is_dir():
+        raise ValueError(f"输出路径不是目录：{root}")
+    if root.is_dir() and any(root.iterdir()) and not allow_partial_overwrite:
+        raise ValueError(
+            "局部范围运行不得写入已有输出目录，以免覆盖全期采集清单及行业对比、逐年同比工作簿。"
+            "请将 --output 指向全新的独立目录；确需覆盖时显式加 --allow-partial-overwrite。"
+        )
+
+
+def persist_verification(data_dir, years, root):
+    """Copy per-year finance verification CSVs out of the temporary stage."""
+    sources = [(year, data_dir / str(year) / "数据核验.csv") for year in years]
+    missing = [str(source) for _, source in sources if not source.is_file()]
+    if missing:
+        raise ValueError("缺少财务核验文件：" + "、".join(missing))
+    destination = root / VERIFICATION_DIR
+    written = []
+    for year, source in sources:
+        target = destination / f"{year}.csv"
+        with finance.atomic_path(target) as temporary:
+            shutil.copyfile(source, temporary)
+        written.append(target)
+    return written
+
+
+def sync_manifest(root, manifest=None, archive=None):
+    """Publish the archive manifest to the canonical data directory when root is the archive."""
+    manifest = MANIFEST if manifest is None else manifest
+    archive = ARCHIVE if archive is None else archive
+    if root.resolve() != archive.resolve():
+        return False
+    source = root / "采集清单.csv"
+    if not source.is_file():
+        raise ValueError(f"输出目录缺少采集清单，无法同步：{source}")
+    with finance.atomic_path(manifest) as temporary:
+        shutil.copyfile(source, temporary)
+    LOG.info("已同步正式采集清单：%s", manifest)
+    return True
+
+
+def main(argv=None):
+    args, today, years = parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
         companies = read_companies(args.companies)
-        node_bin, node_modules = node_runtime(args.node_bin, args.node_modules)
-        today = datetime.now(CLOCK).date()
-        years = list(range(args.start_year, args.end_year + 1))
         root = args.output.resolve()
+        full_scope = is_full_scope(companies, years, today)
+        ensure_safe_output(root, full_scope, args.allow_partial_overwrite)
+        node_bin, node_modules = node_runtime(args.node_bin, args.node_modules)
         cache = args.cache_dir.resolve()
         finance_cache = args.finance_cache or cache / "finance"
         reuse_index = args.reuse_index
-        if reuse_index is None and not args.refresh and (cache / "announcements.json").is_file():
+        if reuse_index is None and (cache / "announcements.json").is_file():
             reuse_index = cache / "announcements.json"
         args.output.mkdir(parents=True, exist_ok=True)
         LOG.info("批量处理 %d 家公司，报告期 %d–%d。", len(companies), years[0], years[-1])
@@ -230,6 +310,7 @@ def main(argv=None):
             opts = Namespace(
                 direct=args.direct, cache_dir=finance_cache, refresh=args.refresh, delay=0.2, period="all",
                 output=stage / "csv", start_year=years[0], end_year=years[-1], all=False,
+                missing_whitelist=args.missing_whitelist,
             )
             with ThreadPoolExecutor(max_workers=2) as pool:
                 pdf = pool.submit(
@@ -239,10 +320,13 @@ def main(argv=None):
                 data_status = finance.run(opts, sorted(company.symbol for company in companies), today)
                 announcements, errors = pdf.result()
             update_announcement_index(cache / "announcements.json", announcements)
-            if data_status == 1:
-                errors.append({"阶段": "财务数据", "错误": "部分同花顺或东方财富请求失败，详见财务采集概况。"})
+            if data_status != 0:
+                if data_status == 3:
+                    LOG.error("财务采集发现未列入白名单的缺失报告期（状态码 3），已停止发布清单、工作簿和正式采集清单。")
+                else:
+                    LOG.error("财务采集失败（状态码 %s），已停止发布清单和工作簿。", data_status)
+                return data_status
             workbook_data = create_inputs(companies, years, opts.output, finance_cache, announcements, today)
-            pdf_count = report_summary(companies, years, root, announcements, errors, workbook_data, today)
             save_json(stage / "excel_inputs.json", workbook_data)
             exported = stage / "workbooks"
             run_builder(PROJECT / "batch_workbooks.mjs", node_bin, node_modules, stage, exported)
@@ -252,6 +336,16 @@ def main(argv=None):
                 publish_workbook(generated, root / generated.relative_to(exported), link_data)
                 if index % 100 == 0:
                     LOG.info("已校验并归档 %d 个 Excel。", index)
+            # Publish metadata only after the builder and every workbook succeeded:
+            # a Node/Excel failure must not leave a new manifest pointing at old workbooks.
+            persist_verification(opts.output, years, root)
+            pdf_count = report_summary(companies, years, root, announcements, errors, workbook_data, today)
+            if full_scope:
+                if not sync_manifest(root):
+                    LOG.info("输出目录不是默认财报目录：未同步正式采集清单，文件路径相对于该输出目录。")
+            else:
+                LOG.info("局部范围运行：未同步正式采集清单，未覆盖的跨期工作簿仍是此前生成的结果。")
+        LOG.info("财务核验 CSV：%s", (root / VERIFICATION_DIR).resolve())
         LOG.info("完成。%d 份 PDF，%d 个 Excel，输出 %s", pdf_count, len(links), root)
         return 1 if errors else 0
     except (OSError, ValueError, subprocess.SubprocessError, finance.SourceError) as exc:

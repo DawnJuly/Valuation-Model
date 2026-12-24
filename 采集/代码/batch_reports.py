@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import time
+import unicodedata
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta, timezone
@@ -21,6 +22,14 @@ from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 from ashare_finance import atomic_path, security_code
+from pdf_validation import (
+    COMPANY_MATCH,
+    STATUS_INVALID,
+    STATUS_MISMATCH,
+    STATUS_UNVERIFIED,
+    STATUS_VERIFIED,
+    validate_pdf,
+)
 
 
 CLOCK = timezone(timedelta(hours=8))
@@ -39,14 +48,28 @@ REPORT_TITLE = {
     for kind, (_, _, pattern) in PERIODS.items()
 }
 EXCLUDED = re.compile(
-    r"摘要|英文|英译|翻译|H股|海外|取消|披露|编制|问询|审核|补充|差异|说明|审计报告|社会责任|"
+    r"摘要|英文|英译|翻译|H股|海外|取消|披露|编制|问询|审核|补充(?!后)|差异|说明|审计报告|社会责任|"
     r"可持续|投资者关系|董事会|监事会|股东大会|内控|内部控制|更正公告|修订公告|提示性公告"
 )
 REPORT_SUFFIX = re.compile(
     r"^(?:报告)?(?:[（(]?(?:全文|正文|修订(?:稿|版|后)?|更正(?:稿|版|后)?|更新(?:后|版)?|"
-    r"修正版|修订及更新|挂网版|挂网稿|上网版|A股)[）)]?)*$"
+    r"补充后|修正(?:版|后|稿)?|修订及更新|挂网版|挂网稿|上网版|A股)[）)]?)*$"
 )
 LOG = logging.getLogger(__name__)
+
+# 上交所 DK 公告接口 BULLETIN_TYPE 的真实取值（2026-12 实测 600690/600030）：
+# 第一季度季报 / 半年报 / 第三季度季报 / 年报；另含“半年报摘要”“年报摘要”等，
+# 摘要类不在映射内，会被过滤。季报的“报告”写法是历史兼容。
+SSE_KIND_BY_TYPE = {
+    "第一季度季报": "一季报",
+    "第一季度报告": "一季报",
+    "半年报": "中报",
+    "半年度报告": "中报",
+    "第三季度季报": "三季报",
+    "第三季度报告": "三季报",
+    "年报": "年报",
+    "年度报告": "年报",
+}
 
 
 @dataclass(frozen=True)
@@ -63,8 +86,9 @@ class Company:
     def directory(self):
         return self.digits + self.name
 
-    def folder(self, root):
-        return root / self.sector / self.directory
+    def year_folder(self, root, year):
+        """Return the company-year folder shared by A-share and HK reports."""
+        return Path(root) / self.sector / self.directory / str(year)
 
 
 def read_companies(path: Path) -> list[Company]:
@@ -103,6 +127,8 @@ def update_announcement_index(path, records):
     previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else []
     by_period = {(row["code"], row["year"], row["period"]): row for row in previous}
     for row in records:
+        if row.get("downloaded") is False:
+            continue
         by_period[row["code"], row["year"], row["period"]] = row
     save_json(path, list(by_period.values()))
 
@@ -115,6 +141,56 @@ def is_pdf(path):
             return False
         source.seek(max(0, path.stat().st_size - 8192))
         return b"%%EOF" in source.read()
+
+
+def _file_signature(path):
+    """用于检测下载期间旧文件是否被外部改动（不比较易变的 atime）。"""
+    stat = path.stat()
+    return stat.st_size, stat.st_mtime_ns
+
+
+def assess_pdf(path, *, company, year, kind, code=""):
+    """采集流程使用的 PDF 判定，返回 ``(status, reason, company_status)``。
+
+    * 头/尾/大小不合法 → ``invalid``（旧文件必须重新下载，新下载必须拒绝）；
+    * 头/尾正常但解析器完全打不开（极简/非标准旧式 PDF）→ 降级为 ``unverified``，
+      由 ``download`` 决定是保留旧稿并告警，还是拒绝替换已确认的旧稿；
+    * 其余沿用 ``pdf_validation.validate_pdf`` 的 ``verified/unverified/mismatch``。
+    """
+    if not is_pdf(path):
+        return STATUS_INVALID, "PDF 文件头/尾/大小校验失败", "unknown"
+    result = validate_pdf(path, company=company, year=year, kind=kind, code=code)
+    if result.status == STATUS_INVALID:
+        return STATUS_UNVERIFIED, f"PDF 解析器无法打开，无法核对内容：{result.reason}", "unknown"
+    return result.status, result.reason, result.company_status
+
+
+def archive_previous(target, previous=None):
+    """把当前 ``target`` 归档到同目录 ``历史披露版本/``，返回归档路径。
+
+    沿用既有命名 ``{报告类型}_{披露日期}_{公告ID}.pdf``（真实归档 9 处均为此格式）；
+    同内容已归档则直接复用，同名但内容不同则追加 ``-2``、``-3``…，绝不覆盖既有版本。
+    """
+    target = Path(target)
+    archive = target.parent / "历史披露版本"
+    archive.mkdir(parents=True, exist_ok=True)
+    stamp = re.sub(r"[^0-9-]", "", str((previous or {}).get("published", ""))) or "未知日期"
+    identifier = re.sub(r"[^a-zA-Z0-9_-]", "_", str((previous or {}).get("id", ""))) or "unknown"
+    base = f"{target.stem}_{stamp}_{identifier}"
+    current = target.read_bytes()
+    serial = 1
+    while True:
+        backup = archive / (f"{base}.pdf" if serial == 1 else f"{base}-{serial}.pdf")
+        if not backup.exists():
+            break
+        if backup.is_file() and backup.read_bytes() == current:
+            return backup
+        serial += 1
+        if serial > 999:
+            raise ValueError(f"历史披露版本重名过多：{archive / base}.pdf")
+    with atomic_path(backup) as archived:
+        copyfile(target, archived)
+    return backup
 
 
 class Cninfo:
@@ -166,14 +242,14 @@ class Cninfo:
             page += 1
 
     def sse_reports(self, company, missing, today):
-        kind_by_type = {
-            "第一季度季报": "一季报", "第一季度报告": "一季报", "半年报": "中报",
-            "第三季度季报": "三季报", "第三季度报告": "三季报", "年报": "年报",
-        }
+        if not missing:
+            return {}
         begin = date(min(year for year, _ in missing), 1, 1)
-        end = min(today, date(max(year + (kind == "年报") for year, kind in missing), 12, 31))
+        end = today
         chosen = {}
+        seen = set()
         page = 1
+        page_size = 25
         while True:
             time.sleep(max(0, self.last_query + self.delay - time.monotonic()))
             self.last_query = time.monotonic()
@@ -182,46 +258,112 @@ class Cninfo:
                 params={
                     "isPagination": "true", "productId": company.digits, "securityType": "0101",
                     "reportType2": "DQBG", "reportType": "ALL", "beginDate": begin.isoformat(), "endDate": end.isoformat(),
-                    "pageHelp.pageSize": 25, "pageHelp.pageNo": page, "pageHelp.beginPage": page, "pageHelp.endPage": page,
+                    "pageHelp.pageSize": page_size, "pageHelp.pageNo": page,
+                    "pageHelp.beginPage": page, "pageHelp.endPage": page,
                 },
                 headers={"Referer": "https://www.sse.com.cn/", "Origin": "https://www.sse.com.cn"},
                 timeout=(10, 35),
             )
             response.raise_for_status()
             listing = response.json()["pageHelp"]
-            for row in listing.get("data") or []:
-                kind = kind_by_type.get(row.get("BULLETIN_TYPE"))
-                title = row.get("TITLE") or ""
-                if not kind or row.get("SECURITY_CODE") != company.digits or EXCLUDED.search(title):
+            data = listing.get("data") or []
+            progress = False
+            for row in data:
+                # 服务端忽略 pageSize 时会重复返回前面的行；按公告 URL/日期/标题去重。
+                marker = (row.get("URL"), row.get("SSEDATE"), row.get("TITLE"))
+                if marker in seen:
                     continue
-                published = date.fromisoformat(row["SSEDATE"])
-                explicit = re.search(r"(20\d{2})\s*年", title)
+                seen.add(marker)
+                progress = True
+                kind = SSE_KIND_BY_TYPE.get(str(row.get("BULLETIN_TYPE") or "").strip())
+                raw_title = (row.get("TITLE") or "").strip()
+                title = re.sub(r"\s+|<[^>]+>", "", unicodedata.normalize("NFKC", raw_title))
+                securities = str(row.get("SECURITY_CODE") or "").strip()
+                if not kind or not title or securities != company.digits or EXCLUDED.search(title):
+                    continue
+                try:
+                    published = date.fromisoformat(str(row["SSEDATE"]))
+                except (KeyError, TypeError, ValueError):
+                    continue
+                explicit = re.search(r"(20\d{2})年", title)
                 year = int(explicit.group(1)) if explicit else published.year - int(kind == "年报" and published.month <= 6)
                 if (year, kind) not in missing or published > today:
                     continue
-                relative = row.get("URL") or ""
+                relative = str(row.get("URL") or "")
                 if not relative.startswith("/disclosure/") or not relative.lower().endswith(".pdf"):
                     continue
                 url = SSE_PDF + relative
                 key = (year, kind)
-                if key not in chosen or published.isoformat() > chosen[key]["published"]:
-                    chosen[key] = {
-                        "symbol": company.symbol, "code": company.digits, "year": year, "period": kind,
-                        "title": title, "published": published.isoformat(), "url": url, "id": url.rsplit("/", 1)[-1],
-                    }
-            if page * 25 >= int(listing.get("total", 0)) or not listing.get("data"):
+                candidate = {
+                    "symbol": company.symbol, "code": company.digits, "year": year, "period": kind,
+                    "title": title, "published": published.isoformat(), "url": url,
+                    "id": Path(relative).stem,
+                }
+                existing = chosen.get(key)
+                if existing is None or report_rank(candidate) > report_rank(existing):
+                    chosen[key] = candidate
+            total = int(listing.get("total", 0) or 0)
+            # 以“已见到的唯一公告条数”判断是否翻完，而不是 page*pageSize：
+            # 服务端可能真的按较小页返回（此时 page*pageSize 会过早停），也可能忽略
+            # pageSize 一次返回全部（len(seen) 立刻达到 total，只请求一页）。
+            if not data or len(seen) >= total:
+                return chosen
+            if not progress:
+                # 服务端忽略了 pageNo 且持续返回同一页时，避免无限翻页。
                 return chosen
             page += 1
+            if page > 40:  # 防御异常 total 或异常分页，避免无限请求
+                return chosen
 
-    def download(self, record, target, reuse):
-        if is_pdf(target):
-            return
+    def download(self, record, target, reuse, previous=None, company_name=None):
+        """下载/复用一份报告 PDF。
+
+        每次运行都要判断旧文件是否还能复用：
+          * 文件头/尾/大小无效（``invalid``）或内容错公司/错报告期（``mismatch``）→ 重新下载；
+          * 内容 ``verified``（或仅有身份/报告期无法确认的 ``unverified``）且没有比旧记录
+            更新的更正文告 → 保留旧稿，不发起下载；
+          * 有更新披露 → 下载到临时文件，结构 + 内容校验通过后先把旧稿归档到
+            ``历史披露版本/``，再原子替换目标；任何失败都不动旧稿与旧索引。
+        """
+        target = Path(target)
+        name = company_name or record.get("company") or ""
+        if not name:
+            # 直接调用 download 时没有公司简称：从 "长江电力-2025" 还原。
+            match = re.match(r"^(.+)-20\d{2}$", target.parent.name)
+            name = match.group(1) if match else ""
+        code = str(record.get("code") or "".join(ch for ch in str(record.get("symbol", "")) if ch.isdigit())[:6])
+        signature = _file_signature(target) if target.exists() else None
+        if target.exists() and not target.is_file():
+            raise ValueError(f"目标路径不是普通文件：{target}")
+        old_status, old_reason = None, ""
         if target.exists():
-            raise ValueError(f"目标目录中的文件无法确认为 PDF：{target}")
-        if reuse and is_pdf(reuse):
-            with atomic_path(target) as temporary:
-                copyfile(reuse, temporary)
+            old_status, old_reason, _ = assess_pdf(
+                target, company=name, year=record["year"], kind=record["period"], code=code,
+            )
+        same_as_previous = previous is not None and same_announcement(previous, record)
+        newer = (previous is None and revised(record)) or (previous is not None and not same_as_previous)
+        if old_status in (STATUS_VERIFIED, STATUS_UNVERIFIED) and not newer:
+            record["content_status"] = old_status
+            if old_status == STATUS_VERIFIED:
+                record.pop("content_warning", None)
+            else:
+                record["content_warning"] = old_reason
+                LOG.warning("%s %s年%s 已有 PDF 内容无法完全确认，保留原稿并跳过下载：%s",
+                            record.get("symbol", ""), record["year"], record["period"], old_reason)
             return
+        if not target.exists() and reuse and is_pdf(reuse):
+            reuse_status, reuse_reason, _ = assess_pdf(
+                reuse, company=name, year=record["year"], kind=record["period"], code=code,
+            )
+            if reuse_status != STATUS_MISMATCH:
+                with atomic_path(target) as temporary:
+                    copyfile(reuse, temporary)
+                record["content_status"] = reuse_status
+                if reuse_status == STATUS_VERIFIED:
+                    record.pop("content_warning", None)
+                else:
+                    record["content_warning"] = reuse_reason
+                return
         for attempt in range(2):
             try:
                 with atomic_path(target) as temporary:
@@ -232,13 +374,61 @@ class Cninfo:
                                 output.write(chunk)
                     if not is_pdf(temporary):
                         raise ValueError(f"下载内容未通过 PDF 完整性校验：{record['url']}")
-                    if target.exists():
-                        raise ValueError(f"目标文件在下载期间出现：{target}")
+                    status, reason, company_status = assess_pdf(
+                        temporary, company=name, year=record["year"], kind=record["period"], code=code,
+                    )
+                    if status == STATUS_MISMATCH:
+                        raise ValueError(f"下载内容与公告所示公司/报告期不符，拒绝替换：{reason}")
+                    if status == STATUS_UNVERIFIED and name and company_status != COMPANY_MATCH:
+                        # 新稿身份未知（无文字层/乱码）：旧稿已确认、无旧稿或旧稿结构损坏时拒绝，
+                        # 只有旧稿本身同样无法确认（旧式/非标准 PDF）才允许同级别替换。
+                        if old_status != STATUS_UNVERIFIED:
+                            raise ValueError(f"下载内容无法确认公司身份，保留旧稿：{reason}")
+                    if signature is None:
+                        if target.exists():
+                            raise ValueError(f"目标文件在下载期间出现：{target}")
+                    else:
+                        if not target.exists() or _file_signature(target) != signature:
+                            raise ValueError(f"下载期间文件发生变化：{target}")
+                        if old_status in (STATUS_VERIFIED, STATUS_UNVERIFIED):
+                            archived = archive_previous(target, previous)
+                            LOG.info("%s 旧稿已归档到 %s", target, archived)
+                        else:
+                            # 结构损坏或内容错公司/错期的旧稿本身不是有效披露，不进入正式历史。
+                            LOG.warning("%s 旧稿判定为 %s，不作为历史版本归档，直接替换。", target, old_status)
+                    record["content_status"] = status
+                    if status == STATUS_VERIFIED:
+                        record.pop("content_warning", None)
+                    else:
+                        record["content_warning"] = reason
+                        LOG.warning("%s %s年%s 新稿内容未能完全确认，已保留并告警：%s",
+                                    record.get("symbol", ""), record["year"], record["period"], reason)
                 return
             except requests.RequestException:
                 if attempt:
                     raise
                 time.sleep(2)
+
+
+def revised(row):
+    return bool(re.search(r"更正|修订|修正|更新|补充后", row["title"]))
+
+
+def same_announcement(old, new):
+    """两份记录是否指向同一公告发布：URL、披露日期、是否更正三者都一致。
+
+    只比 URL 不够：同一 URL 若披露日期更晚或标题新增了“更正/修订”，说明公告被
+    重新发布过，必须按“有更新披露”处理并重新下载；标题空格/HTML 差异不影响判定。
+    """
+    return bool(
+        old.get("url") == new.get("url")
+        and old.get("published") == new.get("published")
+        and revised(old) == revised(new)
+    )
+
+
+def report_rank(row):
+    return ("正文" not in row["title"], row["published"], revised(row), str(row["id"]))
 
 
 def select_reports(company, announcements, start, end, today, kinds=PERIODS):
@@ -264,28 +454,63 @@ def select_reports(company, announcements, start, end, today, kinds=PERIODS):
                 "title": title, "published": published, "url": url, "id": str(row.get("announcementId")),
             }
             existing = matches.get((year, kind))
-            rank = ("正文" not in title, published, candidate["id"])
-            if existing is None or rank > ("正文" not in existing["title"], existing["published"], existing["id"]):
+            if published > today.isoformat():
+                continue
+            if existing is None or report_rank(candidate) > report_rank(existing):
                 matches[(year, kind)] = candidate
     return matches
 
 
 def supplement_sse(client, company, matches, start, end, today, failures):
-    if not matches or not company.symbol.endswith(".SH"):
+    """用上交所公告接口补齐巨潮未覆盖的 (年份, 报告类型)。
+
+    补查范围是 [start, end] 内所有“报告期已结束但 matches 里缺失”的组合——即使巨潮
+    一条都没命中（matches 为空），或只命中了较晚年份，早年缺失也会补查；不再从首个
+    命中日期起算。无论补查成功、失败还是超时，都不破坏已有 matches；失败只记 failures。
+    """
+    if not company.symbol.endswith(".SH"):
         return
-    first = min(f"{year}-{PERIODS[kind][1]}" for year, kind in matches)
+    through = today.isoformat()
     missing = {
         (year, kind)
         for year in range(start, end + 1)
         for kind, (_, suffix, _) in PERIODS.items()
-        if first <= f"{year}-{suffix}" <= today.isoformat() and (year, kind) not in matches
+        if f"{year}-{suffix}" <= through and (year, kind) not in matches
     }
-    if missing:
-        try:
-            matches.update(client.sse_reports(company, missing, today))
-        except (requests.RequestException, ValueError, KeyError, TypeError) as exc:
-            LOG.warning("%s 上交所补查失败：%s", company.symbol, exc)
-            failures.append({"证券代码": company.symbol, "阶段": "上交所补查", "错误": str(exc)})
+    if not missing:
+        return
+    try:
+        candidates = client.sse_reports(company, missing, today)
+    except Exception as exc:  # noqa: BLE001 - 补查失败只能降级，不能拖垮已有匹配
+        LOG.warning("%s 上交所补查失败（不影响巨潮已有结果）：%s", company.symbol, exc)
+        failures.append({"证券代码": company.symbol, "阶段": "上交所补查", "错误": str(exc)})
+        return
+    for key, candidate in (candidates or {}).items():
+        if key not in missing:
+            continue
+        current = matches.get(key)
+        if current is None or report_rank(candidate) > report_rank(current):
+            matches[key] = candidate
+
+
+def merge_prior(matches, prior):
+    """把旧索引/清单里的已下载记录合并回 matches，全部基于 report_rank 判断。
+
+    规则（保持原有语义）：
+      * 本次没有找到公告 → 沿用旧记录；
+      * 与旧记录为同一公告发布（同 URL、同披露日期、同为更正/非更正）→ 沿用旧记录；
+      * 同 URL 但披露日期更晚或标题新增“更正/修订” → 视为更新披露，采用新记录；
+      * 新公告 rank 不高于旧记录 → 沿用旧记录（同标题但更旧的公告不能替代新稿）；
+      * 同日披露且新公告标题没有“更正/修订”等标记 → 沿用旧记录，避免同标题旧稿反客为主。
+    """
+    for old in prior:
+        key = old["year"], old["period"]
+        new = matches.get(key)
+        if new is None or same_announcement(old, new) or report_rank(new) <= report_rank(old) or (
+            new["published"] == old["published"] and not revised(new)
+        ):
+            matches[key] = old
+    return matches
 
 
 def current_pdf_url(record):
@@ -298,12 +523,32 @@ def current_pdf_url(record):
 def collect_reports(companies, root, cache, start, end, today, direct, delay, workers, reuse_root, reuse_index, refresh):
     client = Cninfo(direct, delay)
     code_map = {}
+    cache = Path(cache)
+    if reuse_index is None and (cache.parent / "announcements.json").is_file():
+        reuse_index = cache.parent / "announcements.json"
     if reuse_index:
         for item in json.loads(reuse_index.read_text(encoding="utf-8")):
             code_map[(item["code"], item["year"], item["period"])] = current_pdf_url(item)
+    # 早期归档仅保留统一清单，使用已下载文件对应的原公告作为比较基准。
+    project = Path(__file__).resolve().parents[2]
+    manifest = root / "采集清单.csv"
+    if not manifest.exists() and root.resolve() == project / "财报":
+        manifest = project / "采集/数据/采集清单.csv"
+    if manifest.exists():
+        with manifest.open(encoding="utf-8-sig", newline="") as stream:
+            for row in csv.DictReader(stream):
+                if row["PDF状态"] != "已下载" or not row["来源"]:
+                    continue
+                symbol = row["证券代码"]
+                year, kind = int(row["报告期"][:4]), row["报告类型"]
+                key = (symbol[:6], year, kind)
+                code_map.setdefault(key, current_pdf_url(dict(
+                    symbol=symbol, code=symbol[:6], year=year, period=kind,
+                    title=row["公告标题"], published=row["披露日期"],
+                    url=row["来源"], id=Path(row["来源"]).stem)))
     organizations = None
     records, failures = [], []
-    through = min(today, date(end + 1, 6, 30)).isoformat()
+    through = today.isoformat()
     for company in companies:
         prior = [
             row for (code, year, _), row in code_map.items() if code == company.digits and start <= year <= end
@@ -312,21 +557,7 @@ def collect_reports(companies, root, cache, start, end, today, direct, delay, wo
             date.fromisoformat(f"{year}-{suffix}") <= today
             for year in range(start, end + 1) for _, suffix, _ in PERIODS.values()
         )
-        if len(prior) == expected and not refresh:
-            records.extend({**row, "symbol": company.symbol} for row in prior)
-            continue
         cache_path = cache / f"{company.symbol}-{start}-{end}.json"
-        if not refresh and cache_path.exists() and time.time() - cache_path.stat().st_mtime < 86400 * 7:
-            existing = json.loads(cache_path.read_text(encoding="utf-8"))
-            matches = {(row["year"], row["period"]): current_pdf_url(row) for row in existing}
-            supplement_sse(client, company, matches, start, end, today, failures)
-            batch = list(matches.values())
-            if batch != existing:
-                save_json(cache_path, batch)
-            if len(batch) > len(existing):
-                LOG.info("%s 上交所补齐 %d 份 PDF。", company.symbol, len(batch) - len(existing))
-            records.extend(batch)
-            continue
         if organizations is None:
             try:
                 organizations = client.organizations()
@@ -335,7 +566,7 @@ def collect_reports(companies, root, cache, start, end, today, direct, delay, wo
                 organizations = {}
         fallback = {"SH": "gssh0", "SZ": "gssz0", "BJ": "gssz0"}[company.symbol[-2:]] + company.digits
         org = organizations.get(company.digits, fallback)
-        matches = {(row["year"], row["period"]): {**row, "symbol": company.symbol} for row in prior}
+        matches = {}
         request_failed = False
         try:
             announcements = client.search(company, org, ";".join(CATEGORIES.values()), f"{start}-01-01", through)
@@ -352,7 +583,11 @@ def collect_reports(companies, root, cache, start, end, today, direct, delay, wo
                 failures.append({"证券代码": company.symbol, "报告类型": kind, "阶段": "公告检索", "错误": str(exc)})
                 LOG.warning("%s %s 公告检索失败：%s", company.symbol, kind, exc)
                 time.sleep(4)
+        # 巨潮缺失的全部 (年份, 类型) 都补查上交所，再合并旧索引：
+        # 不因首个命中年份而缩范围，也不因旧索引已有巨潮记录而跳过——每轮都要
+        # 实际查询公告，才可能发现上交所侧比旧记录更新的更正/修订披露。
         supplement_sse(client, company, matches, start, end, today, failures)
+        merge_prior(matches, prior)
         batch = list(matches.values())
         records.extend(batch)
         if not request_failed:
@@ -365,14 +600,14 @@ def collect_reports(companies, root, cache, start, end, today, direct, delay, wo
         for record in records:
             company = mapping[record["symbol"]]
             filename = record["period"] + ".pdf"
-            target = company.folder(root) / str(record["year"]) / filename
+            target = company.year_folder(root, record["year"]) / filename
             previous = code_map.get((company.digits, record["year"], record["period"]))
             reuse = None
             if reuse_root and previous and previous["url"] == record["url"]:
+                current = company.year_folder(reuse_root, record["year"]) / filename
                 legacy = reuse_root / company.directory / str(record["year"]) / filename
-                by_sector = company.folder(reuse_root) / str(record["year"]) / filename
-                reuse = by_sector if by_sector.is_file() else legacy
-            futures[pool.submit(client.download, record, target, reuse)] = record
+                reuse = next((path for path in (current, legacy) if path.is_file()), None)
+            futures[pool.submit(client.download, record, target, reuse, previous, company.name)] = record
         for index, task in enumerate(as_completed(futures), 1):
             record = futures[task]
             try:

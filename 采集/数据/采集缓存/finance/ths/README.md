@@ -8,4 +8,4 @@
 | -benefit.json.gz | 利润表 |
 | -cash.json.gz | 现金流量表 |
 
-前缀为带交易所的证券代码。数据由 [ashare_finance.py](../../../../代码/ashare_finance.py) 获取，估值通过 [history.py](../../../../../Model/代码/history.py) 等程序读取。重算应结合披露日期、累计口径和币种进行校验，缺失报表应参照[采集清单](../../../采集清单.csv)和公告原文。
+前缀为带交易所的证券代码。数据由 [ashare_finance.py](../../../../代码/ashare_finance.py) 获取，估值通过 [history.py](../../../../../模型/代码/shared/history.py) 等程序读取。重算应结合披露日期、累计口径和币种进行校验，缺失报表应参照[采集清单](../../../采集清单.csv)和公告原文。

@@ -226,7 +226,7 @@ function yearlyWorkbook(company,year){
   const checks=company.checks[year]??[];
   const audit=tab(workbook,'数据核验',company.name+' '+year+' 年财务数据核验',
     [22,120,112,167,155,155,135,114],Math.max(14,9+checks.length),
-    ['单位为人民币元。两源差额的绝对值 ≤ 1 元标为一致。'],7);
+    ['金额以同花顺为来源；东方财富仅用于独立核验，差异只记录、不覆盖金额。差额绝对值 ≤ 1 元标为一致。单位为人民币元。'],7);
   sourceLink(audit,'B6',emUrl(company),'东方财富 F10');
   header(audit,7,['报告期','报表','科目','同花顺金额','东方财富金额','差额','核验状态']);
   if(checks.length){
@@ -484,14 +484,13 @@ if(demo){
     await save(industryWorkbook(sector,companies),file);
   }
   for(const company of model.companies){
-    const folder=path.join(output,company.sector,company.symbol.slice(0,6)+company.name);
-    const annual=path.join(folder,'逐年财务同比.xlsx');
+    const annual=path.join(output,company.sector,company.symbol.slice(0,6)+company.name,'逐年财务同比.xlsx');
     if(requested(annual)){
       hyperlinkJobs=[];
       await save(annualWorkbook(company),annual);
     }
     for(const year of model.years){
-      const file=path.join(folder,String(year),'年内财务环比.xlsx');
+      const file=path.join(output,company.sector,company.symbol.slice(0,6)+company.name,String(year),'年内财务环比.xlsx');
       if(!requested(file))continue;
       hyperlinkJobs=[];
       await save(yearlyWorkbook(company,year),file);
@@ -500,4 +499,3 @@ if(demo){
 }
 await fs.writeFile(path.join(stage,demo?'demo_links.json':'workbook_links.json'),JSON.stringify(links),'utf8');
 console.log('共生成 '+built+' 个 Excel。');
-

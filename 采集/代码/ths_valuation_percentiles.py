@@ -13,14 +13,16 @@ import gzip
 import hashlib
 import json
 import math
+import os
 from pathlib import Path
+import tempfile
 import time
 
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_MODEL = ROOT / "Model/数据/model.json"
-DEFAULT_OUTPUT = ROOT / "Model/数据/同花顺估值分位.json"
+DEFAULT_MODEL = ROOT / "模型/数据/model.json"
+DEFAULT_OUTPUT = ROOT / "模型/数据/同花顺估值分位.json"
 DEFAULT_CACHE = ROOT / "采集/数据/采集缓存/valuation"
 API = "https://basic.10jqka.com.cn/basicapi/finance/valuation/v1/trend/"
 PAGE = "https://basic.10jqka.com.cn/astockph/briefinfo/index.html"
@@ -39,6 +41,61 @@ def _finite(value, label):
     if not math.isfinite(number):
         raise ValueError(f"{label} 不是有限数值: {value!r}")
     return number
+
+
+def _atomic_write(path, data):
+    """先写同目录临时文件再 os.replace，失败时既有文件保持原样。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_path, path)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
+
+
+def _commit_cache_group(pending):
+    """成组提交同一股票的 PE/PB 原始缓存，保持两份全有或全无。
+
+    任一替换失败时，按旧字节原子恢复已经替换的项；原本不存在的项删除。
+    """
+    backups = []
+    for path, _ in pending:
+        path = Path(path)
+        try:
+            old_data = path.read_bytes()
+        except FileNotFoundError:
+            old_data = None
+        backups.append((path, old_data))
+
+    replaced = []
+    try:
+        for path, data in pending:
+            _atomic_write(path, data)
+            replaced.append(path)
+    except BaseException as exc:
+        rollback_failures = []
+        for path, old_data in reversed(backups):
+            if path not in replaced:
+                continue
+            try:
+                if old_data is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    _atomic_write(path, old_data)
+            except BaseException as rollback_exc:
+                rollback_failures.append(f"{path.name}: {rollback_exc!r}")
+        if rollback_failures:
+            raise RuntimeError(
+                f"缓存提交失败（{exc}），且回滚未完全成功: " + "; ".join(rollback_failures)
+            ) from exc
+        raise
 
 
 def parse_metric(payload, symbol, metric, expected_date, expected_value=None):
@@ -69,7 +126,12 @@ def parse_metric(payload, symbol, metric, expected_date, expected_value=None):
         raise ValueError(f"{symbol} {metric}: latest.value 与趋势末值不一致")
     model_gap = (abs(latest_value - float(expected_value)) / max(abs(float(expected_value)), 1e-12)
                  if expected_value is not None else None)
-    raw_quantile = str(latest.get("quantile") or "").strip()
+    quantile_raw = latest.get("quantile")
+    if quantile_raw is None:
+        raise ValueError(f"{symbol} {metric}: quantile 缺失")
+    raw_quantile = str(quantile_raw).strip()
+    if not raw_quantile:
+        raise ValueError(f"{symbol} {metric}: quantile 为空")
     try:
         quantile_points = Decimal(raw_quantile)
     except InvalidOperation as exc:
@@ -140,19 +202,24 @@ def main():
     for index, stock in enumerate(stocks):
         symbol, name = stock["code"], stock["name"]
         entry = {"code": symbol, "name": name, "sector": stock["sector"]}
+        pending = []
         for metric in METRICS:
             path = args.cache_dir / f"{symbol}-{metric}.json.gz"
+            expected = stock.get(metric) if asof == model["asof"] else None
             if args.offline:
                 if not path.exists():
                     raise FileNotFoundError(f"缺少官方原始缓存 {path}；联网运行一次生成")
                 payload = json.loads(gzip.decompress(path.read_bytes()).decode("utf-8"))
+                entry[metric] = parse_metric(payload, symbol, metric, asof, expected)
             else:
                 raw, payload = request_payload(session, symbol, metric)
-                path.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
+                # 先把该股票/metric 响应解析校验完，暂存；两项全通过后才成组原子提交。
+                entry[metric] = parse_metric(payload, symbol, metric, asof, expected)
+                pending.append((path, gzip.compress(raw, compresslevel=9, mtime=0)))
                 if args.delay and (index or metric != "pe"):
                     time.sleep(args.delay)
-            expected = stock.get(metric) if asof == model["asof"] else None
-            entry[metric] = parse_metric(payload, symbol, metric, asof, expected)
+        if pending:
+            _commit_cache_group(pending)
         result[symbol] = entry
         gaps = [entry[m]["model_value_relative_gap"] for m in METRICS if entry[m]["model_value_relative_gap"] is not None]
         if gaps and max(gaps) > 1e-3:
@@ -187,9 +254,7 @@ def main():
         "stocks": result,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    temp = args.output.with_suffix(args.output.suffix + ".tmp")
-    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(args.output)
+    _atomic_write(args.output, (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     print(f"已写入 {args.output}：{len(result)} 家 × 2 项，原始响应缓存 {len(result) * 2} 份")
     print(f"样本起始日范围 {starts[0]} 至 {starts[-1]}；不足十年的公司 {len(short)} 家")
 

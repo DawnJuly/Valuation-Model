@@ -11,18 +11,37 @@ import argparse
 import gzip
 import json
 import math
+import os
 from pathlib import Path
+import tempfile
 import time
 
 import requests
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OFFICIAL = ROOT / "Model/数据/同花顺估值分位.json"
-DEFAULT_OUTPUT = ROOT / "Model/数据/东方财富辅助估值分位.json"
+DEFAULT_OFFICIAL = ROOT / "模型/数据/同花顺估值分位.json"
+DEFAULT_OUTPUT = ROOT / "模型/数据/东方财富辅助估值分位.json"
 DEFAULT_CACHE = ROOT / "采集/数据/采集缓存/valuation_em"
 API = "https://datacenter-web.eastmoney.com/api/data/v1/get"
 REFERER = "https://data.eastmoney.com/gzfx/"
 METRICS = {"pe": "PE_TTM", "pb": "PB_MRQ"}
+
+
+def _atomic_write(path, data):
+    """先写同目录临时文件再 os.replace，失败时既有文件保持原样。"""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
+    temp_path = Path(temp_name)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_path, path)
+    except BaseException:
+        temp_path.unlink(missing_ok=True)
+        raise
 
 
 def request_history(session, symbol, retries=3, timeout=35):
@@ -61,6 +80,12 @@ def percentile(values, current):
 
 
 def summarize(metric_values, dates, key, official_value, official_points):
+    if not dates or len(metric_values) != len(dates):
+        raise ValueError(f"{key}: 日期与指标行数为空或不一致")
+    latest_date = dates[-1]
+    latest_value = metric_values[-1].get(key)
+    if not (isinstance(latest_value, (int, float)) and math.isfinite(latest_value) and latest_value > 0):
+        raise ValueError(f"{key}: 最新交易日 {latest_date} 的观测缺失或非正 {latest_value!r}，不回退到上一交易日")
     observations = []
     for date, row in zip(dates, metric_values):
         value = row.get(key)
@@ -105,15 +130,17 @@ def main():
             rows = json.loads(gzip.decompress(path.read_bytes()).decode("utf-8"))["result"]["data"]
         else:
             raw, rows = request_history(session, symbol)
-            path.write_bytes(gzip.compress(raw, compresslevel=9, mtime=0))
-            if args.delay and index:
-                time.sleep(args.delay)
         dates = [str(row["TRADE_DATE"])[:10] for row in rows]
         if dates != sorted(dates) or dates[-1] != asof:
             raise ValueError(f"{symbol}: 东方财富日期排序或截止日异常 {dates[0]}..{dates[-1]}")
         entry = {"code": symbol, "name": ths["name"]}
         for metric, key in METRICS.items():
             entry[metric] = summarize(rows, dates, key, ths[metric]["value"], ths[metric]["quantile_points"])
+        if not args.offline:
+            # PE、PB 两项全部解析并校验通过后，才原子替换该股票的原始缓存。
+            _atomic_write(path, gzip.compress(raw, compresslevel=9, mtime=0))
+            if args.delay and index:
+                time.sleep(args.delay)
         result[symbol] = entry
         if not args.offline:
             print(f"[{index + 1}/{len(official['stocks'])}] {symbol} {ths['name']} EM PE={entry['pe']['percentile_points']:.2f} PB={entry['pb']['percentile_points']:.2f}", flush=True)
@@ -132,9 +159,7 @@ def main():
         "stocks": result,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    temp = args.output.with_suffix(args.output.suffix + ".tmp")
-    temp.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    temp.replace(args.output)
+    _atomic_write(args.output, (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     print(f"已写入 {args.output}：{len(result)} 家；东方财富可得起点 {starts[0]} 至 {starts[-1]}；与同花顺分位最大绝对差 {max(gaps):.2f} 个百分点")
 
 
