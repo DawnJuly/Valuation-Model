@@ -854,6 +854,11 @@ class OfficialValuationPercentileTest(unittest.TestCase):
             # 得分只读同花顺官方分位；东财辅助值即使更低，也不会替代主分位。
             self.assertAlmostEqual(stock['factor5'], 100 * (1 - .777))
             self.assertEqual(stock['factor5_basis'], 'PE+PB')
+            # 模型 PE 为零时无法计算相对误差，保留空值而不是除零。
+            mini['stocks'][0]['pe'] = 0.0
+            valuation_percentiles.apply_percentiles(mini, op, ap)
+            self.assertIsNone(mini['stocks'][0]['em_vs_model_pe'])
+            self.assertEqual(mini['stocks'][0]['factor5_basis'], 'PB')
             official['asof'] = '2026-12-21'
             op.write_text(json.dumps(official, ensure_ascii=False), encoding='utf-8')
             with self.assertRaisesRegex(ValueError, '交易日或公司范围'):

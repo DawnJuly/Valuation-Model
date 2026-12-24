@@ -98,6 +98,7 @@ def apply_percentiles(data, official_path=OFFICIAL, auxiliary_path=AUXILIARY):
             stock.pop(key, None)
         stock['em_primary_pe_gap_pp'] = (stock['pe_em_pct'] - stock['pe_pos']) * 100
         stock['em_primary_pb_gap_pp'] = (stock['pb_em_pct'] - stock['pb_pos']) * 100
-        stock['em_vs_model_pe'] = abs(stock['pe'] - stock['em_pe']) / abs(stock['pe'])
+        stock['em_vs_model_pe'] = (abs(stock['pe'] - stock['em_pe']) / abs(stock['pe'])
+                                   if stock.get('pe') else None)
         stock['factor5'], stock['factor5_basis'] = valuation_position(stock)
     return official
