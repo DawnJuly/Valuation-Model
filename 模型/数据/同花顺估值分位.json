@@ -1,22 +1,25 @@
 {
   "schema": "ths-official-valuation-percentile/1",
-  "asof": "2026-12-22",
+  "asof": "2026-12-24",
   "source": {
     "publisher": "同花顺",
     "page": "https://basic.10jqka.com.cn/astockph/briefinfo/index.html",
     "api": "https://basic.10jqka.com.cn/basicapi/finance/valuation/v1/trend/?code=<证券代码>&market=<市场编号>&type=stock&id=<stock_pe|stock_pb>&period=10",
-    "method": "官方公开 F10 估值走势接口，period=10，使用服务端返回的 quantile；未在本地重算主分位。"
+    "method": "官方公开 F10 估值走势接口（period=10）及官方 quantile；官方最新趋势日为 2026-12-23，晚于该日的 2026-12-24 估值倍数按同花顺收盘较官方末日比例延伸，分位按官方含等值公式（(小于数+等于数−1)/(样本数−1)×100）在官方历史样本上续算。每项记录的 extension 标明官方末日、延伸日期与价格比例。",
+    "official_last_date": "2026-12-23",
+    "extended_metric_count": 100
   },
   "definition": {
     "quantile_points": "接口原始 quantile，0–100 的百分位点；页面以两位小数显示，例如 0.206101 显示为 0.21。",
     "quantile_fraction": "quantile_points / 100，写入项目 pe_pos、pb_pos，范围 0–1；不改变名次与分位含义。",
     "thirty_seventy": "接口同时返回的 30%、70% 分位参考倍数。",
-    "observations": "官方日度 trend_list 在 period=10 窗口内的记录数；上市不足十年者从可得日期起算。"
+    "observations": "官方日度 trend_list 在 period=10 窗口内的记录数；上市不足十年者从可得日期起算。",
+    "extension": "若截止日当天同花顺官方走势尚未更新，则 value=官方末日 value×当日收盘/末日收盘；quantile_points 按官方含等值口径在官方历史样本上加新增值续算；thirty/seventy 沿用官方末日值，industry_last 保留官方末日值。extension.extended=false 表示官方数据本身已到 asof。"
   },
   "coverage": {
     "instrument_count": 50,
     "metric_count": 100,
-    "earliest_sample_start": "2016-12-23",
+    "earliest_sample_start": "2016-12-26",
     "latest_sample_start": "2022-04-21",
     "full_window_count": 42,
     "shorter_history": [
@@ -24,49 +27,49 @@
         "code": "601319.SH",
         "name": "中国人保",
         "start": "2018-11-16",
-        "observations": 1965
+        "observations": 1967
       },
       {
         "code": "600938.SH",
         "name": "中国海油",
         "start": "2022-04-21",
-        "observations": 1134
+        "observations": 1136
       },
       {
         "code": "600941.SH",
         "name": "中国移动",
         "start": "2022-01-05",
-        "observations": 1203
+        "observations": 1205
       },
       {
         "code": "601728.SH",
         "name": "中国电信",
         "start": "2021-08-20",
-        "observations": 1293
+        "observations": 1295
       },
       {
         "code": "601658.SH",
         "name": "邮储银行",
         "start": "2019-12-10",
-        "observations": 1706
+        "observations": 1708
       },
       {
         "code": "605499.SH",
         "name": "东鹏饮料",
         "start": "2021-05-27",
-        "observations": 1353
+        "observations": 1355
       },
       {
         "code": "601881.SH",
         "name": "中国银河",
         "start": "2017-01-23",
-        "observations": 2407
+        "observations": 2409
       },
       {
         "code": "601298.SH",
         "name": "青岛港",
         "start": "2019-01-21",
-        "observations": 1921
+        "observations": 1923
       }
     ]
   },
@@ -77,35 +80,57 @@
       "sector": "保险",
       "pe": {
         "field": "stock_pe",
-        "value": 9.9680486841306,
-        "model_value_relative_gap": 1.9770543405221772e-05,
-        "quantile_points": 53.338829,
-        "quantile_fraction": 0.53338829,
-        "quantile_points_raw": "53.33882900",
+        "value": 9.975397042910382,
+        "model_value_relative_gap": null,
+        "quantile_points": 53.56407087,
+        "quantile_fraction": 0.5356407087,
+        "quantile_points_raw": "53.56407087",
         "thirty": 8.62194234904512,
         "seventy": 10.7624772165482,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 5.426064104304,
         "history_max": 19.859040166755,
-        "industry_last": 9.8256898896523
+        "industry_last": 10.0856224246,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 10.0856224246,
+          "official_last_quantile_points": 55.729596,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9890710382513661,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.94078192381665,
-        "model_value_relative_gap": 1.9770543406614803e-05,
-        "quantile_points": 16.158285,
-        "quantile_fraction": 0.16158285,
-        "quantile_points_raw": "16.15828500",
-        "thirty": 1.02222426616878,
+        "value": 0.9414754600671618,
+        "model_value_relative_gap": null,
+        "quantile_points": 16.27523692,
+        "quantile_fraction": 0.1627523692,
+        "quantile_points_raw": "16.27523692",
+        "thirty": 1.0221903271999,
         "seventy": 2.08149630870902,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.76260523200204,
         "history_max": 3.2117243987053,
-        "industry_last": 0.94078192381665
+        "industry_last": 0.95187850382481,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.95187850382481,
+          "official_last_quantile_points": 18.631492,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9890710382513661,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601319.SH": {
@@ -114,35 +139,57 @@
       "sector": "保险",
       "pe": {
         "field": "stock_pe",
-        "value": 9.8256898896523,
-        "model_value_relative_gap": 2.1293868074222035e-07,
-        "quantile_points": 46.843177,
-        "quantile_fraction": 0.46843177,
-        "quantile_points_raw": "46.84317700",
-        "thirty": 9.11426973567208,
+        "value": 10.091249075858956,
+        "model_value_relative_gap": null,
+        "quantile_points": 52.69582909,
+        "quantile_fraction": 0.5269582909,
+        "quantile_points_raw": "52.69582909",
+        "thirty": 9.1143282069037,
         "seventy": 11.803556205427,
-        "observations": 1965,
+        "observations": 1967,
         "sample_start": "2018-11-16",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 5.2576313526157,
         "history_max": 42.18541257843,
-        "industry_last": 9.8256898896523
+        "industry_last": 10.0856224246,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 10.105225875133,
+          "official_last_quantile_points": 52.875318,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9986168741355462,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.92535606670325,
-        "model_value_relative_gap": 2.129386725664609e-07,
-        "quantile_points": 4.175153,
-        "quantile_fraction": 0.04175153,
-        "quantile_points_raw": "4.17515300",
-        "thirty": 1.02721233798324,
-        "seventy": 1.35511650365508,
-        "observations": 1965,
+        "value": 0.950365690127664,
+        "model_value_relative_gap": null,
+        "quantile_points": 9.30824008,
+        "quantile_fraction": 0.0930824008,
+        "quantile_points_raw": "9.30824008",
+        "thirty": 1.0269196363541,
+        "seventy": 1.3550575200267,
+        "observations": 1967,
         "sample_start": "2018-11-16",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 0.84975393650582,
         "history_max": 3.9051157932475,
-        "industry_last": 0.94078192381665
+        "industry_last": 0.95187850382481,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.95168198609737,
+          "official_last_quantile_points": 9.618321,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9986168741355462,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601336.SH": {
@@ -151,35 +198,57 @@
       "sector": "保险",
       "pe": {
         "field": "stock_pe",
-        "value": 6.3218475187677,
-        "model_value_relative_gap": 0.000145320512827941,
-        "quantile_points": 14.509481,
-        "quantile_fraction": 0.14509481,
-        "quantile_points_raw": "14.50948100",
-        "thirty": 8.36326494046638,
-        "seventy": 14.492098534939,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 6.268457635691762,
+        "model_value_relative_gap": null,
+        "quantile_points": 13.7618459,
+        "quantile_fraction": 0.137618459,
+        "quantile_points_raw": "13.76184590",
+        "thirty": 8.36033735143162,
+        "seventy": 14.4853839582434,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.9383588901938,
         "history_max": 43.042301298961,
-        "industry_last": 9.8256898896523
+        "industry_last": 10.0856224246,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 6.3509692731728,
+          "official_last_quantile_points": 14.921682,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9870080244554833,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.2611906498848,
-        "model_value_relative_gap": 0.00014532051279416924,
-        "quantile_points": 32.31657,
-        "quantile_fraction": 0.3231657,
-        "quantile_points_raw": "32.31657000",
+        "value": 1.250539519636254,
+        "model_value_relative_gap": null,
+        "quantile_points": 31.52039555,
+        "quantile_fraction": 0.3152039555,
+        "quantile_points_raw": "31.52039555",
         "thirty": 1.2139904562127,
-        "seventy": 2.12987567092066,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 2.12972653331664,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.712868639311,
         "history_max": 3.5172753050149,
-        "industry_last": 0.94078192381665
+        "industry_last": 0.95187850382481,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.2670003572931,
+          "official_last_quantile_points": 32.728772,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9870080244554833,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601601.SH": {
@@ -188,35 +257,57 @@
       "sector": "保险",
       "pe": {
         "field": "stock_pe",
-        "value": 6.7721911436754,
-        "model_value_relative_gap": 3.549428275121755e-05,
-        "quantile_points": 8.037923,
-        "quantile_fraction": 0.08037923,
-        "quantile_points_raw": "8.03792300",
-        "thirty": 8.52638064160754,
-        "seventy": 13.824039718218,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 6.724315756412913,
+        "model_value_relative_gap": null,
+        "quantile_points": 7.54017305,
+        "quantile_fraction": 0.0754017305,
+        "quantile_points_raw": "7.54017305",
+        "thirty": 8.52378409747864,
+        "seventy": 13.8145612631118,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 4.8651855358915,
         "history_max": 30.578007630352,
-        "industry_last": 9.8256898896523
+        "industry_last": 10.0856224246,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 6.8374757626697,
+          "official_last_quantile_points": 9.356966,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9834500318268617,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.90682614988399,
-        "model_value_relative_gap": 3.5494282743485515e-05,
-        "quantile_points": 5.647156,
-        "quantile_fraction": 0.05647156,
-        "quantile_points_raw": "5.64715600",
-        "thirty": 1.12829465827464,
-        "seventy": 1.8590644525366,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 0.9004154251740165,
+        "model_value_relative_gap": null,
+        "quantile_points": 4.61475072,
+        "quantile_fraction": 0.0461475072,
+        "quantile_points_raw": "4.61475072",
+        "thirty": 1.12794600719492,
+        "seventy": 1.85850919772358,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.76437473355575,
         "history_max": 3.1881983926454,
-        "industry_last": 0.94078192381665
+        "industry_last": 0.95187850382481,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.91556804721578,
+          "official_last_quantile_points": 6.883759,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9834500318268617,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601628.SH": {
@@ -225,35 +316,57 @@
       "sector": "保险",
       "pe": {
         "field": "stock_pe",
-        "value": 12.88832316126,
-        "model_value_relative_gap": 1.0436936112335864e-05,
-        "quantile_points": 18.301731,
-        "quantile_fraction": 0.18301731,
-        "quantile_points_raw": "18.30173100",
-        "thirty": 15.6348724656796,
-        "seventy": 29.710117095078,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 12.813651532283188,
+        "model_value_relative_gap": null,
+        "quantile_points": 17.88215904,
+        "quantile_fraction": 0.1788215904,
+        "quantile_points_raw": "17.88215904",
+        "thirty": 15.6137905518298,
+        "seventy": 29.7079005445502,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 4.0347821873637,
         "history_max": 78.084503150505,
-        "industry_last": 9.8256898896523
+        "industry_last": 10.0856224246,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 12.910724649952,
+          "official_last_quantile_points": 18.384171,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9924812030075189,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.4969187310909,
-        "model_value_relative_gap": 1.0436936167802353e-05,
-        "quantile_points": 1.360264,
-        "quantile_fraction": 0.01360264,
-        "quantile_points_raw": "1.36026400",
-        "thirty": 1.89728907554586,
+        "value": 1.4882459690336032,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.7828595,
+        "quantile_fraction": 0.007828595,
+        "quantile_points_raw": "0.78285950",
+        "thirty": 1.89684449037798,
         "seventy": 2.2925783216499,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.4408891728884,
         "history_max": 3.5985790078777,
-        "industry_last": 0.94078192381665
+        "industry_last": 0.95187850382481,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.4995205597081,
+          "official_last_quantile_points": 1.401484,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9924812030075189,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "000408.SZ": {
@@ -262,35 +375,57 @@
       "sector": "化工",
       "pe": {
         "field": "stock_pe",
-        "value": 13.61804201254,
-        "model_value_relative_gap": 5.433142126276984e-05,
-        "quantile_points": 22.382523,
-        "quantile_fraction": 0.22382523,
-        "quantile_points_raw": "22.38252300",
+        "value": 14.064071508077568,
+        "model_value_relative_gap": null,
+        "quantile_points": 24.22744129,
+        "quantile_fraction": 0.2422744129,
+        "quantile_points_raw": "24.22744129",
         "thirty": 16.5524368219566,
         "seventy": 31.049913086108,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
-        "history_min": -287.98343102244,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
+        "history_min": -287.60300376878,
         "history_max": 14251.713753054,
-        "industry_last": 11.7519228
+        "industry_last": 11.83427133,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 13.720302433468,
+          "official_last_quantile_points": 22.959604,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0250555026958452,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 5.4297984935053,
-        "model_value_relative_gap": 5.4331421285365736e-05,
-        "quantile_points": 71.39324,
-        "quantile_fraction": 0.7139324,
-        "quantile_points_raw": "71.39324000",
+        "value": 5.60763979262155,
+        "model_value_relative_gap": null,
+        "quantile_points": 74.82488669,
+        "quantile_fraction": 0.7482488669,
+        "quantile_points_raw": "74.82488669",
         "thirty": 3.088882312303,
         "seventy": 5.34258684122194,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.92255955030134,
         "history_max": 9.8585880134399,
-        "industry_last": 2.24060227
+        "industry_last": 2.23650947,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 5.4705718645222,
+          "official_last_quantile_points": 72.506183,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0250555026958452,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "000333.SZ": {
@@ -299,35 +434,57 @@
       "sector": "家电",
       "pe": {
         "field": "stock_pe",
-        "value": 14.773335537586,
-        "model_value_relative_gap": 1.5879444032038512e-05,
-        "quantile_points": 52.349547,
-        "quantile_fraction": 0.52349547,
-        "quantile_points_raw": "52.34954700",
-        "thirty": 13.2884455576022,
+        "value": 14.871088664942455,
+        "model_value_relative_gap": null,
+        "quantile_points": 53.31685208,
+        "quantile_fraction": 0.5331685208,
+        "quantile_points_raw": "53.31685208",
+        "thirty": 13.2920741345736,
         "seventy": 16.686283851451,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 9.5000050295405,
         "history_max": 27.697036010102,
-        "industry_last": 15.33828963
+        "industry_last": 15.50576407,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 14.927848545343,
+          "official_last_quantile_points": 53.915911,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9961977186311786,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 3.1517512327331,
-        "model_value_relative_gap": 1.5879444006256e-05,
-        "quantile_points": 46.166529,
-        "quantile_fraction": 0.46166529,
-        "quantile_points_raw": "46.16652900",
+        "value": 3.17260593672769,
+        "model_value_relative_gap": null,
+        "quantile_points": 46.51833539,
+        "quantile_fraction": 0.4651833539,
+        "quantile_points_raw": "46.51833539",
         "thirty": 2.7374313255263,
         "seventy": 4.02994226071306,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 2.0188567483473,
         "history_max": 6.679712967452,
-        "industry_last": 1.74283238
+        "industry_last": 1.75652419,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 3.1847151196923,
+          "official_last_quantile_points": 46.990932,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9961977186311786,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "000651.SZ": {
@@ -336,35 +493,57 @@
       "sector": "家电",
       "pe": {
         "field": "stock_pe",
-        "value": 8.8889052733203,
-        "model_value_relative_gap": 7.244081413874231e-05,
-        "quantile_points": 50.577082,
-        "quantile_fraction": 0.50577082,
-        "quantile_points_raw": "50.57708200",
+        "value": 8.830217732155665,
+        "model_value_relative_gap": null,
+        "quantile_points": 50.0618047,
+        "quantile_fraction": 0.500618047,
+        "quantile_points_raw": "50.06180470",
         "thirty": 7.84444348790772,
         "seventy": 12.1637091722636,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 6.1714274560679,
         "history_max": 25.695858480217,
-        "industry_last": 15.33828963
+        "industry_last": 15.50576407,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 8.9159918307809,
+          "official_last_quantile_points": 50.783182,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9903797468354429,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.4658125092502,
-        "model_value_relative_gap": 7.244081416681841e-05,
-        "quantile_points": 4.492993,
-        "quantile_fraction": 0.04492993,
-        "quantile_points_raw": "4.49299300",
-        "thirty": 1.92163158640256,
+        "value": 1.456134722241417,
+        "model_value_relative_gap": null,
+        "quantile_points": 3.91429749,
+        "quantile_fraction": 0.0391429749,
+        "quantile_points_raw": "3.91429749",
+        "thirty": 1.92061641440118,
         "seventy": 3.17367652235186,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.3529657658015,
         "history_max": 5.8901395347145,
-        "industry_last": 1.74283238
+        "industry_last": 1.75652419,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.4702791801773,
+          "official_last_quantile_points": 5.193735,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9903797468354429,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600690.SH": {
@@ -373,35 +552,57 @@
       "sector": "家电",
       "pe": {
         "field": "stock_pe",
-        "value": 12.579370090746,
-        "model_value_relative_gap": 4.966512528668626e-05,
-        "quantile_points": 25.968673,
-        "quantile_fraction": 0.25968673,
-        "quantile_points_raw": "25.96867300",
-        "thirty": 12.9939310512088,
+        "value": 12.46351589173443,
+        "model_value_relative_gap": null,
+        "quantile_points": 24.22744129,
+        "quantile_fraction": 0.2422744129,
+        "quantile_points_raw": "24.22744129",
+        "thirty": 12.991585187116,
         "seventy": 16.1465247729236,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 9.6893543003672,
         "history_max": 37.946653314297,
-        "industry_last": 12.22000056
+        "industry_last": 12.3518558,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 12.631283582852,
+          "official_last_quantile_points": 26.545754,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9867180805484148,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.7559298129964,
-        "model_value_relative_gap": 4.966512529666095e-05,
-        "quantile_points": 7.21352,
-        "quantile_fraction": 0.0721352,
-        "quantile_points_raw": "7.21352000",
-        "thirty": 2.29734433782684,
+        "value": 1.74006297733681,
+        "model_value_relative_gap": null,
+        "quantile_points": 7.08693861,
+        "quantile_fraction": 0.0708693861,
+        "quantile_points_raw": "7.08693861",
+        "thirty": 2.2972275728086,
         "seventy": 2.9258405393639,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.4487311291634,
         "history_max": 6.3744895504224,
-        "industry_last": 1.88347033
+        "industry_last": 1.86494863,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.7634854490248,
+          "official_last_quantile_points": 7.29596,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9867180805484148,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600066.SH": {
@@ -410,35 +611,57 @@
       "sector": "汽车及零部件",
       "pe": {
         "field": "stock_pe",
-        "value": 13.578788984037,
-        "model_value_relative_gap": 2.745121948660442e-05,
-        "quantile_points": 32.605111,
-        "quantile_fraction": 0.32605111,
-        "quantile_points_raw": "32.60511100",
-        "thirty": 13.368765818548,
+        "value": 13.432430779418626,
+        "model_value_relative_gap": null,
+        "quantile_points": 30.77873918,
+        "quantile_fraction": 0.3077873918,
+        "quantile_points_raw": "30.77873918",
+        "thirty": 13.3695636227088,
         "seventy": 23.817825443092,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 9.6790743402922,
         "history_max": 74.013900522819,
-        "industry_last": 10.296442140266
+        "industry_last": 10.460277816917,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 13.448692802154,
+          "official_last_quantile_points": 30.915087,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9987908101571947,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 5.1767774478406,
-        "model_value_relative_gap": 2.745121951105712e-05,
-        "quantile_points": 96.619951,
-        "quantile_fraction": 0.96619951,
-        "quantile_points_raw": "96.61995100",
+        "value": 5.120979846606432,
+        "model_value_relative_gap": null,
+        "quantile_points": 95.71487433,
+        "quantile_fraction": 0.9571487433,
+        "quantile_points_raw": "95.71487433",
         "thirty": 1.95000876565474,
-        "seventy": 3.78473272713338,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 3.78506025455828,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.0824975155171,
         "history_max": 5.6887856263783,
-        "industry_last": 1.9334708025877
+        "industry_last": 1.8746260390307,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 5.1271795800769,
+          "official_last_quantile_points": 95.836768,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9987908101571947,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600660.SH": {
@@ -447,35 +670,57 @@
       "sector": "汽车及零部件",
       "pe": {
         "field": "stock_pe",
-        "value": 18.298392314939,
-        "model_value_relative_gap": 9.826360153216585e-05,
-        "quantile_points": 36.809563,
-        "quantile_fraction": 0.36809563,
-        "quantile_points_raw": "36.80956300",
-        "thirty": 17.7523264971594,
+        "value": 18.051800296873232,
+        "model_value_relative_gap": null,
+        "quantile_points": 33.78656778,
+        "quantile_fraction": 0.3378656778,
+        "quantile_points_raw": "33.78656778",
+        "thirty": 17.7540281712088,
         "seventy": 21.436795961031,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 12.163055404169,
         "history_max": 61.519945567517,
-        "industry_last": 21.511808387225
+        "industry_last": 20.590732371155,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 18.292069442681,
+          "official_last_quantile_points": 36.685903,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9868648461804356,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 4.0311753694197,
-        "model_value_relative_gap": 9.826360152436629e-05,
-        "quantile_points": 73.000824,
-        "quantile_fraction": 0.73000824,
-        "quantile_points_raw": "73.00082400",
-        "thirty": 3.21509265348428,
-        "seventy": 3.98288570453802,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 3.976850614959609,
+        "model_value_relative_gap": null,
+        "quantile_points": 69.50968274,
+        "quantile_fraction": 0.6950968274,
+        "quantile_points_raw": "69.50968274",
+        "thirty": 3.21557096320966,
+        "seventy": 3.98336021852254,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 2.1530201361636,
         "history_max": 7.61991483544,
-        "industry_last": 2.0042329513154
+        "industry_last": 1.9271719782087,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 4.0297824269976,
+          "official_last_quantile_points": 72.918384,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9868648461804356,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600938.SH": {
@@ -484,35 +729,57 @@
       "sector": "油气与石化",
       "pe": {
         "field": "stock_pe",
-        "value": 10.302839288059,
-        "model_value_relative_gap": 9.68146401469923e-07,
-        "quantile_points": 68.755516,
-        "quantile_fraction": 0.68755516,
-        "quantile_points_raw": "68.75551600",
-        "thirty": 7.32511657984757,
-        "seventy": 10.3797992916017,
-        "observations": 1134,
+        "value": 10.38818421257894,
+        "model_value_relative_gap": null,
+        "quantile_points": 69.95594714,
+        "quantile_fraction": 0.6995594714,
+        "quantile_points_raw": "69.95594714",
+        "thirty": 7.32843512085454,
+        "seventy": 10.3904203092166,
+        "observations": 1136,
         "sample_start": "2022-04-21",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 5.1292883110481,
         "history_max": 16.90073313384,
-        "industry_last": 19.70147428
+        "industry_last": 19.3083632,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 10.524736091811,
+          "official_last_quantile_points": 72.222222,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9870256243918262,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.6928827149742,
-        "model_value_relative_gap": 9.681464488139076e-07,
-        "quantile_points": 54.8985,
-        "quantile_fraction": 0.548985,
-        "quantile_points_raw": "54.89850000",
-        "thirty": 1.49984428860584,
-        "seventy": 1.81195119049633,
-        "observations": 1134,
+        "value": 1.7069059316324284,
+        "model_value_relative_gap": null,
+        "quantile_points": 57.26872247,
+        "quantile_fraction": 0.5726872247,
+        "quantile_points_raw": "57.26872247",
+        "thirty": 1.50002426098008,
+        "seventy": 1.8118016255268,
+        "observations": 1136,
         "sample_start": "2022-04-21",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 1.2324244442024,
         "history_max": 2.6264991546747,
-        "industry_last": 1.45070709
+        "industry_last": 1.46433626,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.7293430782855,
+          "official_last_quantile_points": 59.78836,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9870256243918262,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601088.SH": {
@@ -521,35 +788,57 @@
       "sector": "煤炭",
       "pe": {
         "field": "stock_pe",
-        "value": 20.504799975186,
-        "model_value_relative_gap": 1.986206897604315e-05,
-        "quantile_points": 99.464138,
-        "quantile_fraction": 0.99464138,
-        "quantile_points_raw": "99.46413800",
+        "value": 20.621213287496385,
+        "model_value_relative_gap": null,
+        "quantile_points": 99.67037495,
+        "quantile_fraction": 0.9967037495,
+        "quantile_points_raw": "99.67037495",
         "thirty": 8.82217783953804,
         "seventy": 13.0741934031246,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 6.7969616260092,
         "history_max": 21.350004562434,
-        "industry_last": 14.771524702742
+        "industry_last": 14.784013294302,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 20.862068416414,
+          "official_last_quantile_points": 99.91756,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9884548778141236,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 2.5124051930034,
-        "model_value_relative_gap": 1.9862068973225413e-05,
-        "quantile_points": 99.546579,
-        "quantile_fraction": 0.99546579,
-        "quantile_points_raw": "99.54657900",
+        "value": 2.526669043942559,
+        "model_value_relative_gap": null,
+        "quantile_points": 99.67037495,
+        "quantile_fraction": 0.9967037495,
+        "quantile_points_raw": "99.67037495",
         "thirty": 1.1801210231364,
-        "seventy": 1.70942467747316,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 1.7102704729035,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.78905260554352,
         "history_max": 2.5857403870085,
-        "industry_last": 1.1209408930274
+        "industry_last": 1.1264511361813,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 2.5561804596787,
+          "official_last_quantile_points": 99.95878,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9884548778141236,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601225.SH": {
@@ -558,35 +847,57 @@
       "sector": "煤炭",
       "pe": {
         "field": "stock_pe",
-        "value": 13.452012370192,
-        "model_value_relative_gap": 3.472951376386625e-14,
-        "quantile_points": 93.239901,
-        "quantile_fraction": 0.93239901,
-        "quantile_points_raw": "93.23990100",
-        "thirty": 7.22301852283814,
-        "seventy": 10.2242061943866,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 13.167362279081264,
+        "model_value_relative_gap": null,
+        "quantile_points": 92.08899876,
+        "quantile_fraction": 0.9208899876,
+        "quantile_points_raw": "92.08899876",
+        "thirty": 7.22491662429628,
+        "seventy": 10.2258690417418,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": -311.71977022586,
         "history_max": 22.287679012304,
-        "industry_last": 14.771524702742
+        "industry_last": 14.784013294302,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 13.534652719223,
+          "official_last_quantile_points": 93.487222,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9728629579375848,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 2.6435933517896,
-        "model_value_relative_gap": 1.1087139340195009e-14,
-        "quantile_points": 94.435284,
-        "quantile_fraction": 0.94435284,
-        "quantile_points_raw": "94.43528400",
-        "thirty": 1.66038816252374,
-        "seventy": 2.16234838021404,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 2.5876538337653474,
+        "model_value_relative_gap": null,
+        "quantile_points": 92.58343634,
+        "quantile_fraction": 0.9258343634,
+        "quantile_points_raw": "92.58343634",
+        "thirty": 1.66077607773602,
+        "seventy": 2.16315121031658,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.1356921226554,
         "history_max": 3.1162462190523,
-        "industry_last": 1.1209408930274
+        "industry_last": 1.1264511361813,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 2.6598338570224,
+          "official_last_quantile_points": 94.806265,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9728629579375848,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601898.SH": {
@@ -595,35 +906,57 @@
       "sector": "煤炭",
       "pe": {
         "field": "stock_pe",
-        "value": 10.402615749268,
-        "model_value_relative_gap": 2.5386529940076885e-05,
-        "quantile_points": 50.412201,
-        "quantile_fraction": 0.50412201,
-        "quantile_points_raw": "50.41220100",
+        "value": 10.241901180108304,
+        "model_value_relative_gap": null,
+        "quantile_points": 48.33127318,
+        "quantile_fraction": 0.4833127318,
+        "quantile_points_raw": "48.33127318",
         "thirty": 8.5507380487695,
         "seventy": 13.427760808471,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 5.504851409023,
         "history_max": 1930.453948326,
-        "industry_last": 14.771524702742
+        "industry_last": 14.784013294302,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 10.453752203092,
+          "official_last_quantile_points": 50.948063,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9797344514325645,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.1209408930274,
-        "model_value_relative_gap": 2.538652986275707e-05,
-        "quantile_points": 85.449299,
-        "quantile_fraction": 0.85449299,
-        "quantile_points_raw": "85.44929900",
+        "value": 1.1036229859721751,
+        "model_value_relative_gap": null,
+        "quantile_points": 82.48866914,
+        "quantile_fraction": 0.8248866914,
+        "quantile_points_raw": "82.48866914",
         "thirty": 0.758746848154834,
-        "seventy": 0.996303148176866,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 0.996644316259184,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.4981734927886,
         "history_max": 1.6311634311635,
-        "industry_last": 1.1209408930274
+        "industry_last": 1.1264511361813,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.1264511361813,
+          "official_last_quantile_points": 86.232481,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9797344514325645,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "002128.SZ": {
@@ -632,35 +965,57 @@
       "sector": "煤炭",
       "pe": {
         "field": "stock_pe",
-        "value": 10.636403130877,
-        "model_value_relative_gap": 0.00015261292386339632,
-        "quantile_points": 78.112119,
-        "quantile_fraction": 0.78112119,
-        "quantile_points_raw": "78.11211900",
+        "value": 10.809844668467749,
+        "model_value_relative_gap": null,
+        "quantile_points": 79.06880923,
+        "quantile_fraction": 0.7906880923,
+        "quantile_points_raw": "79.06880923",
         "thirty": 7.28324935077772,
         "seventy": 9.55193908720336,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 5.1867906739859,
         "history_max": 19.642812202589,
-        "industry_last": 14.771524702742
+        "industry_last": 14.784013294302,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 10.850179909768,
+          "official_last_quantile_points": 79.183842,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.996282527881041,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.4935058533279,
-        "model_value_relative_gap": 0.00015261292386725898,
-        "quantile_points": 74.484749,
-        "quantile_fraction": 0.74484749,
-        "quantile_points_raw": "74.48474900",
+        "value": 1.5178595703142872,
+        "model_value_relative_gap": null,
+        "quantile_points": 76.18459003,
+        "quantile_fraction": 0.7618459003,
+        "quantile_points_raw": "76.18459003",
         "thirty": 1.1132584461729,
         "seventy": 1.4258529164871,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.84512465872207,
         "history_max": 2.367666786384,
-        "industry_last": 1.1209408930274
+        "industry_last": 1.1264511361813,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.5235232254274,
+          "official_last_quantile_points": 76.504534,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.996282527881041,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600674.SH": {
@@ -669,35 +1024,57 @@
       "sector": "电力",
       "pe": {
         "field": "stock_pe",
-        "value": 17.995543286552,
-        "model_value_relative_gap": 8.065066667037112e-05,
-        "quantile_points": 92.8277,
-        "quantile_fraction": 0.928277,
-        "quantile_points_raw": "92.82770000",
-        "thirty": 13.281653621799,
-        "seventy": 16.4485745188776,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 18.31142775455497,
+        "model_value_relative_gap": null,
+        "quantile_points": 95.05562423,
+        "quantile_fraction": 0.9505562423,
+        "quantile_points_raw": "95.05562423",
+        "thirty": 13.2914217122854,
+        "seventy": 16.4517098556642,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 10.20987760997,
         "history_max": 21.321392473407,
-        "industry_last": 22.884326206396
+        "industry_last": 23.019204356924,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 18.212713858304,
+          "official_last_quantile_points": 94.435284,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.005420054200542,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.9024971897994,
-        "model_value_relative_gap": 8.065066665935296e-05,
-        "quantile_points": 69.455894,
-        "quantile_fraction": 0.69455894,
-        "quantile_points_raw": "69.45589400",
+        "value": 1.9358926423905203,
+        "model_value_relative_gap": null,
+        "quantile_points": 74.5776679,
+        "quantile_fraction": 0.745776679,
+        "quantile_points_raw": "74.57766790",
         "thirty": 1.64734481074018,
         "seventy": 1.90691195043224,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.4128060276529,
         "history_max": 2.4049685569003,
-        "industry_last": 2.0745034586353
+        "industry_last": 2.0164587532415,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.9254565634558,
+          "official_last_quantile_points": 72.877164,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.005420054200542,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600886.SH": {
@@ -706,35 +1083,57 @@
       "sector": "电力",
       "pe": {
         "field": "stock_pe",
-        "value": 18.042442657203,
-        "model_value_relative_gap": 6.175187404821062e-05,
-        "quantile_points": 75.680132,
-        "quantile_fraction": 0.75680132,
-        "quantile_points_raw": "75.68013200",
-        "thirty": 13.388309819523,
-        "seventy": 17.3019293898456,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 18.146134856382478,
+        "model_value_relative_gap": null,
+        "quantile_points": 76.55541821,
+        "quantile_fraction": 0.7655541821,
+        "quantile_points_raw": "76.55541821",
+        "thirty": 13.3890132869302,
+        "seventy": 17.308435984196,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 9.6014604508356,
         "history_max": 35.684632274205,
-        "industry_last": 22.884326206396
+        "industry_last": 23.019204356924,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 18.100049434525,
+          "official_last_quantile_points": 76.257214,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0025461489497136,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.8198756893694,
-        "model_value_relative_gap": 6.175187407389939e-05,
-        "quantile_points": 74.402308,
-        "quantile_fraction": 0.74402308,
-        "quantile_points_raw": "74.40230800",
-        "thirty": 1.6196775917178,
-        "seventy": 1.79676762981072,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 1.8303347450553913,
+        "model_value_relative_gap": null,
+        "quantile_points": 75.89616811,
+        "quantile_fraction": 0.7589616811,
+        "quantile_points_raw": "75.89616811",
+        "thirty": 1.6196973070966,
+        "seventy": 1.7971696237848,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.3290119228657,
         "history_max": 2.5605049993426,
-        "industry_last": 2.0745034586353
+        "industry_last": 2.0164587532415,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.8256862758616,
+          "official_last_quantile_points": 75.309151,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0025461489497136,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600900.SH": {
@@ -743,35 +1142,57 @@
       "sector": "电力",
       "pe": {
         "field": "stock_pe",
-        "value": 22.884326206396,
-        "model_value_relative_gap": 8.897989231721912e-06,
-        "quantile_points": 85.57296,
-        "quantile_fraction": 0.8557296,
-        "quantile_points_raw": "85.57296000",
+        "value": 23.169068968622728,
+        "model_value_relative_gap": null,
+        "quantile_points": 87.18582612,
+        "quantile_fraction": 0.8718582612,
+        "quantile_points_raw": "87.18582612",
         "thirty": 17.2019728509232,
         "seventy": 20.5032780045158,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 13.349577133096,
         "history_max": 29.724267979457,
-        "industry_last": 22.884326206396
+        "industry_last": 23.019204356924,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 23.019204356924,
+          "official_last_quantile_points": 86.438582,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0065104166666667,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 3.2718184936148,
-        "model_value_relative_gap": 8.897989203260145e-06,
-        "quantile_points": 88.417148,
-        "quantile_fraction": 0.88417148,
-        "quantile_points_raw": "88.41714800",
-        "thirty": 2.68846076214412,
-        "seventy": 2.99646152484998,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 3.312528743371638,
+        "model_value_relative_gap": null,
+        "quantile_points": 89.98763906,
+        "quantile_fraction": 0.8998763906,
+        "quantile_points_raw": "89.98763906",
+        "thirty": 2.68850587963084,
+        "seventy": 2.99652053040976,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 2.2098742046195,
         "history_max": 3.7939404044542,
-        "industry_last": 2.0745034586353
+        "industry_last": 2.0164587532415,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 3.2911022961312,
+          "official_last_quantile_points": 89.24155,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0065104166666667,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600406.SH": {
@@ -780,35 +1201,57 @@
       "sector": "电气设备",
       "pe": {
         "field": "stock_pe",
-        "value": 24.079822135449,
-        "model_value_relative_gap": 3.0359063742905524e-05,
-        "quantile_points": 40.024732,
-        "quantile_fraction": 0.40024732,
-        "quantile_points_raw": "40.02473200",
+        "value": 23.80038442359275,
+        "model_value_relative_gap": null,
+        "quantile_points": 37.70086527,
+        "quantile_fraction": 0.3770086527,
+        "quantile_points_raw": "37.70086527",
         "thirty": 23.0247943611966,
         "seventy": 27.537533660448,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 17.506274146292,
         "history_max": 49.873139778581,
-        "industry_last": 24.86102566
+        "industry_last": 24.51795661,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 23.935285387937,
+          "official_last_quantile_points": 38.994229,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9943639291465378,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 3.817813615498,
-        "model_value_relative_gap": 3.0359063749504348e-05,
-        "quantile_points": 37.262984,
-        "quantile_fraction": 0.37262984,
-        "quantile_points_raw": "37.26298400",
+        "value": 3.7735092558143823,
+        "model_value_relative_gap": null,
+        "quantile_points": 35.18747425,
+        "quantile_fraction": 0.3518747425,
+        "quantile_points_raw": "35.18747425",
         "thirty": 3.65986201983408,
-        "seventy": 4.51284292086,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 4.5125391414839,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 2.6865219473902,
         "history_max": 8.8127548631214,
-        "industry_last": 2.19043298
+        "industry_last": 2.12204985,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 3.7948975673858,
+          "official_last_quantile_points": 36.232481,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9943639291465378,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600026.SH": {
@@ -817,35 +1260,57 @@
       "sector": "航运",
       "pe": {
         "field": "stock_pe",
-        "value": 10.497943055972,
-        "model_value_relative_gap": 4.595174552530815e-05,
-        "quantile_points": 14.715581,
-        "quantile_fraction": 0.14715581,
-        "quantile_points_raw": "14.71558100",
-        "thirty": 13.9056070940332,
+        "value": 10.661286275275142,
+        "model_value_relative_gap": null,
+        "quantile_points": 15.2039555,
+        "quantile_fraction": 0.152039555,
+        "quantile_points_raw": "15.20395550",
+        "thirty": 13.9023594928066,
         "seventy": 24.457193477712,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": -67.700540039698,
         "history_max": 3833.2472270835,
-        "industry_last": 13.86669915044
+        "industry_last": 13.705770340184,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 10.573332234112,
+          "official_last_quantile_points": 14.839242,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0083184789067143,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.8006880886912,
-        "model_value_relative_gap": 4.595174555885072e-05,
-        "quantile_points": 71.681781,
-        "quantile_fraction": 0.71681781,
-        "quantile_points_raw": "71.68178100",
+        "value": 1.8287059763668605,
+        "model_value_relative_gap": null,
+        "quantile_points": 73.01194891,
+        "quantile_fraction": 0.7301194891,
+        "quantile_points_raw": "73.01194891",
         "thirty": 0.896614452906008,
-        "seventy": 1.7699524332748,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 1.76996575437468,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.59005969068576,
         "history_max": 3.7785706990816,
-        "industry_last": 1.4605622114582
+        "industry_last": 1.4528241335167,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.8136194214646,
+          "official_last_quantile_points": 72.382523,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0083184789067143,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "002415.SZ": {
@@ -854,35 +1319,57 @@
       "sector": "计算机设备",
       "pe": {
         "field": "stock_pe",
-        "value": 18.522820017403,
-        "model_value_relative_gap": 1.4015275502462141e-05,
-        "quantile_points": 6.100577,
-        "quantile_fraction": 0.06100577,
-        "quantile_points_raw": "6.10057700",
+        "value": 18.77528682709822,
+        "model_value_relative_gap": null,
+        "quantile_points": 7.70498558,
+        "quantile_fraction": 0.0770498558,
+        "quantile_points_raw": "7.70498558",
         "thirty": 21.599945207461,
         "seventy": 28.1860288665466,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 16.656597756473,
         "history_max": 48.219489099588,
-        "industry_last": 20.593330159124
+        "industry_last": 19.915917982837,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 18.723762988385,
+          "official_last_quantile_points": 7.460841,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0027517886626305,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 3.9095563452699,
-        "model_value_relative_gap": 1.4015275503417799e-05,
-        "quantile_points": 24.484749,
-        "quantile_fraction": 0.24484749,
-        "quantile_points_raw": "24.48474900",
-        "thirty": 4.36698787306,
+        "value": 3.962843761380649,
+        "model_value_relative_gap": null,
+        "quantile_points": 25.62834775,
+        "quantile_fraction": 0.2562834775,
+        "quantile_points_raw": "25.62834775",
+        "thirty": 4.3667857787783,
         "seventy": 8.43421715717472,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.0748520128982,
         "history_max": 15.18085581209,
-        "industry_last": 2.3124587103343
+        "industry_last": 2.2747182862784,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 3.9519687785009,
+          "official_last_quantile_points": 25.432811,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0027517886626305,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600941.SH": {
@@ -891,35 +1378,57 @@
       "sector": "通信",
       "pe": {
         "field": "stock_pe",
-        "value": 17.764562516928,
-        "model_value_relative_gap": 1.2966924650017538e-05,
-        "quantile_points": 96.589018,
-        "quantile_fraction": 0.96589018,
-        "quantile_points_raw": "96.58901800",
-        "thirty": 14.9557118292218,
-        "seventy": 16.5016108587206,
-        "observations": 1203,
+        "value": 17.691603950717564,
+        "model_value_relative_gap": null,
+        "quantile_points": 95.68106312,
+        "quantile_fraction": 0.9568106312,
+        "quantile_points_raw": "95.68106312",
+        "thirty": 14.9557667328137,
+        "seventy": 16.5020800761569,
+        "observations": 1205,
         "sample_start": "2022-01-05",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 9.7675253218566,
         "history_max": 18.604837362847,
-        "industry_last": 21.426278264173
+        "industry_last": 21.426278264173,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 17.922356625245,
+          "official_last_quantile_points": 98.254364,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9871248698286472,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.6280905510898,
-        "model_value_relative_gap": 1.2966924614097139e-05,
-        "quantile_points": 59.317804,
-        "quantile_fraction": 0.59317804,
-        "quantile_points_raw": "59.31780400",
-        "thirty": 1.47345689831356,
-        "seventy": 1.67490184079712,
-        "observations": 1203,
+        "value": 1.6214040282915543,
+        "model_value_relative_gap": null,
+        "quantile_points": 57.47508306,
+        "quantile_fraction": 0.5747508306,
+        "quantile_points_raw": "57.47508306",
+        "thirty": 1.47351444393094,
+        "seventy": 1.67480465994558,
+        "observations": 1205,
         "sample_start": "2022-01-05",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 0.99562007070272,
         "history_max": 1.9179111867054,
-        "industry_last": 1.3808447095208
+        "industry_last": 1.3847899801194,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.6425521003974,
+          "official_last_quantile_points": 62.510391,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9871248698286472,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601728.SH": {
@@ -928,35 +1437,57 @@
       "sector": "通信",
       "pe": {
         "field": "stock_pe",
-        "value": 22.382082438564,
-        "model_value_relative_gap": 1.5157201042424484e-06,
-        "quantile_points": 97.368421,
-        "quantile_fraction": 0.97368421,
-        "quantile_points_raw": "97.36842100",
+        "value": 22.733800876883965,
+        "model_value_relative_gap": null,
+        "quantile_points": 98.6862442,
+        "quantile_fraction": 0.986862442,
+        "quantile_points_raw": "98.68624420",
         "thirty": 15.994264385404,
         "seventy": 18.669292162658,
-        "observations": 1293,
+        "observations": 1295,
         "sample_start": "2021-08-20",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 12.707421095559,
         "history_max": 24.142420445458,
-        "industry_last": 21.426278264173
+        "industry_last": 21.426278264173,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 22.446031245531,
+          "official_last_quantile_points": 97.602475,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.012820512820513,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.3808447095208,
-        "model_value_relative_gap": 1.515720116698718e-06,
-        "quantile_points": 82.120743,
-        "quantile_fraction": 0.82120743,
-        "quantile_points_raw": "82.12074300",
-        "thirty": 1.09962177496126,
-        "seventy": 1.30659080898166,
-        "observations": 1293,
+        "value": 1.4025436978132384,
+        "model_value_relative_gap": null,
+        "quantile_points": 83.92581144,
+        "quantile_fraction": 0.8392581144,
+        "quantile_points_raw": "83.92581144",
+        "thirty": 1.09980539253589,
+        "seventy": 1.30735177020321,
+        "observations": 1295,
         "sample_start": "2021-08-20",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 0.77289393903359,
         "history_max": 1.7548423920682,
-        "industry_last": 1.3808447095208
+        "industry_last": 1.3847899801194,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.3847899801194,
+          "official_last_quantile_points": 82.675947,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.012820512820513,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "000001.SZ": {
@@ -965,35 +1496,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 5.3201137286145,
-        "model_value_relative_gap": 4.215294245415316e-06,
-        "quantile_points": 35.531739,
-        "quantile_fraction": 0.35531739,
-        "quantile_points_raw": "35.53173900",
+        "value": 5.382598285829766,
+        "model_value_relative_gap": null,
+        "quantile_points": 36.1763494,
+        "quantile_fraction": 0.361763494,
+        "quantile_points_raw": "36.17634940",
         "thirty": 5.18097197308358,
         "seventy": 8.7063413201471,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.6136979569401,
         "history_max": 16.737336111729,
-        "industry_last": 6.2328699264341
+        "industry_last": 6.2749839124235,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 5.4004510164627,
+          "official_last_quantile_points": 36.685903,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9966942148760332,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.48524870919121,
-        "model_value_relative_gap": 4.215294243225599e-06,
-        "quantile_points": 12.324815,
-        "quantile_fraction": 0.12324815,
-        "quantile_points_raw": "12.32481500",
-        "thirty": 0.54730203870942,
+        "value": 0.4909479389971452,
+        "model_value_relative_gap": null,
+        "quantile_points": 13.92665843,
+        "quantile_fraction": 0.1392665843,
+        "quantile_points_raw": "13.92665843",
+        "thirty": 0.54729382332647,
         "seventy": 0.990274097504356,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.42024697713534,
         "history_max": 1.6494832261558,
-        "industry_last": 0.4666771837083
+        "industry_last": 0.47632652397295,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.49257629037027,
+          "official_last_quantile_points": 14.550701,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9966942148760332,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600000.SH": {
@@ -1002,35 +1555,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 6.845163598841,
-        "model_value_relative_gap": 4.85498108848412e-06,
-        "quantile_points": 86.232481,
-        "quantile_fraction": 0.86232481,
-        "quantile_points_raw": "86.23248100",
+        "value": 6.954531814235995,
+        "model_value_relative_gap": null,
+        "quantile_points": 89.69921714,
+        "quantile_fraction": 0.8969921714,
+        "quantile_points_raw": "89.69921714",
         "thirty": 5.1217491695848,
         "seventy": 6.33744243753156,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.7531713122887,
         "history_max": 9.204301297167,
-        "industry_last": 6.2328699264341
+        "industry_last": 6.2749839124235,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 6.986698936411,
+          "official_last_quantile_points": 90.230833,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9953959484346225,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.4666771837083,
-        "model_value_relative_gap": 4.854981084805157e-06,
-        "quantile_points": 38.994229,
-        "quantile_fraction": 0.38994229,
-        "quantile_points_raw": "38.99422900",
+        "value": 0.4741334920946216,
+        "model_value_relative_gap": null,
+        "quantile_points": 41.07952204,
+        "quantile_fraction": 0.4107952204,
+        "quantile_points_raw": "41.07952204",
         "thirty": 0.42893075957912,
-        "seventy": 0.697675437856442,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 0.69603233097641,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.31639781744731,
         "history_max": 1.108139092855,
-        "industry_last": 0.4666771837083
+        "industry_last": 0.47632652397295,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.47632652397295,
+          "official_last_quantile_points": 41.714757,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9953959484346225,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600036.SH": {
@@ -1039,35 +1614,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 7.081714829126,
-        "model_value_relative_gap": 6.122085647683418e-06,
-        "quantile_points": 35.61418,
-        "quantile_fraction": 0.3561418,
-        "quantile_points_raw": "35.61418000",
+        "value": 7.22522966493635,
+        "model_value_relative_gap": null,
+        "quantile_points": 38.48372476,
+        "quantile_fraction": 0.3848372476,
+        "quantile_points_raw": "38.48372476",
         "thirty": 6.85431620997732,
         "seventy": 10.0196635046754,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 4.7019756283283,
         "history_max": 14.52670258225,
-        "industry_last": 6.2328699264341
+        "industry_last": 6.2749839124235,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 7.2450248147033,
+          "official_last_quantile_points": 38.664468,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9972677595628414,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.91598199627489,
-        "model_value_relative_gap": 6.1220856452116275e-06,
-        "quantile_points": 16.446826,
-        "quantile_fraction": 0.16446826,
-        "quantile_points_raw": "16.44682600",
-        "thirty": 1.0079957006215,
+        "value": 0.9345448739072955,
+        "model_value_relative_gap": null,
+        "quantile_points": 19.69509683,
+        "quantile_fraction": 0.1969509683,
+        "quantile_points_raw": "19.69509683",
+        "thirty": 1.0075866408215,
         "seventy": 1.59608040021272,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.76440999675375,
         "history_max": 2.268047905408,
-        "industry_last": 0.4666771837083
+        "industry_last": 0.47632652397295,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.93710527082211,
+          "official_last_quantile_points": 20.032976,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9972677595628414,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600919.SH": {
@@ -1076,35 +1673,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 6.6438163635743,
-        "model_value_relative_gap": 1.768094382190667e-05,
-        "quantile_points": 82.605111,
-        "quantile_fraction": 0.82605111,
-        "quantile_points_raw": "82.60511100",
+        "value": 6.638858291661149,
+        "model_value_relative_gap": null,
+        "quantile_points": 82.48866914,
+        "quantile_fraction": 0.8248866914,
+        "quantile_points_raw": "82.48866914",
         "thirty": 4.90232081200132,
         "seventy": 5.93465442158136,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.7159288760346,
         "history_max": 11.52205977638,
-        "industry_last": 6.5881143462329
+        "industry_last": 6.6884390107923,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 6.6884390107923,
+          "official_last_quantile_points": 83.058533,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9925871015567087,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.8733486773773,
-        "model_value_relative_gap": 1.7680943818901126e-05,
-        "quantile_points": 83.017312,
-        "quantile_fraction": 0.83017312,
-        "quantile_points_raw": "83.01731200",
+        "value": 0.872696924632986,
+        "model_value_relative_gap": null,
+        "quantile_points": 82.90070045,
+        "quantile_fraction": 0.8290070045,
+        "quantile_points_raw": "82.90070045",
         "thirty": 0.671897438234192,
         "seventy": 0.79181854758326,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.56740946017457,
         "history_max": 1.5172836954311,
-        "industry_last": 0.61073811267396
+        "industry_last": 0.6207889819048,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.8792144520761,
+          "official_last_quantile_points": 83.759275,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9925871015567087,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601166.SH": {
@@ -1113,35 +1732,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 5.5530779586358,
-        "model_value_relative_gap": 6.394887303399007e-06,
-        "quantile_points": 56.553998,
-        "quantile_fraction": 0.56553998,
-        "quantile_points_raw": "56.55399800",
+        "value": 5.572809707727402,
+        "model_value_relative_gap": null,
+        "quantile_points": 57.23114957,
+        "quantile_fraction": 0.5723114957,
+        "quantile_points_raw": "57.23114957",
         "thirty": 4.97488452995904,
         "seventy": 5.8752613099777,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.4520385640308,
         "history_max": 8.6462988851984,
-        "industry_last": 6.2328699264341
+        "industry_last": 6.2749839124235,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 5.6235484911058,
+          "official_last_quantile_points": 59.068425,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9909774436090226,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.48994445359842,
-        "model_value_relative_gap": 6.394887294759491e-06,
-        "quantile_points": 15.704864,
-        "quantile_fraction": 0.15704864,
-        "quantile_points_raw": "15.70486400",
-        "thirty": 0.554123713439508,
-        "seventy": 0.800308965818064,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 0.49168537297668674,
+        "model_value_relative_gap": null,
+        "quantile_points": 16.23403379,
+        "quantile_fraction": 0.1623403379,
+        "quantile_points_raw": "16.23403379",
+        "thirty": 0.553483233703754,
+        "seventy": 0.79997570577702,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.42207082140315,
         "history_max": 1.1241015269679,
-        "industry_last": 0.4666771837083
+        "industry_last": 0.47632652397295,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.49616202280652,
+          "official_last_quantile_points": 17.353669,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9909774436090226,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601288.SH": {
@@ -1150,35 +1791,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 8.466374479466,
-        "model_value_relative_gap": 9.678469604716225e-08,
-        "quantile_points": 95.053586,
-        "quantile_fraction": 0.95053586,
-        "quantile_points_raw": "95.05358600",
+        "value": 8.5918867695929,
+        "model_value_relative_gap": null,
+        "quantile_points": 95.63246807,
+        "quantile_fraction": 0.9563246807,
+        "quantile_points_raw": "95.63246807",
         "thirty": 5.37085426755288,
         "seventy": 6.3493509575247,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.7779094771174,
         "history_max": 10.418110894996,
-        "industry_last": 8.28142456
+        "industry_last": 8.36986774,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 8.5690663532062,
+          "official_last_quantile_points": 95.630668,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0026631158455392,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.89651162098252,
-        "model_value_relative_gap": 9.678470480207117e-08,
-        "quantile_points": 84.830998,
-        "quantile_fraction": 0.84830998,
-        "quantile_points_raw": "84.83099800",
+        "value": 0.9098022245280806,
+        "model_value_relative_gap": null,
+        "quantile_points": 87.51545117,
+        "quantile_fraction": 0.8751545117,
+        "quantile_points_raw": "87.51545117",
         "thirty": 0.60701523704802,
-        "seventy": 0.83419844291338,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 0.834730457569748,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.43556757945127,
         "history_max": 1.1634062265757,
-        "industry_last": 0.78206289
+        "industry_last": 0.78908541,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.90738575115616,
+          "official_last_quantile_points": 86.685903,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0026631158455392,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601328.SH": {
@@ -1187,35 +1850,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 7.6784227355655,
-        "model_value_relative_gap": 2.4419107357593976e-06,
-        "quantile_points": 98.969497,
-        "quantile_fraction": 0.98969497,
-        "quantile_points_raw": "98.96949700",
+        "value": 7.74034549956203,
+        "model_value_relative_gap": null,
+        "quantile_points": 99.3407499,
+        "quantile_fraction": 0.993407499,
+        "quantile_points_raw": "99.34074990",
         "thirty": 4.71129054247704,
         "seventy": 6.2308627368677,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.6273833593503,
         "history_max": 8.2003431749646,
-        "industry_last": 8.28142456
+        "industry_last": 8.36986774,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 7.7668838269891,
+          "official_last_quantile_points": 99.464138,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9965831435079727,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.64590472165012,
-        "model_value_relative_gap": 2.441910731214962e-06,
-        "quantile_points": 70.733718,
-        "quantile_fraction": 0.70733718,
-        "quantile_points_raw": "70.73371800",
+        "value": 0.6511136306956834,
+        "model_value_relative_gap": null,
+        "quantile_points": 71.44622991,
+        "quantile_fraction": 0.7144622991,
+        "quantile_points_raw": "71.44622991",
         "thirty": 0.49144008507407,
         "seventy": 0.634096573805014,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.40056524801638,
         "history_max": 0.89110109048462,
-        "industry_last": 0.78206289
+        "industry_last": 0.78908541,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.65334602028664,
+          "official_last_quantile_points": 71.846661,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9965831435079727,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601398.SH": {
@@ -1224,35 +1909,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 8.0964746376133,
-        "model_value_relative_gap": 7.213374619268649e-07,
-        "quantile_points": 97.485573,
-        "quantile_fraction": 0.97485573,
-        "quantile_points_raw": "97.48557300",
+        "value": 8.189217760610044,
+        "model_value_relative_gap": null,
+        "quantile_points": 97.8986403,
+        "quantile_fraction": 0.978986403,
+        "quantile_points_raw": "97.89864030",
         "thirty": 5.5807461368202,
-        "seventy": 6.7654378429929,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 6.76617900283144,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.9935237547748,
         "history_max": 9.6562074764804,
-        "industry_last": 8.28142456
+        "industry_last": 8.36986774,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 8.1706691360107,
+          "official_last_quantile_points": 97.897774,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0022701475595914,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.77672884581262,
-        "model_value_relative_gap": 7.213374601584829e-07,
-        "quantile_points": 66.694147,
-        "quantile_fraction": 0.66694147,
-        "quantile_points_raw": "66.69414700",
+        "value": 0.7856260834507948,
+        "model_value_relative_gap": null,
+        "quantile_points": 67.07869798,
+        "quantile_fraction": 0.6707869798,
+        "quantile_points_raw": "67.07869798",
         "thirty": 0.609702307155188,
-        "seventy": 0.842196644023092,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 0.841501382486854,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.47357222462342,
         "history_max": 1.3790780307703,
-        "industry_last": 0.78206289
+        "industry_last": 0.78908541,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.78384663592316,
+          "official_last_quantile_points": 67.023908,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0022701475595914,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601658.SH": {
@@ -1261,35 +1968,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 7.4119700113327,
-        "model_value_relative_gap": 4.454140469165557e-07,
-        "quantile_points": 80.175953,
-        "quantile_fraction": 0.80175953,
-        "quantile_points_raw": "80.17595300",
+        "value": 7.59693895992216,
+        "model_value_relative_gap": null,
+        "quantile_points": 84.29994142,
+        "quantile_fraction": 0.8429994142,
+        "quantile_points_raw": "84.29994142",
         "thirty": 5.9400441042182,
-        "seventy": 7.06219668796315,
-        "observations": 1706,
+        "seventy": 7.06374525740108,
+        "observations": 1708,
         "sample_start": "2019-12-10",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 4.1918069312775,
         "history_max": 8.8317381555711,
-        "industry_last": 8.28142456
+        "industry_last": 8.36986774,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 7.557302756653,
+          "official_last_quantile_points": 83.294256,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0052447552447552,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.62744476727401,
-        "model_value_relative_gap": 4.454140405285375e-07,
-        "quantile_points": 29.73607,
-        "quantile_fraction": 0.2973607,
-        "quantile_points_raw": "29.73607000",
+        "value": 0.6431029254591011,
+        "model_value_relative_gap": null,
+        "quantile_points": 41.06619801,
+        "quantile_fraction": 0.4106619801,
+        "quantile_points_raw": "41.06619801",
         "thirty": 0.62768180467726,
-        "seventy": 0.77965109159869,
-        "observations": 1706,
+        "seventy": 0.779583832130686,
+        "observations": 1708,
         "sample_start": "2019-12-10",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 0.52987493245536,
         "history_max": 1.1139494781021,
-        "industry_last": 0.78206289
+        "industry_last": 0.78908541,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.63974760584801,
+          "official_last_quantile_points": 39.273154,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0052447552447552,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601939.SH": {
@@ -1298,35 +2027,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 8.5074609960329,
-        "model_value_relative_gap": 1.4581766011735128e-06,
-        "quantile_points": 97.320692,
-        "quantile_fraction": 0.97320692,
-        "quantile_points_raw": "97.32069200",
+        "value": 8.529520099739152,
+        "model_value_relative_gap": null,
+        "quantile_points": 97.40420272,
+        "quantile_fraction": 0.9740420272,
+        "quantile_points_raw": "97.40420272",
         "thirty": 5.56622317635554,
-        "seventy": 6.86404573342758,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 6.86442625193416,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 4.124320845564,
         "history_max": 10.12369848239,
-        "industry_last": 8.28142456
+        "industry_last": 8.36986774,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 8.6104034799953,
+          "official_last_quantile_points": 97.691674,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9906063193851408,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.82343049657501,
-        "model_value_relative_gap": 1.458176604655462e-06,
-        "quantile_points": 66.158285,
-        "quantile_fraction": 0.66158285,
-        "quantile_points_raw": "66.15828500",
+        "value": 0.8255655799714907,
+        "model_value_relative_gap": null,
+        "quantile_points": 66.41944788,
+        "quantile_fraction": 0.6641944788,
+        "quantile_points_raw": "66.41944788",
         "thirty": 0.63685410481748,
         "seventy": 0.86978652532434,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.49412769057749,
         "history_max": 1.4664505139602,
-        "industry_last": 0.78206289
+        "industry_last": 0.78908541,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.83339421909191,
+          "official_last_quantile_points": 66.982688,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9906063193851408,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601988.SH": {
@@ -1335,35 +2086,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 8.6911191868926,
-        "model_value_relative_gap": 1.2780839968359606e-06,
-        "quantile_points": 98.062655,
-        "quantile_fraction": 0.98062655,
-        "quantile_points_raw": "98.06265500",
+        "value": 8.7675806460148,
+        "model_value_relative_gap": null,
+        "quantile_points": 98.26946848,
+        "quantile_fraction": 0.9826946848,
+        "quantile_points_raw": "98.26946848",
         "thirty": 5.22859709781402,
         "seventy": 6.5001098419172,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.9057805194789,
         "history_max": 9.6214002728796,
-        "industry_last": 8.28142456
+        "industry_last": 8.36986774,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 8.7675806460148,
+          "official_last_quantile_points": 98.268755,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.78739694311811,
-        "model_value_relative_gap": 1.2780839969526415e-06,
-        "quantile_points": 84.171476,
-        "quantile_fraction": 0.84171476,
-        "quantile_points_raw": "84.17147600",
+        "value": 0.79432418895199,
+        "model_value_relative_gap": null,
+        "quantile_points": 85.49649773,
+        "quantile_fraction": 0.8549649773,
+        "quantile_points_raw": "85.49649773",
         "thirty": 0.55494567486735,
         "seventy": 0.71157360985663,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.43877876809094,
         "history_max": 1.0143080813996,
-        "industry_last": 0.78206289
+        "industry_last": 0.78908541,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.79432418895199,
+          "official_last_quantile_points": 85.490519,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601998.SH": {
@@ -1372,35 +2145,57 @@
       "sector": "银行",
       "pe": {
         "field": "stock_pe",
-        "value": 7.243385711144,
-        "model_value_relative_gap": 2.916057153254425e-06,
-        "quantile_points": 88.252267,
-        "quantile_fraction": 0.88252267,
-        "quantile_points_raw": "88.25226700",
+        "value": 7.366154960485356,
+        "model_value_relative_gap": null,
+        "quantile_points": 90.35846724,
+        "quantile_fraction": 0.9035846724,
+        "quantile_points_raw": "90.35846724",
         "thirty": 5.0689537957019,
         "seventy": 6.32132473812066,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 3.4742551491246,
         "history_max": 9.357920502378,
-        "industry_last": 6.2328699264341
+        "industry_last": 6.2749839124235,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 7.33546264815,
+          "official_last_quantile_points": 89.694971,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.00418410041841,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.69248721488217,
-        "model_value_relative_gap": 2.9160571467732755e-06,
-        "quantile_points": 73.948887,
-        "quantile_fraction": 0.73948887,
-        "quantile_points_raw": "73.94888700",
+        "value": 0.7042242863208501,
+        "model_value_relative_gap": null,
+        "quantile_points": 76.47301195,
+        "quantile_fraction": 0.7647301195,
+        "quantile_points_raw": "76.47301195",
         "thirty": 0.535938898660434,
         "seventy": 0.679489694795412,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.39265617368073,
         "history_max": 1.1034387311088,
-        "industry_last": 0.4666771837083
+        "industry_last": 0.47632652397295,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.70129001846118,
+          "official_last_quantile_points": 76.009893,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.00418410041841,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600600.SH": {
@@ -1409,35 +2204,57 @@
       "sector": "食品饮料",
       "pe": {
         "field": "stock_pe",
-        "value": 17.839767060481,
-        "model_value_relative_gap": 0.0001430505865183695,
-        "quantile_points": 6.389118,
-        "quantile_fraction": 0.06389118,
-        "quantile_points_raw": "6.38911800",
+        "value": 18.086457345406064,
+        "model_value_relative_gap": null,
+        "quantile_points": 7.41656366,
+        "quantile_fraction": 0.0741656366,
+        "quantile_points_raw": "7.41656366",
         "thirty": 25.4174558001358,
         "seventy": 40.8009453680272,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 14.674419030717,
         "history_max": 67.92644168659,
-        "industry_last": 18.848760885833
+        "industry_last": 18.665509043888,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 18.148910582096,
+          "official_last_quantile_points": 7.708162,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9965588437715073,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 2.3992808858304,
-        "model_value_relative_gap": 0.00014305058650108176,
-        "quantile_points": 7.625721,
-        "quantile_fraction": 0.07625721,
-        "quantile_points_raw": "7.62572100",
+        "value": 2.4324584090197776,
+        "model_value_relative_gap": null,
+        "quantile_points": 8.61145447,
+        "quantile_fraction": 0.0861145447,
+        "quantile_points_raw": "8.61145447",
         "thirty": 2.93644878998124,
         "seventy": 4.84519365503382,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 2.0760508487639,
         "history_max": 7.2822852156671,
-        "industry_last": 2.3992808858304
+        "industry_last": 2.4408577819791,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 2.4408577819791,
+          "official_last_quantile_points": 8.738664,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9965588437715073,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600887.SH": {
@@ -1446,35 +2263,57 @@
       "sector": "食品饮料",
       "pe": {
         "field": "stock_pe",
-        "value": 21.610790360191,
-        "model_value_relative_gap": 5.702245060116975e-05,
-        "quantile_points": 39.40643,
-        "quantile_fraction": 0.3940643,
-        "quantile_points_raw": "39.40643000",
-        "thirty": 19.965696202564,
+        "value": 21.470832341961966,
+        "model_value_relative_gap": null,
+        "quantile_points": 38.19530284,
+        "quantile_fraction": 0.3819530284,
+        "quantile_points_raw": "38.19530284",
+        "thirty": 19.972862382373,
         "seventy": 26.4233746038532,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 11.67279936422,
         "history_max": 44.419754838456,
-        "industry_last": 20.31812383
+        "industry_last": 20.16936064,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 21.451747157658,
+          "official_last_quantile_points": 37.840066,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0008896797153026,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 3.7803173631678,
-        "model_value_relative_gap": 5.702245059628513e-05,
-        "quantile_points": 36.974444,
-        "quantile_fraction": 0.36974444,
-        "quantile_points_raw": "36.97444400",
+        "value": 3.7558348839244218,
+        "model_value_relative_gap": null,
+        "quantile_points": 36.87680264,
+        "quantile_fraction": 0.3687680264,
+        "quantile_points_raw": "36.87680264",
         "thirty": 3.39177319073394,
         "seventy": 6.81684431103028,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 2.3967776117899,
         "history_max": 11.070393091726,
-        "industry_last": 2.1345454
+        "industry_last": 2.06458562,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 3.7524963640276,
+          "official_last_quantile_points": 36.809563,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0008896797153026,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "603288.SH": {
@@ -1483,35 +2322,57 @@
       "sector": "食品饮料",
       "pe": {
         "field": "stock_pe",
-        "value": 29.423695460203,
-        "model_value_relative_gap": 4.544147844191996e-06,
-        "quantile_points": 6.512778,
-        "quantile_fraction": 0.06512778,
-        "quantile_points_raw": "6.51277800",
+        "value": 28.8640279661346,
+        "model_value_relative_gap": null,
+        "quantile_points": 4.53234446,
+        "quantile_fraction": 0.0453234446,
+        "quantile_points_raw": "4.53234446",
         "thirty": 35.7971135824174,
         "seventy": 56.4116514944898,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 26.075969960635,
         "history_max": 109.83525268572,
-        "industry_last": 28.840379543632
+        "industry_last": 28.641205651756,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 29.349621821282,
+          "official_last_quantile_points": 6.224237,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9834548513740887,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 5.30813384994,
-        "model_value_relative_gap": 4.544147845249859e-06,
-        "quantile_points": 5.935697,
-        "quantile_fraction": 0.05935697,
-        "quantile_points_raw": "5.93569700",
-        "thirty": 8.28575678641222,
+        "value": 5.207167947339725,
+        "model_value_relative_gap": null,
+        "quantile_points": 4.73836012,
+        "quantile_fraction": 0.0473836012,
+        "quantile_points_raw": "4.73836012",
+        "thirty": 8.28326881076078,
         "seventy": 16.6620586688262,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 4.5174236122397,
         "history_max": 38.198827091351,
-        "industry_last": 3.188351272122
+        "industry_last": 3.0465997557105,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 5.2947707157723,
+          "official_last_quantile_points": 5.770816,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9834548513740887,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "605499.SH": {
@@ -1520,35 +2381,57 @@
       "sector": "食品饮料",
       "pe": {
         "field": "stock_pe",
-        "value": 18.506611828442,
-        "model_value_relative_gap": 0.000271539509555768,
-        "quantile_points": 6.878698,
-        "quantile_fraction": 0.06878698,
-        "quantile_points_raw": "6.87869800",
-        "thirty": 35.454653701713,
-        "seventy": 45.575242358837,
-        "observations": 1353,
+        "value": 17.746275705540267,
+        "model_value_relative_gap": null,
+        "quantile_points": 4.20974889,
+        "quantile_fraction": 0.0420974889,
+        "quantile_points_raw": "4.20974889",
+        "thirty": 35.4531966645438,
+        "seventy": 45.564039529031,
+        "observations": 1355,
         "sample_start": "2021-05-27",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 15.397953877264,
         "history_max": 108.92868031354,
-        "industry_last": 23.227603
+        "industry_last": 22.15365418,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 18.061425084449,
+          "official_last_quantile_points": 5.395418,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9825512451295951,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 4.7865597756058,
-        "model_value_relative_gap": 0.0002715395095413912,
-        "quantile_points": 9.023669,
-        "quantile_fraction": 0.09023669,
-        "quantile_points_raw": "9.02366900",
-        "thirty": 12.8441140414288,
-        "seventy": 16.3775736921784,
-        "observations": 1353,
+        "value": 4.589906042574759,
+        "model_value_relative_gap": null,
+        "quantile_points": 6.57311669,
+        "quantile_fraction": 0.0657311669,
+        "quantile_points_raw": "6.57311669",
+        "thirty": 12.8432628866719,
+        "seventy": 16.3774644808306,
+        "observations": 1355,
         "sample_start": "2021-05-27",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 3.7943871184382,
         "history_max": 50.552385406298,
-        "industry_last": 3.62972375
+        "industry_last": 3.57215209,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 4.671416442986,
+          "official_last_quantile_points": 8.130081,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9825512451295951,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600377.SH": {
@@ -1557,35 +2440,57 @@
       "sector": "高速公路",
       "pe": {
         "field": "stock_pe",
-        "value": 15.222014743049,
-        "model_value_relative_gap": 5.011909489471672e-05,
-        "quantile_points": 82.605111,
-        "quantile_fraction": 0.82605111,
-        "quantile_points_raw": "82.60511100",
+        "value": 15.495202373039232,
+        "model_value_relative_gap": null,
+        "quantile_points": 84.26040379,
+        "quantile_fraction": 0.8426040379,
+        "quantile_points_raw": "84.26040379",
         "thirty": 11.7278813710942,
         "seventy": 13.914715703894,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 8.9768468895444,
         "history_max": 21.733464630307,
-        "industry_last": 14.96186528
+        "industry_last": 15.08091947,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 15.418709836642,
+          "official_last_quantile_points": 83.800495,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0049610205527995,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.58669599823,
-        "model_value_relative_gap": 5.011909484992037e-05,
-        "quantile_points": 32.893652,
-        "quantile_fraction": 0.32893652,
-        "quantile_points_raw": "32.89365200",
+        "value": 1.6151722365326735,
+        "model_value_relative_gap": null,
+        "quantile_points": 34.8578492,
+        "quantile_fraction": 0.348578492,
+        "quantile_points_raw": "34.85784920",
         "thirty": 1.54180977711366,
-        "seventy": 1.8957299555148,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 1.89553747107244,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.179072366649,
         "history_max": 2.3603100132749,
-        "industry_last": 0.94563831
+        "industry_last": 0.95022502,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.6071988898079,
+          "official_last_quantile_points": 34.253916,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0049610205527995,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601899.SH": {
@@ -1594,35 +2499,57 @@
       "sector": "有色金属",
       "pe": {
         "field": "stock_pe",
-        "value": 9.2251317911504,
-        "model_value_relative_gap": 2.0614438802459313e-05,
-        "quantile_points": 0.700742,
-        "quantile_fraction": 0.00700742,
-        "quantile_points_raw": "0.70074200",
-        "thirty": 15.979306455052,
-        "seventy": 24.641650755043,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 9.329370568451509,
+        "model_value_relative_gap": null,
+        "quantile_points": 1.03007829,
+        "quantile_fraction": 0.0103007829,
+        "quantile_points_raw": "1.03007829",
+        "thirty": 15.978234506465,
+        "seventy": 24.6246270909926,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 8.5497752782516,
         "history_max": 57.259033906689,
-        "industry_last": 18.06432755
+        "industry_last": 17.95326965,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 9.2549142989507,
+          "official_last_quantile_points": 0.865622,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.00804505229284,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 3.159717383695,
-        "model_value_relative_gap": 2.0614438789261337e-05,
-        "quantile_points": 44.311624,
-        "quantile_fraction": 0.44311624,
-        "quantile_points_raw": "44.31162400",
-        "thirty": 2.8526289932792,
+        "value": 3.1954204049796924,
+        "model_value_relative_gap": null,
+        "quantile_points": 46.47713226,
+        "quantile_fraction": 0.4647713226,
+        "quantile_points_raw": "46.47713226",
+        "thirty": 2.8527409180451,
         "seventy": 3.81601682729732,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.9005289094763,
         "history_max": 7.7739494573089,
-        "industry_last": 3.44035756
+        "industry_last": 3.38848187,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 3.1699182469192,
+          "official_last_quantile_points": 44.971146,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.00804505229284,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601600.SH": {
@@ -1631,35 +2558,57 @@
       "sector": "有色金属",
       "pe": {
         "field": "stock_pe",
-        "value": 6.7330226583643,
-        "model_value_relative_gap": 1.4063130277160171e-05,
-        "quantile_points": 0.288541,
-        "quantile_fraction": 0.00288541,
-        "quantile_points_raw": "0.28854100",
+        "value": 6.593838727442041,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.08240626,
+        "quantile_fraction": 0.0008240626,
+        "quantile_points_raw": "0.08240626",
         "thirty": 16.226134450829,
         "seventy": 66.211675283428,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 6.472052787885,
         "history_max": 338.93442518165,
-        "industry_last": 9.7496491901103
+        "industry_last": 9.643866377921,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 6.7330226583643,
+          "official_last_quantile_points": 0.329761,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.979328165374677,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.5475634598123,
-        "model_value_relative_gap": 1.4063130300487184e-05,
-        "quantile_points": 38.128607,
-        "quantile_fraction": 0.38128607,
-        "quantile_points_raw": "38.12860700",
+        "value": 1.5155724838988673,
+        "model_value_relative_gap": null,
+        "quantile_points": 36.50597445,
+        "quantile_fraction": 0.3650597445,
+        "quantile_points_raw": "36.50597445",
         "thirty": 1.38956322726222,
         "seventy": 1.95826844782538,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.95323742076905,
         "history_max": 3.6692028030724,
-        "industry_last": 1.4154509658731
+        "industry_last": 1.3716252874318,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.5475634598123,
+          "official_last_quantile_points": 38.169827,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.979328165374677,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "000807.SZ": {
@@ -1668,35 +2617,57 @@
       "sector": "有色金属",
       "pe": {
         "field": "stock_pe",
-        "value": 5.3006899073643,
-        "model_value_relative_gap": 1.228229526695601e-05,
-        "quantile_points": 10.387469,
-        "quantile_fraction": 0.10387469,
-        "quantile_points_raw": "10.38746900",
-        "thirty": 10.13870311259,
+        "value": 5.112499733138365,
+        "model_value_relative_gap": null,
+        "quantile_points": 10.01236094,
+        "quantile_fraction": 0.1001236094,
+        "quantile_points_raw": "10.01236094",
+        "thirty": 10.1335923911692,
         "seventy": 24.257512099344,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": -12.290782778895,
         "history_max": 204.18049226702,
-        "industry_last": 9.7496491901103
+        "industry_last": 9.643866377921,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 5.237959849289,
+          "official_last_quantile_points": 10.140148,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9760479041916167,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.6707712630382,
-        "model_value_relative_gap": 1.2282295266018509e-05,
-        "quantile_points": 26.793075,
-        "quantile_fraction": 0.26793075,
-        "quantile_points_raw": "26.79307500",
-        "thirty": 1.7133523861879,
-        "seventy": 2.33224987488004,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 1.611453940090099,
+        "model_value_relative_gap": null,
+        "quantile_points": 23.03255047,
+        "quantile_fraction": 0.2303255047,
+        "quantile_points_raw": "23.03255047",
+        "thirty": 1.71326066105578,
+        "seventy": 2.33117159504836,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.93311580879618,
         "history_max": 5.0705754934332,
-        "industry_last": 1.4154509658731
+        "industry_last": 1.3716252874318,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.6509988220555,
+          "official_last_quantile_points": 25.185491,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9760479041916167,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600030.SH": {
@@ -1705,35 +2676,57 @@
       "sector": "证券",
       "pe": {
         "field": "stock_pe",
-        "value": 10.386208412466,
-        "model_value_relative_gap": 1.7422683026200693e-05,
-        "quantile_points": 0.618302,
-        "quantile_fraction": 0.00618302,
-        "quantile_points_raw": "0.61830200",
-        "thirty": 14.9091581678466,
+        "value": 10.39449417904969,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.70045323,
+        "quantile_fraction": 0.0070045323,
+        "quantile_points_raw": "0.70045323",
+        "thirty": 14.902214514967,
         "seventy": 20.506596909078,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 10.067206399,
         "history_max": 34.531635827637,
-        "industry_last": 14.10927532
+        "industry_last": 13.91565429,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 10.406922828925,
+          "official_last_quantile_points": 0.741962,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9988057324840763,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.22938584448,
-        "model_value_relative_gap": 1.742268307331084e-05,
-        "quantile_points": 10.67601,
-        "quantile_fraction": 0.1067601,
-        "quantile_points_raw": "10.67601000",
-        "thirty": 1.34760532996808,
+        "value": 1.230366607020394,
+        "model_value_relative_gap": null,
+        "quantile_points": 10.91882983,
+        "quantile_fraction": 0.1091882983,
+        "quantile_points_raw": "10.91882983",
+        "thirty": 1.34694896537384,
         "seventy": 1.6427034081068,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 1.0086351262789,
         "history_max": 2.4417154195914,
-        "industry_last": 0.98750888
+        "industry_last": 0.97709543,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.2318377508311,
+          "official_last_quantile_points": 11.005771,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9988057324840763,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601211.SH": {
@@ -1742,35 +2735,57 @@
       "sector": "证券",
       "pe": {
         "field": "stock_pe",
-        "value": 8.658496454968,
-        "model_value_relative_gap": 3.2960582403710684e-06,
-        "quantile_points": 0.206101,
-        "quantile_fraction": 0.00206101,
-        "quantile_points_raw": "0.20610100",
-        "thirty": 11.7633677787564,
+        "value": 8.549403993002294,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.0,
+        "quantile_fraction": 0.0,
+        "quantile_points_raw": "0.00000000",
+        "thirty": 11.757821321093,
         "seventy": 15.991801446655,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
-        "history_min": 8.5608874100513,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
+        "history_min": 8.549403993002294,
         "history_max": 28.331512216408,
-        "industry_last": 14.10927532
+        "industry_last": 13.91565429,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 8.6699798720171,
+          "official_last_quantile_points": 0.247321,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9860927152317881,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.80770327307439,
-        "model_value_relative_gap": 3.296058247440455e-06,
-        "quantile_points": 0.824402,
-        "quantile_fraction": 0.00824402,
-        "quantile_points_raw": "0.82440200",
-        "thirty": 0.972598513685582,
-        "seventy": 1.2810736380331,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 0.7975266403234542,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.12360939,
+        "quantile_fraction": 0.0012360939,
+        "quantile_points_raw": "0.12360939",
+        "thirty": 0.972452359838428,
+        "seventy": 1.28093430038078,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.79023949172494,
         "history_max": 2.0922832334386,
-        "industry_last": 0.98750888
+        "industry_last": 0.97709543,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.80877449757449,
+          "official_last_quantile_points": 0.948063,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 0.9860927152317881,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600999.SH": {
@@ -1779,35 +2794,57 @@
       "sector": "证券",
       "pe": {
         "field": "stock_pe",
-        "value": 6.3966725471425,
-        "model_value_relative_gap": 5.55400272972791e-16,
-        "quantile_points": 0.206101,
-        "quantile_fraction": 0.00206101,
-        "quantile_points_raw": "0.20610100",
-        "thirty": 13.9950851807112,
+        "value": 6.405050638232401,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.28842192,
+        "quantile_fraction": 0.0028842192,
+        "quantile_points_raw": "0.28842192",
+        "thirty": 13.991510614864,
         "seventy": 18.5343108560108,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 6.3212697273334,
         "history_max": 29.174695579153,
-        "industry_last": 14.10927532
+        "industry_last": 13.91565429,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 6.4050506382324,
+          "official_last_quantile_points": 0.247321,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.0116139576799,
-        "model_value_relative_gap": 2.919288749510776e-14,
-        "quantile_points": 0.206101,
-        "quantile_fraction": 0.00206101,
-        "quantile_points_raw": "0.20610100",
-        "thirty": 1.24159364199006,
-        "seventy": 1.71518866610578,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 1.0129389268451,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.28842192,
+        "quantile_fraction": 0.0028842192,
+        "quantile_points_raw": "0.28842192",
+        "thirty": 1.24127353088356,
+        "seventy": 1.71483154336608,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.99968923519248,
         "history_max": 2.7615575076856,
-        "industry_last": 0.98750888
+        "industry_last": 0.97709543,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.0129389268451,
+          "official_last_quantile_points": 0.247321,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601881.SH": {
@@ -1816,35 +2853,57 @@
       "sector": "证券",
       "pe": {
         "field": "stock_pe",
-        "value": 9.5897508025071,
-        "model_value_relative_gap": 2.5932890503371514e-15,
-        "quantile_points": 5.56941,
-        "quantile_fraction": 0.0556941,
-        "quantile_points_raw": "5.56941000",
-        "thirty": 13.7077646312362,
+        "value": 9.624527777312176,
+        "model_value_relative_gap": null,
+        "quantile_points": 5.81395349,
+        "quantile_fraction": 0.0581395349,
+        "quantile_points_raw": "5.81395349",
+        "thirty": 13.6982717194414,
         "seventy": 22.006206022047,
-        "observations": 2407,
+        "observations": 2409,
         "sample_start": "2017-01-23",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 8.031367621172,
         "history_max": 44.416589240279,
-        "industry_last": 14.10927532
+        "industry_last": 13.91565429,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 9.6158335336109,
+          "official_last_quantile_points": 5.691732,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0009041591320071,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.9652814053086,
-        "model_value_relative_gap": 1.1501547823457955e-16,
-        "quantile_points": 0.831255,
-        "quantile_fraction": 0.00831255,
-        "quantile_points_raw": "0.83125500",
-        "thirty": 1.2494471578817,
-        "seventy": 1.61267109197078,
-        "observations": 2407,
+        "value": 0.9687819725082671,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.9551495,
+        "quantile_fraction": 0.009551495,
+        "quantile_points_raw": "0.95514950",
+        "thirty": 1.247578058971,
+        "seventy": 1.61257917799223,
+        "observations": 2409,
         "sample_start": "2017-01-23",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 0.91434650333209,
         "history_max": 2.644315124133,
-        "industry_last": 0.98750888
+        "industry_last": 0.97709543,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.96790683070835,
+          "official_last_quantile_points": 0.872455,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0009041591320071,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "600018.SH": {
@@ -1853,35 +2912,57 @@
       "sector": "港口",
       "pe": {
         "field": "stock_pe",
-        "value": 9.0078880835389,
-        "model_value_relative_gap": 2.848883161993674e-06,
-        "quantile_points": 34.583677,
-        "quantile_fraction": 0.34583677,
-        "quantile_points_raw": "34.58367700",
+        "value": 9.280395622200635,
+        "model_value_relative_gap": null,
+        "quantile_points": 42.10960033,
+        "quantile_fraction": 0.4210960033,
+        "quantile_points_raw": "42.10960033",
         "thirty": 8.9170522373183,
-        "seventy": 11.96749788194,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "seventy": 11.9599999286232,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 6.4857842401907,
         "history_max": 25.853703764539,
-        "industry_last": 19.224343102608
+        "industry_last": 19.289769057873,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 9.2046990836835,
+          "official_last_quantile_points": 40.766694,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0082236842105263,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 0.92415821739823,
-        "model_value_relative_gap": 2.8488831601050442e-06,
-        "quantile_points": 10.140148,
-        "quantile_fraction": 0.10140148,
-        "quantile_points_raw": "10.14014800",
-        "thirty": 1.06530249101658,
-        "seventy": 1.6243022223743,
-        "observations": 2427,
-        "sample_start": "2016-12-23",
-        "sample_end": "2026-12-22",
+        "value": 0.9521159449833811,
+        "model_value_relative_gap": null,
+        "quantile_points": 13.02018953,
+        "quantile_fraction": 0.1302018953,
+        "quantile_points_raw": "13.02018953",
+        "thirty": 1.0647606582085,
+        "seventy": 1.6237264328591,
+        "observations": 2428,
+        "sample_start": "2016-12-26",
+        "sample_end": "2026-12-24",
         "history_min": 0.7563643196958,
         "history_max": 3.2082270377908,
-        "industry_last": 0.98197699106678
+        "industry_last": 0.98682028078844,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 0.94434990954306,
+          "official_last_quantile_points": 11.830173,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0082236842105263,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     },
     "601298.SH": {
@@ -1890,35 +2971,57 @@
       "sector": "港口",
       "pe": {
         "field": "stock_pe",
-        "value": 13.391216962977,
-        "model_value_relative_gap": 1.5405946679622733e-05,
-        "quantile_points": 93.072917,
-        "quantile_fraction": 0.93072917,
-        "quantile_points_raw": "93.07291700",
-        "thirty": 9.538872202431,
+        "value": 13.725687691932,
+        "model_value_relative_gap": null,
+        "quantile_points": 94.01664932,
+        "quantile_fraction": 0.9401664932,
+        "quantile_points_raw": "94.01664932",
+        "thirty": 9.54118107934632,
         "seventy": 11.072905120337,
-        "observations": 1921,
+        "observations": 1923,
         "sample_start": "2019-01-21",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 7.8598480359018,
         "history_max": 19.747958258707,
-        "industry_last": 19.224343102608
+        "industry_last": 19.289769057873,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 13.725687691932,
+          "official_last_quantile_points": 94.013535,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.471615567425,
-        "model_value_relative_gap": 1.5405946708965872e-05,
-        "quantile_points": 86.822917,
-        "quantile_fraction": 0.86822917,
-        "quantile_points_raw": "86.82291700",
-        "thirty": 1.1480091176829,
+        "value": 1.5083719229481003,
+        "model_value_relative_gap": null,
+        "quantile_points": 88.3975026,
+        "quantile_fraction": 0.883975026,
+        "quantile_points_raw": "88.39750260",
+        "thirty": 1.14829220737404,
         "seventy": 1.3251414503428,
-        "observations": 1921,
+        "observations": 1923,
         "sample_start": "2019-01-21",
-        "sample_end": "2026-12-22",
+        "sample_end": "2026-12-24",
         "history_min": 0.9391960313032,
         "history_max": 2.6633574690544,
-        "industry_last": 0.98197699106678
+        "industry_last": 0.98682028078844,
+        "extension": {
+          "extended": true,
+          "official_last_date": "2026-12-23",
+          "official_last_value": 1.5083719229481,
+          "official_last_quantile_points": 88.391463,
+          "added_dates": [
+            "2026-12-24"
+          ],
+          "price_ratio": 1.0,
+          "method": "同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算"
+        }
       }
     }
   }

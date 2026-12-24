@@ -544,6 +544,11 @@ class EmSummarizeTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "不一致"):
             em.summarize(rows, em_dates(rows), "PB_MRQ", 0.69, 50.0)
 
+    def test_tiny_source_gap_is_accepted_and_recorded(self):
+        rows = em_normal_rows()
+        pe = em.summarize(rows, em_dates(rows), "PE_TTM", 13.0005, 40.0)
+        self.assertAlmostEqual(pe["relative_value_gap_vs_ths"], 0.0005 / 13.0005)
+
     def test_dates_and_rows_must_align(self):
         rows = em_normal_rows()
         with self.assertRaisesRegex(ValueError, "不一致"):

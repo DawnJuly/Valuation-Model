@@ -2,7 +2,7 @@
   "meta": {
     "report_period": "2026H1",
     "ev_date": "2026-06-30",
-    "price_as_of": "2026-12-22",
+    "price_as_of": "2026-12-24",
     "currency": "CNY",
     "units": {
       "nbv": "亿元",
@@ -12,7 +12,7 @@
     },
     "disclaimer": "本表是NBV同比与NBVM两因子规则分层，用于复核P/EV目标倍数，不是统计置信区间、券商一致目标价或投资建议。",
     "main_findings": [
-      "2026H1主口径（EV=2026-06-30，价格=2026-12-22）：平安、国寿得分S=3，为A档，目标P/EV依次0.80／0.85／0.90倍；新华、太保得分S=1，为C档，依次0.60／0.65／0.70倍。",
+      "2026H1主口径（EV=2026-06-30，价格=2026-12-24）：平安、国寿得分S=3，为A档，目标P/EV依次0.80／0.85／0.90倍；新华、太保得分S=1，为C档，依次0.60／0.65／0.70倍。",
       "中国人保得分S=1、为C档，但缺少集团EV，仅以寿险与健康险合计的人身险EV做P/EV备忘，集团主值仍为RI，P/EV备忘不用于集团评分。",
       "国寿全公司NBVM为派生代理21.20%，人保合计NBVM为派生代理19.62%；二者并非公司披露的绝对NBVM，不能与披露值直接横比。",
       "2026Q3已现分化或减速：平安前三季NBV同比-13.3%、首年保费口径NBVM 24.0%；太保前三季NBV同比-6.5%；国寿前三季NBV同比+13.1%。季度横截面口径不全，主表保留同期2026H1，Q3只作风险提示。"
@@ -54,7 +54,7 @@
       "未纳入NBV相对EV、CSM、偿付能力、渠道结构、投资收益率、资本成本与负债成本等第三因子；未做时间序列回测；未用市价或券商目标价拟合参数；两因子不能代表集团整体质量。"
     ],
     "band_meaning": "规则性不确定区间=中值±0.05x；不是统计置信区间。",
-    "time_value_baseline": "不使用；EV停留在2026-06-30而价格是2026-12-22；见 sensitivity.time_value。",
+    "time_value_baseline": "不使用；EV停留在2026-06-30而价格是2026-12-24；见 sensitivity.time_value。",
     "comparison_note": "四家集团险企的目标倍数按NBV增速与NBVM得分分层，三档为中值±0.05倍。中国人保无合并EV，不能将人身险EV与集团总市值直接做P/EV；仅对人身险EV计备忘倍数。"
   },
   "layer_matrix": [
@@ -694,9 +694,9 @@
     ],
     "time_value": {
       "ev_date": "2026-06-30",
-      "price_as_of": "2026-12-22",
-      "days": 175,
-      "years": 0.479452,
+      "price_as_of": "2026-12-24",
+      "days": 177,
+      "years": 0.484932,
       "rates": [
         0.08,
         0.1,
@@ -705,113 +705,113 @@
       "by_rate": {
         "0.08": {
           "平安": {
-            "roll_factor": 1.037588,
-            "rolled_ev_per_share": 89.834936,
-            "rolled_target_price_mid": 76.36,
-            "implied_pev_on_rolled_ev_at_price": 0.604,
-            "upside_to_rolled_mid_pct": 40.73
+            "roll_factor": 1.038026,
+            "rolled_ev_per_share": 89.872828,
+            "rolled_target_price_mid": 76.39,
+            "implied_pev_on_rolled_ev_at_price": 0.6042,
+            "upside_to_rolled_mid_pct": 40.68
           },
           "国寿": {
-            "roll_factor": 1.037588,
-            "rolled_ev_per_share": 59.256408,
-            "rolled_target_price_mid": 50.37,
-            "implied_pev_on_rolled_ev_at_price": 0.5826,
-            "upside_to_rolled_mid_pct": 45.91
+            "roll_factor": 1.038026,
+            "rolled_ev_per_share": 59.281402,
+            "rolled_target_price_mid": 50.39,
+            "implied_pev_on_rolled_ev_at_price": 0.5789,
+            "upside_to_rolled_mid_pct": 46.82
           },
           "新华": {
-            "roll_factor": 1.037588,
-            "rolled_ev_per_share": 103.221417,
-            "rolled_target_price_mid": 67.09,
-            "implied_pev_on_rolled_ev_at_price": 0.5047,
-            "upside_to_rolled_mid_pct": 28.78
+            "roll_factor": 1.038026,
+            "rolled_ev_per_share": 103.264956,
+            "rolled_target_price_mid": 67.12,
+            "implied_pev_on_rolled_ev_at_price": 0.5003,
+            "upside_to_rolled_mid_pct": 29.93
           },
           "太保": {
-            "roll_factor": 1.037588,
-            "rolled_ev_per_share": 68.698487,
-            "rolled_target_price_mid": 44.65,
-            "implied_pev_on_rolled_ev_at_price": 0.453,
-            "upside_to_rolled_mid_pct": 43.49
+            "roll_factor": 1.038026,
+            "rolled_ev_per_share": 68.727464,
+            "rolled_target_price_mid": 44.67,
+            "implied_pev_on_rolled_ev_at_price": 0.4496,
+            "upside_to_rolled_mid_pct": 44.57
           },
           "人保": {
-            "roll_factor": 1.037588,
-            "rolled_ev_per_share": 4.428004,
+            "roll_factor": 1.038026,
+            "rolled_ev_per_share": 4.429871,
             "rolled_target_price_mid": 2.88,
-            "implied_pev_on_rolled_ev_at_price": 1.5876,
-            "upside_to_rolled_mid_pct": -59.06
+            "implied_pev_on_rolled_ev_at_price": 1.6298,
+            "upside_to_rolled_mid_pct": -60.12
           }
         },
         "0.1": {
           "平安": {
-            "roll_factor": 1.046757,
-            "rolled_ev_per_share": 90.628748,
-            "rolled_target_price_mid": 77.03,
-            "implied_pev_on_rolled_ev_at_price": 0.5987,
-            "upside_to_rolled_mid_pct": 41.97
+            "roll_factor": 1.047304,
+            "rolled_ev_per_share": 90.676091,
+            "rolled_target_price_mid": 77.07,
+            "implied_pev_on_rolled_ev_at_price": 0.5988,
+            "upside_to_rolled_mid_pct": 41.94
           },
           "国寿": {
-            "roll_factor": 1.046757,
-            "rolled_ev_per_share": 59.780018,
-            "rolled_target_price_mid": 50.81,
-            "implied_pev_on_rolled_ev_at_price": 0.5775,
-            "upside_to_rolled_mid_pct": 47.2
+            "roll_factor": 1.047304,
+            "rolled_ev_per_share": 59.811246,
+            "rolled_target_price_mid": 50.84,
+            "implied_pev_on_rolled_ev_at_price": 0.5738,
+            "upside_to_rolled_mid_pct": 48.13
           },
           "新华": {
-            "roll_factor": 1.046757,
-            "rolled_ev_per_share": 104.133517,
-            "rolled_target_price_mid": 67.69,
-            "implied_pev_on_rolled_ev_at_price": 0.5003,
-            "upside_to_rolled_mid_pct": 29.92
+            "roll_factor": 1.047304,
+            "rolled_ev_per_share": 104.187915,
+            "rolled_target_price_mid": 67.72,
+            "implied_pev_on_rolled_ev_at_price": 0.4958,
+            "upside_to_rolled_mid_pct": 31.09
           },
           "太保": {
-            "roll_factor": 1.046757,
-            "rolled_ev_per_share": 69.305531,
-            "rolled_target_price_mid": 45.05,
-            "implied_pev_on_rolled_ev_at_price": 0.449,
-            "upside_to_rolled_mid_pct": 44.76
+            "roll_factor": 1.047304,
+            "rolled_ev_per_share": 69.341735,
+            "rolled_target_price_mid": 45.07,
+            "implied_pev_on_rolled_ev_at_price": 0.4456,
+            "upside_to_rolled_mid_pct": 45.86
           },
           "人保": {
-            "roll_factor": 1.046757,
-            "rolled_ev_per_share": 4.467131,
-            "rolled_target_price_mid": 2.9,
-            "implied_pev_on_rolled_ev_at_price": 1.5737,
-            "upside_to_rolled_mid_pct": -58.7
+            "roll_factor": 1.047304,
+            "rolled_ev_per_share": 4.469465,
+            "rolled_target_price_mid": 2.91,
+            "implied_pev_on_rolled_ev_at_price": 1.6154,
+            "upside_to_rolled_mid_pct": -59.76
           }
         },
         "0.12": {
           "平安": {
-            "roll_factor": 1.055839,
-            "rolled_ev_per_share": 91.415083,
-            "rolled_target_price_mid": 77.7,
+            "roll_factor": 1.056495,
+            "rolled_ev_per_share": 91.471867,
+            "rolled_target_price_mid": 77.75,
             "implied_pev_on_rolled_ev_at_price": 0.5936,
-            "upside_to_rolled_mid_pct": 43.2
+            "upside_to_rolled_mid_pct": 43.19
           },
           "国寿": {
-            "roll_factor": 1.055839,
-            "rolled_ev_per_share": 60.298696,
-            "rolled_target_price_mid": 51.25,
-            "implied_pev_on_rolled_ev_at_price": 0.5725,
-            "upside_to_rolled_mid_pct": 48.48
+            "roll_factor": 1.056495,
+            "rolled_ev_per_share": 60.336152,
+            "rolled_target_price_mid": 51.29,
+            "implied_pev_on_rolled_ev_at_price": 0.5688,
+            "upside_to_rolled_mid_pct": 49.43
           },
           "新华": {
-            "roll_factor": 1.055839,
-            "rolled_ev_per_share": 105.037025,
-            "rolled_target_price_mid": 68.27,
-            "implied_pev_on_rolled_ev_at_price": 0.496,
-            "upside_to_rolled_mid_pct": 31.04
+            "roll_factor": 1.056495,
+            "rolled_ev_per_share": 105.102271,
+            "rolled_target_price_mid": 68.32,
+            "implied_pev_on_rolled_ev_at_price": 0.4915,
+            "upside_to_rolled_mid_pct": 32.24
           },
           "太保": {
-            "roll_factor": 1.055839,
-            "rolled_ev_per_share": 69.906856,
-            "rolled_target_price_mid": 45.44,
-            "implied_pev_on_rolled_ev_at_price": 0.4452,
-            "upside_to_rolled_mid_pct": 46.01
+            "roll_factor": 1.056495,
+            "rolled_ev_per_share": 69.95028,
+            "rolled_target_price_mid": 45.47,
+            "implied_pev_on_rolled_ev_at_price": 0.4417,
+            "upside_to_rolled_mid_pct": 47.14
           },
           "人保": {
-            "roll_factor": 1.055839,
-            "rolled_ev_per_share": 4.50589,
+            "roll_factor": 1.056495,
+            "rolled_ev_per_share": 4.508689,
             "rolled_target_price_mid": 2.93,
-            "implied_pev_on_rolled_ev_at_price": 1.5602,
-            "upside_to_rolled_mid_pct": -58.34
+            "implied_pev_on_rolled_ev_at_price": 1.6014,
+            "upside_to_rolled_mid_pct": -59.41
           }
         }
       }
@@ -1049,6 +1049,6 @@
     "目标倍数为透明评分规则，不是统计置信区间或券商目标价。",
     "国寿全公司NBVM为派生代理；人保NBVM为派生且仅人身险EV备忘，不进入集团P/EV主值。",
     "2026Q3横向数据不全；主表统一采用2026H1，Q3减速作为压力提示。",
-    "EV停留在2026-06-30，不含至2026-12-22的时间价值。"
+    "EV停留在2026-06-30，不含至2026-12-24的时间价值。"
   ]
 }

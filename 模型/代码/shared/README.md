@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 数据与评分 | `assemble_model.py`、`history.py`、`refresh_prices.py`、`screen_latest.py`、`base.py`、`registry.py`、`audit.py` | 组装快照、刷新行情/财务/分位、计算因子与加减分、按行业取规则、输出审计检查。 |
 | 预测与估值 | `forecast.py`、`industry_valuation.py`、`valuation_engines.py`、`relative_valuation.py`、`segment_fcff.py` | 预测输入、正常化利润率、通用 DCF/RI/EV-EBITDA 与分部/专项方法、三情景估值。 |
-| 跨市场 | `cross_listing.py` | A/H 同日价格、历史分位与相对价值加分。 |
+| 跨市场 | `cross_listing.py` | A/H 同日价格、历史分位与相对价值加分；`--fetch` 取腾讯 H 股日线与汇率（Frankfurter 缺失时回退人民银行中间价），`--snapshot` 指定带当日 `asof` 的快照。 |
 | 诊断复核 | `diagnostics.py`、`highway_valuation.py` | 反向 DCF、银行 DDM、保险 NBV、宁沪高速逐路收费等复核；只作为交叉证据，不直接进入评分主值。 |
 | 输出与检查 | `generate_reports.py`、`build_workbook.py`、`rebuild.py`、`research_checks.py`、`valuation_percentiles.py` | 生成研究报告、六表 Excel、重建快照，以及执行报告/分位口径检查。 |
 

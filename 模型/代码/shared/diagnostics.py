@@ -227,7 +227,9 @@ def build(data, profiles, inputs=None):
     # It remains a conditional cross-check: the main highway cash proxy is retained
     # because some concession dates and pure maintenance capex lack separate disclosure.
     from highway_valuation import build_result
-    roads = build_result()
+    highway = next((s for s in data["stocks"] if s["code"] == "600377.SH"), None)
+    roads = build_result(price=highway.get("price") if highway else None,
+                         analysis_date=data.get("asof"))
     return {"policy": "保险NBV分层用于四家集团险企的主估值；反向DCF、银行DDM和高速逐路仅用于复核与披露，不回写模型参数或分值。主排名保持各行业主法。",
             "reverse_dcf": reverse, "bank_ddm": ddms, "insurance_nbv": ins,
             "highway_roads": roads}

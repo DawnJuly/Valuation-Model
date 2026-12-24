@@ -619,15 +619,15 @@ class ValuationGuardTest(unittest.TestCase):
 
         paired = [event('发行或转股', '2026-03-01', lot_id='L1', ratio_pct=1.0),
                   event('流通增加', '2026-09-01', lot_id='L1', ratio_pct=1.0)]
-        self.assertEqual(capital_adjustments(paired, '2026-12-22')[0], {'发行或转股': 1})
+        self.assertEqual(capital_adjustments(paired, '2026-12-24')[0], {'发行或转股': 1})
 
         expired = [event('发行或转股', '2025-06-01', lot_id='L2', ratio_pct=1.0),
                    event('流通增加', '2026-09-01', lot_id='L2', ratio_pct=1.0)]
-        self.assertEqual(capital_adjustments(expired, '2026-12-22')[0], {'流通增加': .5})
+        self.assertEqual(capital_adjustments(expired, '2026-12-24')[0], {'流通增加': .5})
 
         unconfirmed = [event('发行或转股', '2026-03-01', lot_id='L3', ratio_pct=1.0, confirmed=False),
                        event('流通增加', '2026-09-01', lot_id='L3', ratio_pct=1.0)]
-        self.assertEqual(capital_adjustments(unconfirmed, '2026-12-22')[0], {'流通增加': .5})
+        self.assertEqual(capital_adjustments(unconfirmed, '2026-12-24')[0], {'流通增加': .5})
 
 class DiagnosticModelsTest(unittest.TestCase):
     @classmethod
@@ -649,7 +649,7 @@ class DiagnosticModelsTest(unittest.TestCase):
 
     def test_reverse_dcf_single_levers_and_joint_boundary(self):
         rows = {x['code']: x for x in self.diag['reverse_dcf']}
-        expected = {'600406.SH': (0.0754493663, 23.80604258, False), '002415.SZ': (0.0793657731, 40.91568094, True)}
+        expected = {'600406.SH': (0.0759119609, 23.80604258, False), '002415.SZ': (0.0787624559, 40.91568094, True)}
         for code, (r_req, joint, reaches) in expected.items():
             x = rows[code]
             self.assertAlmostEqual(x['r_only']['required'], r_req, places=9)
@@ -769,7 +769,7 @@ class WorkbookHeaderTest(unittest.TestCase):
                 self.assertNotIn(bad, text)
             for good in ('同花顺', '只列核心结果', '不另设工作表', '数据日期'):
                 self.assertIn(good, text)
-            self.assertIn('2026-12-22', book['说明']['A2'].value)
+            self.assertIn('2026-12-24', book['说明']['A2'].value)
             self.assertIn('2026-09-30', book['说明']['A2'].value)
         finally:
             book.close()
@@ -818,12 +818,12 @@ class OfficialValuationPercentileTest(unittest.TestCase):
         stock = next(s for s in self.model['stocks'] if s['code'] == '600999.SH')
         self.assertEqual(stock['name'], '招商证券')
         for metric in ('pe', 'pb'):
-            self.assertEqual(stock[metric + '_points'], 0.206101)
-            self.assertEqual(stock[metric + '_pos'], 0.00206101)
-            self.assertEqual(round(stock[metric + '_points'], 2), 0.21)
-            self.assertEqual(stock[metric + '_n'], 2427)
-            self.assertEqual(stock[metric + '_start'], '2016-12-23')
-        # 同为低分位但数值不同；主字段是官方0.206101点，不是东财辅助值。
+            self.assertEqual(stock[metric + '_points'], 0.28842192)
+            self.assertEqual(stock[metric + '_pos'], 0.0028842192)
+            self.assertEqual(round(stock[metric + '_points'], 2), 0.29)
+            self.assertEqual(stock[metric + '_n'], 2428)
+            self.assertEqual(stock[metric + '_start'], '2016-12-26')
+        # 同为低分位但数值不同；主字段是官方0.28842192点，不是东财辅助值。
         self.assertGreater(abs(stock['pe_em_pct'] - stock['pe_pos']), 1e-4)
         self.assertGreater(abs(stock['pb_em_pct'] - stock['pb_pos']), 1e-4)
         self.assertEqual(stock['pe_em_pct'], self.auxiliary['stocks']['600999.SH']['pe']['percentile_fraction'])
@@ -962,9 +962,9 @@ class HistoricalValuationScoreTest(unittest.TestCase):
             base = sum(v * w for v, w in zip(values, weights)) / present
             expected = min(100.0, max(0.0, base + stock.get('bonus', 0) + stock.get('ah_bonus', 0) + stock.get('leader_bonus', 0) + stock.get('buyback_bonus', 0) - stock.get('penalty', 0)))
             self.assertAlmostEqual(stock['score'], expected, places=9, msg=stock['name'])
-        # 招商证券的官方分位为 0.206101 点：历史估值位置接近满分。
+        # 招商证券的官方分位为 0.28842192 点：历史估值位置接近满分。
         zhaoshang = next(s for s in data['stocks'] if s['code'] == '600999.SH')
-        self.assertAlmostEqual(zhaoshang['factor5'], 100 * (1 - .00206101), places=9)
+        self.assertAlmostEqual(zhaoshang['factor5'], 100 * (1 - .0028842192), places=9)
         self.assertGreater(zhaoshang['score'], 66.0)
 
     def test_weights_and_priority_sheet_match_model(self):

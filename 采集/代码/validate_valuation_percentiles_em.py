@@ -95,7 +95,11 @@ def summarize(metric_values, dates, key, official_value, official_points):
         raise ValueError(f"{key}: 没有有效历史观测")
     fraction, count = percentile([v for _, v in observations], observations[-1][1])
     current = observations[-1][1]
-    if not math.isclose(current, float(official_value), rel_tol=1e-5, abs_tol=1e-8):
+    # 同花顺与东方财富的 PB 在股本/回购注销衔接日可能相差万分之几；
+    # 例如海尔智家 2026-12-23 两者已相差约 0.018%。保留 0.05% 对账阈值，
+    # 并把实际差异写入输出，供人工查看，不能把这类源间差异误判为日期错配。
+    relative_gap = abs(current - float(official_value)) / abs(float(official_value))
+    if not math.isclose(current, float(official_value), rel_tol=5e-4, abs_tol=1e-8):
         raise ValueError(f"{key}: 东方财富最新值 {current} 与同花顺官方值 {official_value} 不一致")
     points = 100 * fraction
     return {
@@ -104,6 +108,7 @@ def summarize(metric_values, dates, key, official_value, official_points):
         "observations": count, "sample_start": observations[0][0], "sample_end": observations[-1][0],
         "min": min(v for _, v in observations), "max": max(v for _, v in observations),
         "ths_points": official_points, "gap_vs_ths_points": points - official_points,
+        "relative_value_gap_vs_ths": relative_gap,
     }
 
 
@@ -155,7 +160,9 @@ def main():
         "definition": {"percentile_fraction": "在该接口截至 asof 返回的正值日度样本中，当前值不高于历史观测的比例（含等值）。",
                        "points": "fraction × 100。仅作方向性交叉核验；可得样本较短，不等同于同花顺十年分位。"},
         "coverage": {"instrument_count": len(result), "sample_start_min": starts[0], "sample_start_max": starts[-1],
-                     "sample_end_max": ends[-1], "max_abs_gap_points": max(gaps)},
+                     "sample_end_max": ends[-1], "max_abs_gap_points": max(gaps),
+                     "max_relative_value_gap_vs_ths": max(
+                         item["relative_value_gap_vs_ths"] for s in result.values() for item in (s["pe"], s["pb"]))},
         "stocks": result,
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)

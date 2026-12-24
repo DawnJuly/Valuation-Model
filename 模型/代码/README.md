@@ -24,7 +24,7 @@
 
 完整文件表见 [shared/README.md](shared/README.md)，主要链路：
 
-1. **输入与数据**：`screen_latest.py` 更新筛选和行情；`assemble_model.py` 从财报缓存、公告、研究参数组装快照；`history.py`、`refresh_prices.py` 负责财报历史、行情与评分。
+1. **输入与数据**：`screen_latest.py` 更新筛选指标和行情核验；`cross_listing.py` 更新 A/H 同日比较；`assemble_model.py` 从财报缓存、公告、研究参数组装快照；`history.py`、`refresh_prices.py` 负责财报历史、行情与评分；`update_daily_market.py` 在 `采集/代码` 中负责每日收盘行情与官方分位延伸。
 2. **估值**：`registry.py` 选择行业类，`industry_valuation.py` 生成行业方法与三情景；`forecast.py`、`valuation_engines.py`、`relative_valuation.py`、`segment_fcff.py` 是共用预测与估值引擎。
 3. **诊断**：`diagnostics.py` 计算反向 DCF、银行 DDM、保险 NBV 交叉；`highway_valuation.py` 做宁沪高速逐路收费诊断。这些结果写入快照和「企业估值」的“估值方法与说明”，不再单独占工作表，也不回写主估值。
 4. **发布**：`generate_reports.py` 生成研究 Markdown；`build_workbook.py` 生成六表 Excel；`rebuild.py` 是统一入口，读取 `模型/数据/model.json`，重算行情驱动的因子、风险扣分与三情景，生成报告、工作簿并校验一致性。
@@ -34,11 +34,13 @@
 在仓库根目录运行：
 
 ```powershell
+# 每交易日收盘更新（行情/分位/ A-H）按模型说明第 4.0 节日更命令执行后，再重建发布物
+
 # 从当前快照重建工作簿、总榜、行业报告和逐公司复核
 python -B 模型/代码/shared/rebuild.py --write-snapshot
 
 # 仅需更新筛选或材料输入时
-python -B 模型/代码/shared/screen_latest.py --date 2026-12-22 --output 模型/数据/筛选指标.json
+python -B 模型/代码/shared/screen_latest.py --date 2026-12-24 --output 模型/数据/筛选指标.json
 python -B 模型/代码/shared/assemble_model.py --snapshot 模型/数据/model.json --output 模型/数据/model.assembled.json
 python -B 模型/代码/shared/industry_valuation.py --snapshot 模型/数据/model.assembled.json --output 模型/数据/model.json
 python -B 模型/代码/shared/audit.py --snapshot 模型/数据/model.json
@@ -49,5 +51,7 @@ python -B -m unittest discover -s "模型/测试" -v
 ```
 
 `assemble_model.py` 默认会把 `模型/数据/model.json` 当增量底稿，重建基础财务与预测输入，并保留东方财富辅助字段、估值复核链接及金融企业的既有现金流口径；但输出不含更新后的行业估值与完整诊断，**不要**直接覆盖正式快照，需经 `industry_valuation.py` 统一生成行业估值与诊断后再写回。只改可由快照直接重算的行情、权重或研究参数时，可从 `rebuild.py` 开始，它不会重新生成行业方法、专用预测或交叉诊断。完整口径见[模型说明](../说明/模型说明.md)。
+
+滚动更新行情时不要走 `assemble_model.py`，而按[模型说明第 4.0 节](../说明/模型说明.md#40-每交易日收盘更新)顺序运行 `update_daily_market.py`、`validate_valuation_percentiles_em.py`、`refresh_prices.py`、`cross_listing.py --fetch`、`industry_valuation.py`、`audit.py` 和 `rebuild.py`；`model.priced.json` 只是带当日 asof 的中间稿，完成后删除。
 
 Excel 用 `openpyxl` 直接写静态结果，不需要 Node.js；Python 依赖见根目录 `requirements.txt`。工作簿只保留六张可见工作表：`投资优先级`、`行业估值`、`企业估值`、`两地定价`、`权重`、`说明`。修改生成逻辑时同步运行测试；数值与排名依赖快照基准日和参数，口径变化时先查[数据说明](../数据/README.md)与[模型说明](../说明/模型说明.md)。

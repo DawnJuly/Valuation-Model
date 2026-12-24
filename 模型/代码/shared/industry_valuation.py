@@ -165,7 +165,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             if layer:
                 stock['val_note'] = (f"P/EV 法：NBV增速×NBVM两因子评分{layer.get('tier')}（{layer.get('score')}/4），目标P/EV {target_lo:.2f}/{target_mid:.2f}/{target_hi:.2f}倍 × 2026H1 EV；"
                                      f"NBVM口径：{layer.get('nbvm_basis','')} 评分带为目标中值±0.05倍，是透明规则不是统计置信区间；"
-                                     f"EV停在6月30日，未加至12月22日的时间价值；Q3最新NBV减速/分化见专项复核；"
+                                     f"EV停在6月30日，未加至{date.fromisoformat(asof).month}月{date.fromisoformat(asof).day}日的时间价值；Q3最新NBV减速/分化见专项复核；"
                                      f"剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元仅为交叉，不参与计分")
             else:
                 stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'

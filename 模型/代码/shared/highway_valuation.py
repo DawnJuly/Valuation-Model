@@ -17,8 +17,8 @@ from pathlib import Path
 
 # ----------------------------- reported H1 2026 inputs (RMB) -----------------------------
 VALUATION_DATE = date(2026, 6, 30)
-TODAY = "2026-12-23"
-PRICE = 13.93
+TODAY = "2026-12-24"
+PRICE = 13.94
 SHARES = 5_037_747_500
 TOTAL_ASSETS = 101_874_836_580.83
 TOTAL_LIABILITIES = 46_496_165_672.28
@@ -258,7 +258,13 @@ def capital_structure():
                 mechanical_wacc=wacc_mech, base_wacc_used=0.08,
                 note="Mechanical WACC uses task price for weights and is circular; 8.0% is used as independent base and sensitivities span 7.0-10.75%.")
 
-def build_result():
+def build_result(price=None, analysis_date=None):
+    """Build the road model at the current snapshot's price and base date when supplied."""
+    global PRICE, TODAY
+    if price is not None:
+        PRICE = float(price)
+    if analysis_date:
+        TODAY = str(analysis_date)
     base = evaluate()
     # Sensitivities: one factor at a time around illustrative base (8% WACC, g 1.5%, maint 4%, 10y unpriced).
     sens = []
@@ -298,7 +304,7 @@ def build_result():
     high = evaluate(unpriced_years=20.0)
     # per-share EV + sensitivity on unpriced roads separately (incremental value over fixed-only)
     return dict(meta=dict(company="江苏宁沪高速公路股份有限公司", ticker="600377.SH", valuation_date=str(VALUATION_DATE),
-                          analysis_date=TODAY, statements="H1 2026 unaudited; share price 13.93 as of 2026-12-22",
+                          analysis_date=TODAY, statements=f"H1 2026 unaudited; share price {PRICE:.2f} as of {TODAY}",
                           units="RMB unless noted", model="finite-life road-level FCFF at 100%, WACC discount, then consolidated book-value bridge",
                           status="diagnostic scenario range; not a target price or investment recommendation"),
                 assumptions=dict(base_wacc=0.08, growth=0.015, tax_rate=0.25, maintenance_capex_pct_revenue=0.04,

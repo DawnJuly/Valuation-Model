@@ -285,7 +285,8 @@ def sector_report(ind, ctx):
         table(['公司','同花顺 PE','东财 PE 辅助','PE 差（百分点）','同花顺 PB','东财 PB 辅助','PB 差（百分点）'],gaps,lines)
     else:
         lines.append('同花顺官方分位计入历史估值位置因子；东方财富日度估值分位仅作独立辅助核验，不计入该因子；本行业各公司与其差异均小于5.00个百分点。')
-    short=[s for s in items if s['pe_start']!='2016-12-23']
+    earliest=(DATA.get('valuation_percentiles') or {}).get('official',{}).get('coverage',{}).get('earliest_sample_start','')
+    short=[s for s in items if earliest and s['pe_start']!=earliest]
     if short:
         lines.extend(['', '官方日度样本不足十年的公司：'+'；'.join(f"{small(s)}（{s['pe_start']}起，{s['pe_n']}个有效日）" for s in short)+'。较短样本不补造历史，阈值比较需考虑起点差异。', ''])
     lines.extend(['## 盈利质量、现金与资产负债',''])
@@ -436,6 +437,8 @@ def summary():
     pe_gaps=[abs(s['pe_em_pct']-s['pe_pos'])*100 for s in STOCKS]
     pb_gaps=[abs(s['pb_em_pct']-s['pb_pos'])*100 for s in STOCKS]
     vp=(DATA.get('valuation_percentiles') or {}).get('official',{}).get('coverage',{})
+    pe_obs=[s['pe_n'] for s in STOCKS if s.get('pe_n')]
+    lowest=min(STOCKS,key=lambda s:s['pe_points'] if s.get('pe_points') is not None else float('inf'))
     lines=['# A 股行业均衡研究池（未回测）','',
            f'**{len(SECTORS)} 个行业 · {len(STOCKS)} 家公司 · {len(chosen)} 家入选**','',
            f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。最终得分至少 {SELECTION["min_score"]} 分，含全部加减分。同分按代码。','',
@@ -527,8 +530,8 @@ def summary():
       f'四项合计 24%。{len(DATA["company_evidence"])} 家有公司级核验线索；其余公司按维度核查年报。达到持续商业优势证据标准的分项使用原判断，其余分项向 50 分收缩一半。 '+web(*DATA['macro_sources'][-1]),'',
 
       '## 估值历史、财报和分红核验','',
-      f'- **主分位来源。** 50家公司的PE TTM、PB共100条序列直接取自同花顺F10官方估值走势接口（period=10，截至{DATA["asof"]}），脚本保存原始响应并校验后，采用接口返回的quantile原值；原值以0–100百分位点表示，例如0.206101显示为0.21，项目内除以100记为0–1比例。未用本地回算结果替代官方主分位。',
-      f'- **样本覆盖。** {int(vp.get("full_window_count",0))}家从{vp.get("earliest_sample_start","2016-12-23")}起有完整窗口，共{int(vp.get("instrument_count",50))*2}条PE/PB序列；另{len(vp.get("shorter_history",[]))}家从上市可得日起算（最早起点{vp.get("latest_sample_start","2022-04-21")}），有效日样本1134–2427个。较短历史不补值。',
+      f'- **主分位来源。** 50家公司的PE TTM、PB共100条序列直接取自同花顺F10官方估值走势接口（period=10，截至{DATA["asof"]}），脚本保存原始响应并校验后，采用接口返回的quantile原值；原值以0–100百分位点表示，例如{lowest["pe_points"]:.6f}显示为{lowest["pe_points"]/100:.2f}，项目内除以100记为0–1比例。未用本地回算结果替代官方主分位。',
+      f'- **样本覆盖。** {int(vp.get("full_window_count",0))}家从{vp.get("earliest_sample_start","")}起有完整窗口，共{int(vp.get("instrument_count",50))*2}条PE/PB序列；另{len(vp.get("shorter_history",[]))}家从上市可得日起算（最早起点{vp.get("latest_sample_start","")}），有效日样本{min(pe_obs)}–{max(pe_obs)}个。较短历史不补值。',
       f'- **辅助核验。** 东方财富日度估值分位仅用于独立核验，不计入历史估值位置因子、不回写主分位。两者样本期不同，绝对差平均PE {sum(pe_gaps)/len(pe_gaps):.2f}、PB {sum(pb_gaps)/len(pb_gaps):.2f}个百分点，最大PE {max(pe_gaps):.2f}、PB {max(pb_gaps):.2f}个百分点；低于0.25阈值的判断PE同向{sum((s["pe_pos"]<.25)==(s["pe_em_pct"]<.25) for s in STOCKS)}/50、PB同向{sum((s["pb_pos"]<.25)==(s["pb_em_pct"]<.25) for s in STOCKS)}/50。行业报告的逐公司表列出差值至少5个百分点的公司。',
       f'- **本地回算的用途。** 按同花顺及腾讯收盘、同花顺股本及披露后可用财报只回算本地月线 **{len(hist):,} 个公司月**，用于相对估值的历史倍数锚P25/P75及交叉核验；这些回算值不作为主分位。历史回算可能使用后来追溯修订的财报口径，缺数据月份不补值。',
       '- TTM 流量按上一年年报加本年累计减上年同期。ROE 和 ROA 用两期平均权益与资产，毛利率及净利率从 TTM 财报计算。股息率为近 12 个月已除息的税前 A 股股息除以最新收盘价。',
@@ -593,13 +596,23 @@ def review_status(stock):
 def valuation_review(data):
     from industry_valuation import run_cases
 
+    by_name = {s['name']: s for s in data['stocks']}
+    rv = {x['name']: x for x in data.get('diagnostics', {}).get('reverse_dcf', [])}
+    nr, hik = rv['国电南瑞'], rv['海康威视']
+    road = data.get('diagnostics', {}).get('highway_roads', {})
+    road_scenarios = {x['name']: x['value_per_share'] for x in road.get('combined_scenarios', [])}
+    road_extension = next((x['value_per_share'] for x in road.get('sensitivities', [])
+                           if x.get('group') == 'core_extension_upper_bound' and x.get('value') == 10), None)
+    road_price = by_name['宁沪高速']['price']
+    road_base = road['base_illustrative']['value_per_share']
+
     # Qualitative limits are maintained separately from the recalculated scenario rows.
     limits = {
         '银行': '普通股剩余收益（PB-ROE）适合受资本约束的银行，但归母ROE、每股净资产与留存口径仍需逐家核对；11家指定银行走质量下行分支，其余用65%TTM＋35%三年均值。另以2025年度归母口径派息率做五年过渡后的清洁盈余DDM交叉，12家中性值均落在RI主值±10%内；平安银行、兴业银行现价低于DDM压力值，其余在DDM区间内。DDM只作诊断，不回写RI主值，也不把压力/修复价当作置信区间。',
         '保险': '四家集团险企的主P/EV以2026H1 NBV同比与NBV利润率各按0/1/2分分层：平安、国寿合计3分为A档，目标P/EV 0.80／0.85／0.90倍；新华、太保合计1分为C档，0.60／0.65／0.70倍。这是可复核的规则校准，不是统计置信区间；EV日为2026-06-30，未计至年末的时间价值，NBV利润率存在集团/寿险及派生代理差异，不能把四家当完全同质。剩余收益只作交叉，尤其新华、太保的RI与P/EV跨度仍大，不能据此反推主值；人保缺集团同口径EV，主模型仍用剩余收益。',
         '电力': '国投水电、川投参股水电与长电六库在来水、投资收益、少数股东及资本开支上差异大，统一水电现金平滑路径只是代理；来水偏枯、上网电价与库容调度须另行压力测试。',
-        '计算机设备': '海康威视主模型是收入与现金利润率分阶段折现，近年利润增速回升不保证现金率回到历史高点；政府与企事业回款、创新业务占比和研发效率是主要变量。反向DCF显示，其他条件固定时单靠r需降至7.94%、单靠g需8.39%、单靠前四年收入增速需20.65%或单靠期末归母现金率需26.02%才能追平现价；r取下沿且期末现金率达五年最高代理时估值40.92元可高于现价，但仍属联合边界。市场PE与模型DCF口径不同，不把券商PE目标价填入DCF，也不据此确认高估。',
-        '高速公路': '宁沪高速主模型是合并经营现金流减约3.8亿元维持性开支的有限期股东现金代理，不扣利息、本金与少数股东，并非逐路DCF；维持性开支按2025年通行费收入95.55亿元的4%假设（约3.82亿元），2025年养护成本4.41亿元，纯维持性资本开支未单独披露。独立交叉诊断按已披露收费期逐路贴现、未核定期限路产假设10年并显式桥接其他资产账面与净负债，基准示意7.68元，综合压力至修复5.29–9.43元，低于现价13.93元；即使沪宁收费期零追加capex延长10年的偏松上限也只有11.12元。逐路结果依赖2026H1年化、维护capex收入4%、未核定路期限及其他资产账面，是条件情景，不回写主模型或当作目标价。',
+        '计算机设备': f'海康威视主模型是收入与现金利润率分阶段折现，近年利润增速回升不保证现金率回到历史高点；政府与企事业回款、创新业务占比和研发效率是主要变量。反向DCF显示，其他条件固定时单靠r需降至{hik["r_only"]["required"]:.2%}、单靠g需{hik["g_only"]["required"]:.2%}、单靠前四年收入增速需{hik["h_only"]["required"]:.2%}或单靠期末归母现金率需{hik["end_only"]["required"]:.2%}才能追平现价；r取下沿且期末现金率达五年最高代理时估值{hik["value_rlo_with_history_max_margin"]:.2f}元可高于现价，但仍属联合边界。市场PE与模型DCF口径不同，不把券商PE目标价填入DCF，也不据此确认高估。',
+        '高速公路': f'宁沪高速主模型是合并经营现金流减约3.8亿元维持性开支的有限期股东现金代理，不扣利息、本金与少数股东，并非逐路DCF；维持性开支按2025年通行费收入95.55亿元的4%假设（约3.82亿元），2025年养护成本4.41亿元，纯维持性资本开支未单独披露。独立交叉诊断按已披露收费期逐路贴现、未核定期限路产假设10年并显式桥接其他资产账面与净负债，基准示意{road_base:.2f}元，综合压力至修复{road_scenarios["combined_downside"]:.2f}–{road_scenarios["combined_upside"]:.2f}元，低于现价{road_price:.2f}元；即使沪宁收费期零追加capex延长10年的偏松上限也只有{road_extension:.2f}元。逐路结果依赖2026H1年化、维护capex收入4%、未核定路期限及其他资产账面，是条件情景，不回写主模型或当作目标价。',
         '航运': '仅中远海能使用正常化EV/EBITDA，结果依赖正常化EBIT利润率22.23%、收入319.7亿元、TTM折旧摊销40.4亿元、净债务264.2亿元及8/10/12倍退出倍数。正常化EBIT率将TTM单期高盈利封顶在五年均值的1.6倍；仅当TTM与最近完整年报同时高于该阈值时，才把当前利润率权重由15%平滑提高至25%。油运运价、船龄和租约周期波动大，不把周期高点永久化。',
         '化工': '当前仅藏格矿业采用钾肥经营FCFF＋巨龙铜业权益有限期分红估值；铜权益的产量、期限与折现未公开逐项验证，投资收益占归母高，需分开压力测试。其他化工公司当前不在50家样本池。',
         '家电': '美的、格力、海尔的专用或通用DCF隐含的盈利倍数可能明显低于市场PE，对永续增长率、要求回报率及全球渠道资本效率敏感；不能把同一折现率当成监管公允价值，也不能用旧券商DCF参数反向调参。',
@@ -608,7 +621,7 @@ def valuation_review(data):
         '食品饮料': '啤酒、乳品、软饮料的通用DCF及海天的现金桥均对增长、费用率与现金转化敏感；海天现金桥需检视超额现金定义，东鹏的高增长实现度决定模型与市价差。PE/EV EBITDA仅作外部交叉，不能把券商目标价直接填入模型。',
         '通信': '运营商采用资本开支后经营现金流折现，长期现金流高度依赖资本开支下行、ARPU、折旧税收护城及移动云盈利；终值占比高时须做Capex与分红桥的交叉核验。',
         '油气与石化': '中国海油用正常化营业利润FCFF，结果依赖长期油价、桶油成本与产量接续；不把当期高油价永久化。上游储量补充、资本开支与特别收益金是主要未单列风险。',
-        '电气设备': '当前仅国电南瑞采用收入与现金利润率分阶段DCF，订单、合同资产与研发资本化是收入兑现和现金流的基础。反向DCF显示其他条件不变时单靠r需降至7.54%、单靠g需8.82%、单靠前四年收入增速需24.42%或单靠期末归母现金率需25.39%才能追平现价，均超出相应模型区间/增长通道或五年历史最高代理；即使r取下沿10%并把终点现金率提到五年最高代理16.87%，价值23.81元仍低于现价24.99元。当前DCF偏低是路径、增速与折现率共同假设，不证明市场定价错误；不按券商目标价改参数。',
+        '电气设备': f'当前仅国电南瑞采用收入与现金利润率分阶段DCF，订单、合同资产与研发资本化是收入兑现和现金流的基础。反向DCF显示其他条件不变时单靠r需降至{nr["r_only"]["required"]:.2%}、单靠g需{nr["g_only"]["required"]:.2%}、单靠前四年收入增速需{nr["h_only"]["required"]:.2%}或单靠期末归母现金率需{nr["end_only"]["required"]:.2%}才能追平现价，均超出相应模型区间/增长通道或五年历史最高代理；即使r取下沿10%并把终点现金率提到五年最高代理{nr["inputs"]["histmax_attributable_proxy"]:.2%}，价值{nr["value_rlo_with_history_max_margin"]:.2f}元仍低于现价{nr["price"]:.2f}元。当前DCF偏低是路径、增速与折现率共同假设，不证明市场定价错误；不按券商目标价改参数。',
         '有色金属': '紫金、中铝、云铝均按品种中周期价格锚正常化归母盈利并折现；商品价格、产量、成本、冶炼加工费、少数股东与权益法收益均可能偏离稳态。紫金多矿种、多地区风险及中铝多分部未做SOTP，应作为高风险正常化代理而非点估值。',
         '证券': '四家采用PB-ROE剩余收益并正常化自营等波动收益，综合券商目标ROE上限9.5%。仅招商证券的TTM起点（14.6%）及正常化锚（10.1%）均被上限约束至9.5%；中信证券仅TTM起点11.1%压至9.5%，正常化锚仍为9.0%；国泰海通（TTM 8.8%、锚8.0%）与中国银河（TTM 8.1%、锚7.7%）未触发上限。市场成交额、两融余额与投行周期性需单独压力测试，不能仅凭目标PB突破模型封顶。',
         '港口': '上港集团以核心经营现金流＋长期股权投资价值为主，股权投资加回、NAV折扣与现金桥需逐项证明；青岛港用正常化企业FCFF再作权益桥。港口PB-ROE或股息率可外部对照，但不能直接替代各自的平台估值。',

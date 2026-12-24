@@ -9,17 +9,21 @@ See 说明/模型说明.md.
 import argparse
 import csv
 import json
+import re
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 from statistics import mean, median
+from urllib.parse import urljoin
 
 
 DATA = Path(__file__).resolve().parents[2] / '数据'
 FILE = DATA / '两地普通股同日行情.csv'
 KLINE = 'https://web.ifzq.gtimg.cn/appstock/app/kline/kline'
 FX = 'https://api.frankfurter.dev/v1'
+PBOC_INDEX = 'https://www.pbc.gov.cn/zhengcehuobisi/125207/125217/125925/index.html'
+PBOC_ROOT = 'https://www.pbc.gov.cn'
 # Explicit pairs. Hong Kong incorporated and overseas issuers can have comparable
 # ordinary shares without issuing PRC H shares. Subsidiaries and ADRs are excluded.
 PAIRS = dict(item.split("/") for item in """
@@ -46,6 +50,65 @@ def request(url, params=None):
         response = session.get(url, params=params, timeout=25)
         response.raise_for_status()
         return response.json()
+
+
+def pboc_announcement_url(index_html, asof):
+    """从人民银行中间价栏目页定位指定日期的公告链接。"""
+    day = date.fromisoformat(asof)
+    label = f'{day.year}年{day.month}月{day.day}日'
+    patterns = (
+        r'<a\b[^>]*href="([^"]+)"[^>]*title="[^"]*' + re.escape(label) + r'[^"]*人民币汇率中间价公告"[^>]*>',
+        r'<a\b[^>]*href="([^"]+)"[^>]*>[^<]*' + re.escape(label) + r'[^<]*人民币汇率中间价公告',
+    )
+    for pattern in patterns:
+        found = re.search(pattern, index_html)
+        if found:
+            return urljoin(PBOC_INDEX, found.group(1))
+    return None
+
+
+def pboc_hkd_rate(detail_html):
+    """读取公告正文的港元兑人民币中间价（元/港元）。"""
+    found = re.search(r'1\s*港元对人民币\s*([0-9]+(?:\.[0-9]+)?)\s*元', detail_html)
+    if not found:
+        raise ValueError('人民银行公告中未找到港元对人民币中间价')
+    value = float(found.group(1))
+    if not 0.5 < value < 1.5:
+        raise ValueError(f'港元中间价超出合理范围：{value}')
+    return value
+
+
+def pboc_rate(asof, session=None):
+    """抓取指定交易日的人民银行港元中间价；仅供 Frankfurter 尚未发布时补足。"""
+    import requests
+    own = session is None
+    if own:
+        session = requests.Session()
+        session.trust_env = False
+    try:
+        page = session.get(PBOC_INDEX, timeout=25)
+        page.raise_for_status()
+        page.encoding = page.apparent_encoding
+        url = pboc_announcement_url(page.text, asof)
+        if not url:
+            raise ValueError(f'人民银行中间价页面未找到 {asof} 的公告')
+        detail = session.get(url, timeout=25)
+        detail.raise_for_status()
+        detail.encoding = detail.apparent_encoding
+        return pboc_hkd_rate(detail.text)
+    finally:
+        if own:
+            session.close()
+
+
+def fx_rates(asof, session=None):
+    """取 Frankfurter 的港元/人民币日度中间价；当日未发布时以人民银行公告补齐。"""
+    rates = request(f'{FX}/2016-01-01..{asof}', {'base': 'HKD', 'symbols': 'CNY'})['rates']
+    if asof not in rates:
+        rate = pboc_rate(asof, session)
+        rates[asof] = {'CNY': rate}
+        print(f'Frankfurter 尚未发布 {asof} 港元/人民币中间价，采用人民银行公告值 {rate:.5f}')
+    return rates
 
 
 def pct(value):
@@ -88,10 +151,10 @@ def collect(model, codes=None):
     if not selected or codes is not None and {code[:6] for code in selected} != set(codes):
         raise ValueError('存在无效或未登记的 A 股配对代码')
     existing = []
-    if codes is not None and FILE.exists():
+    if FILE.exists():
         with FILE.open(encoding='utf-8-sig', newline='') as handle:
             existing = list(csv.reader(handle))[1:]
-    fx = request(f'{FX}/2016-01-01..{asof}', {'base': 'HKD', 'symbols': 'CNY'})['rates']
+    fx = fx_rates(asof)
     # A date already in the published CSV keeps its shared currency conversion.
     for row in existing:
         fx[row[4]] = {'CNY': float(row[7])}
@@ -233,10 +296,12 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--fetch', action='store_true')
     parser.add_argument('--codes', nargs='+', help='仅刷新指定六位 A 股代码的配对，保留其他配对行情')
+    parser.add_argument('--snapshot', type=Path, default=DATA/'model.json',
+                        help='待刷新或核对的模型快照（默认 模型/数据/model.json）')
     args = parser.parse_args()
     if args.codes and not args.fetch:
         parser.error('--codes 需要与 --fetch 一起使用')
-    model = json.loads((DATA/'model.json').read_text('utf8'))
+    model = json.loads(args.snapshot.read_text('utf8'))
     if args.fetch:
         collect(model, args.codes)
     rows = snapshot(model)

@@ -30,8 +30,8 @@ EXCLUDED_SECTORS = {'印制电路板', '集成电路封测', '玻璃玻纤', '�
 NEW = {'600999.SH': '招商证券', '601881.SH': '中国银河'}
 
 
-def verify_quotes(session, codes, asof, values):
-    """同花顺当日未复权收盘为主，东方财富日线独立核对。"""
+def verify_quotes(session, codes, asof, values, delay=.2):
+    """同花顺当日未复权收盘为主；东财日线独立核对，东财不可用时新浪补核；同花顺缺失时腾讯备选。"""
     day = asof.replace('-', '')
     for index, code in enumerate(codes, 1):
         symbol = code[:6]
@@ -74,7 +74,7 @@ def verify_quotes(session, codes, asof, values):
         row['quote_verified'] = em is not None and abs(row['price']-em)<=0.005 and not any('差异' in x for x in row['quote_errors'])
         if index % 20 == 0:
             print(f'行情核验 {index}/{len(codes)}', flush=True)
-        time.sleep(.2)
+        time.sleep(delay)
     # 东方财富连接不可用时，用新浪同日收盘进行独立补核。
     for offset in range(0, len(codes), 30):
         batch = codes[offset:offset+30]
@@ -97,6 +97,15 @@ def verify_quotes(session, codes, asof, values):
                 row['quote_verified'] = (row['quote_verified'] or (row['ths_close'] is not None and abs(row['sina_close']-row['price']) <= .005)) and not any('差异' in x for x in row['quote_errors'])
         except (requests.RequestException, ValueError):
             continue
+    # 同花顺与东方财富同时不可用时，腾讯主行情仍需新浪同日收盘独立确认。
+    for row in values.values():
+        if (row.get('quote_verified') or row.get('price_source') != '腾讯行情备选'
+                or 'sina_close' not in row or abs(row['sina_close']-row['price']) > .005
+                or any('差异' in x for x in row.get('quote_errors', []))):
+            continue
+        row['quote_verified'] = True
+        row['price_source'] = '腾讯行情备选（新浪交叉确认）'
+        row['verification_note'] = '同花顺与东方财富暂不可用，腾讯与新浪同日收盘一致'
     return values
 
 
