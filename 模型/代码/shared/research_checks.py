@@ -153,7 +153,7 @@ def reports(data, emit, status):
         '|公司|行业|行业名次|基础分|十年|A/H|回购|总扣分|最终得分|入选状态|','|---|---|---:|---:|---:|---:|---:|---:|---:|---|'])
     for s in sorted(stocks,key=lambda x:(x['sector'],x['rank'])):
         if s['selected']:
-            reason = '已入选（红利扣分）' if s.get('dividend_quality_label') == '未达标' else '已入选'
+            reason = '已入选（红利质量未达标）' if s.get('dividend_quality_label') == '未达标' else '已入选'
         elif s.get('val_partial') or s['price_status'] == '估值缺失':
             reason = '估值待复核'
         elif s.get('factor13') is None or s.get('dividend_quality_label') == '待核':

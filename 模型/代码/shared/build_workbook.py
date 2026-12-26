@@ -12,43 +12,25 @@ import math
 import unicodedata
 
 from openpyxl import Workbook
-from openpyxl.formatting.rule import CellIsRule
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.worksheet.properties import PageSetupProperties
 
 
 SHEETS = ('投资优先级', '行业估值', '企业估值', '红利质量', '两地定价', '权重', '说明')
 
 FONT = 'Microsoft YaHei'
-TITLE_FONT = Font(name=FONT, size=16, bold=True, color='1F3864')
-META_FONT = Font(name=FONT, size=10, color='404040')
+TITLE_FONT = Font(name=FONT, size=16, bold=True, color='1F1F1F')
+META_FONT = Font(name=FONT, size=10, color='595959')
 NOTE_FONT = Font(name=FONT, size=10, color='595959')
 HEAD_FONT = Font(name=FONT, size=10, bold=True, color='FFFFFF')
 BODY_FONT = Font(name=FONT, size=10, color='222222')
-LINK_FONT = Font(name=FONT, size=10, color='1F4E78', underline='single')
-SECTION_FONT = Font(name=FONT, size=11, bold=True, color='1F3864')
-HEAD_FILL = PatternFill('solid', fgColor='1F4E78')
-SECTION_FILL = PatternFill('solid', fgColor='DCE6F1')
-THIN = Side(style='thin', color='D9E2F3')
+LINK_FONT = Font(name=FONT, size=10, color='222222', underline='single')
+SECTION_FONT = Font(name=FONT, size=11, bold=True, color='1F1F1F')
+HEAD_FILL = PatternFill('solid', fgColor='1F3864')
+SECTION_FILL = PatternFill('solid', fgColor='E9EDF2')
+THIN = Side(style='thin', color='D0D5DD')
 LINE = Border(bottom=THIN)
-
-STATUS_STYLES = {
-    '已入选': ('E2EFDA', '375623'),
-    '已入选（红利扣分）': ('FFF2CC', '7F6000'),
-    '估值待复核': ('FFF2CC', '7F6000'),
-    '红利质量待核': ('FFF2CC', '7F6000'),
-    '达标': ('E2EFDA', '375623'),
-    '未达标': ('FCE4D6', 'C00000'),
-    '待核': ('FFF2CC', '7F6000'),
-    '低于最低分': ('F2F2F2', '7F7F7F'),
-    '超过行业名额': ('F2F2F2', '7F7F7F'),
-    '低于最低分（红利扣分）': ('FCE4D6', 'C00000'),
-    '超过行业名额（红利扣分）': ('FCE4D6', 'C00000'),
-    '低于区间': ('E2EFDA', '375623'),
-    '区间内': ('DDEBF7', '1F4E78'),
-    '高于区间': ('FCE4D6', 'C65911'),
-    '估值缺失': ('EDEDED', '595959'),
-}
 
 
 def _text_width(text):
@@ -72,31 +54,6 @@ def _space(price, value):
     if price in (None, 0) or value is None:
         return '—'
     return value / price - 1
-
-
-def _status_cf(ws, column, first_row, last_row, values):
-    for value in values:
-        fill, color = STATUS_STYLES[value]
-        ws.conditional_formatting.add(
-            f'{column}{first_row}:{column}{last_row}',
-            CellIsRule(operator='equal', formula=[f'"{value}"'],
-                       fill=PatternFill('solid', fgColor=fill),
-                       font=Font(name=FONT, size=10, bold=True, color=color)),
-        )
-
-
-def _gap_cf(ws, column, first_row, last_row):
-    """Positive space (price below the reference) green; negative space orange."""
-    ws.conditional_formatting.add(
-        f'{column}{first_row}:{column}{last_row}',
-        CellIsRule(operator='greaterThan', formula=['0'],
-                   font=Font(name=FONT, size=10, bold=True, color='2E7D32')),
-    )
-    ws.conditional_formatting.add(
-        f'{column}{first_row}:{column}{last_row}',
-        CellIsRule(operator='lessThan', formula=['0'],
-                   font=Font(name=FONT, size=10, color='C65911')),
-    )
 
 
 def _cell(ws, row, col, value, font=BODY_FONT, fmt=None, wrap=False,
@@ -161,67 +118,54 @@ def _data_sheet(ws, title, meta, note, headers, rows, widths, formats=None,
         if url:
             cell.hyperlink = url
             cell.font = LINK_FONT
+    ws.page_setup.orientation = 'landscape'
+    ws.page_setup.paperSize = '9'
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    ws.print_title_rows = '5:5'
+    ws.page_margins.left = ws.page_margins.right = 0.25
+    ws.page_margins.top = ws.page_margins.bottom = 0.35
+    ws.print_options.horizontalCentered = True
     return last_row
-
-
-def _reason(stock, selection):
-    if stock.get('selected'):
-        return '已入选（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else '已入选'
-    if stock.get('val_partial') or stock.get('price_status') == '估值缺失':
-        return '估值待复核'
-    if stock.get('factor13') is None or stock.get('dividend_quality_label') == '待核':
-        return '红利质量待核'
-    penalty = '（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else ''
-    if stock['score'] < selection['min_score']:
-        return '低于最低分' + penalty
-    return '超过行业名额' + penalty
 
 
 def _add_priority(wb, data):
     ws = wb.create_sheet('投资优先级')
     stocks = data['stocks']
-    ordered = sorted(stocks, key=lambda s: s['full_rank'])
-    selection = data['selection']
+    ordered = sorted((s for s in stocks if s.get('selected')), key=lambda s: s['full_rank'])
     headers = (
-        '全样本名次', '公司', '证券代码', '行业', '最终得分', '基础分',
-        '加分合计', '风险扣分', '行业名次', '入选状态', '收盘价 元',
-        '中性价 元', '中性价空间', '估值状态',
+        '全样本名次', '公司', '证券代码', '行业', '得分', '收盘价',
+        'PE TTM', 'PE TTM 十年分位', 'PB TTM', 'PB TTM 十年分位', 'ROE TTM',
     )
     rows = []
     for stock in ordered:
-        bonus = (stock.get('bonus') or 0) + (stock.get('ah_bonus') or 0) \
-            + (stock.get('buyback_bonus') or 0) + (stock.get('leader_bonus') or 0)
+        def show(value):
+            return '—' if value is None else value
+
         rows.append((
             stock['full_rank'], stock['name'], stock['code'], stock['sector'],
-            stock['score'], stock['score_base'], bonus, stock['penalty'],
-            stock['rank'], _reason(stock, selection), stock['price'],
-            stock['val_central_final'], _space(stock['price'], stock['val_central_final']),
-            stock['price_status'],
+            stock['score'], stock['price'], show(stock.get('pe')),
+            show(stock.get('pe_pos')), show(stock.get('pb')),
+            show(stock.get('pb_pos')), show(stock.get('roe')),
         ))
-    formats = ['0', None, None, None, '0.00', '0.00', '0.00', '0.00', '0',
-               None, '0.00', '0.00', '0.0%', None]
-    align = {i: 'center' for i in (1, 3, 9, 10, 14)}
-    align.update({i: 'right' for i in (5, 6, 7, 8, 11, 12, 13)})
-    last_row = _data_sheet(
-        ws, '投资优先级：全样本', (
+    formats = ['0', None, None, None, '0.00', '0.00', '0.0', '0.00%',
+               '0.00', '0.00%', '0.0%']
+    align = {1: 'center', 3: 'center'}
+    align.update({i: 'right' for i in range(5, 12)})
+    _data_sheet(
+        ws, '投资优先级：入选公司', (
             f"数据日期：{data['asof']}　|　财务数据截至：{data['periods']['ttm']}　|　"
-            f"样本：{len(stocks)} 家公司 / {len(data['sectors'])} 个行业　|　"
-            f"入选：{sum(1 for s in stocks if s.get('selected'))} 家"
+            f"入选：{len(ordered)} 家　|　全样本：{len(stocks)} 家公司 / {len(data['sectors'])} 个行业"
         ),
-        '按全样本名次排序。最终得分 = 基础分 + 加分合计 − 风险扣分；入选还须同时满足红利质量非待核、最低分与行业名额。'
-        '“中性价空间”= 中性价 ÷ 收盘价 − 1，正数表示现价低于中性价，负数表示现价高于中性价。'
-        '红利质量未达标需扣最严一档8分，达标后仍可入选；待核不入选。绿色“已入选”为研究跟踪池，琥珀色为已入选但红利扣分，'
-        '浅红为红利质量未达标且未入选，黄色为估值待复核或红利质量待核，灰色为其他未入选；未入选公司保留原因。'
-        '完整因子与加分明细见模型快照和「模型/说明」。',
+        '仅列已入选公司，按全样本名次排序。得分已含全部加分和风险扣分。'
+        'PE TTM、ROE TTM 为滚动十二个月口径，PB TTM 为最新报告期归母普通股口径；'
+        '分位采用同花顺官方数据。全样本与完整口径见「企业估值」「红利质量」「权重」和「模型/说明」。',
         headers, rows,
-        [11, 13, 12, 13, 10, 10, 10, 10, 10, 25, 11, 11, 11, 13],
-        formats, row_height=19, align_cols=align,
+        [11, 13, 12, 13, 9, 10, 10, 18, 10, 18, 10],
+        formats, row_height=20, align_cols=align,
         freeze='C6', autofilter=True,
     )
-    _status_cf(ws, 'J', 6, last_row,
-               ('已入选', '已入选（红利扣分）', '估值待复核', '红利质量待核',
-                '低于最低分', '超过行业名额', '低于最低分（红利扣分）', '超过行业名额（红利扣分）'))
-    _gap_cf(ws, 'M', 6, last_row)
 
 
 def _add_industries(wb, data):
@@ -278,8 +222,8 @@ def _add_valuations(wb, data):
     ws = wb.create_sheet('企业估值')
     headers = (
         '公司', '证券代码', '行业', '收盘价 元', '压力价 元', '中性价 元',
-        '修复价 元', '区间中值空间', '中性价空间', '估值状态', 'PE TTM', 'PE TTM 十年分位',
-        'PB', 'PB 十年分位', 'ROE TTM', '销售毛利率 TTM', '股息率 TTM',
+        '修复价 元', '区间中值空间', '估值状态', 'PE TTM', 'PE TTM 十年分位',
+        'PB TTM', 'PB TTM 十年分位', 'ROE TTM', '销售毛利率 TTM', '股息率 TTM',
         '总市值 亿元', '估值方法与说明',
     )
     rows = []
@@ -290,37 +234,33 @@ def _add_valuations(wb, data):
         rows.append((
             stock['name'], stock['code'], stock['sector'], stock['price'],
             stock['val_stress'], stock['val_central_final'], stock['val_recovery'],
-            stock['fair_gap'], _space(stock['price'], stock['val_central_final']),
-            stock['price_status'], stock['pe'],
-            show(stock.get('pe_pos')), stock['pb'], show(stock.get('pb_pos')),
+            stock['fair_gap'], stock['price_status'], show(stock.get('pe')),
+            show(stock.get('pe_pos')), show(stock.get('pb')), show(stock.get('pb_pos')),
             show(stock.get('roe')), show(stock.get('gross')),
             show(stock.get('div_yield')), show(stock.get('market')),
             stock.get('val_note') or '—',
         ))
-    formats = [None, None, None, '0.00', '0.00', '0.00', '0.00', '0.0%', '0.0%', None,
+    formats = [None, None, None, '0.00', '0.00', '0.00', '0.00', '0.0%', None,
                '0.0', '0.00%', '0.00', '0.00%', '0.0%', '0.0%', '0.0%', '#,##0.0', None]
-    align = {2: 'center', 10: 'center'}
-    align.update({i: 'right' for i in range(4, 19) if i != 10})
-    last_row = _data_sheet(
+    align = {2: 'center', 9: 'center'}
+    align.update({i: 'right' for i in range(4, 18) if i != 9})
+    _data_sheet(
         ws, '企业估值：三档情景与核心指标', (
             f"样本：{len(data['stocks'])} 家　|　股价日期：{data['asof']}　|　"
             f"财务数据截至：{data['periods']['ttm']}　|　"
-            f"PE TTM、ROE、毛利率、股息率均为 TTM；PB 为最新报告期普通股口径"
+            f"PE TTM、ROE、毛利率、股息率均为 TTM；PB TTM 为最新报告期归母普通股口径"
         ),
         '压力价、中性价、修复价是三种情景下的每股股权价值，不是目标价。“区间中值空间”='
-        '（压力价+修复价）÷2÷收盘价−1；“中性价空间”= 中性价÷收盘价−1，负数表示现价高于中性价。'
-        '底色：绿色=低于区间，蓝色=区间内，橙色=高于区间。'
-        'PE TTM、PB 的十年历史分位采用同花顺 F10 官方日度序列，'
+        '（压力价+修复价）÷2÷收盘价−1，只反映现价相对压力—修复区间的位置，不等同于中性估值判断。'
+        'PE TTM、PB TTM 的十年历史分位采用同花顺 F10 官方日度序列，'
         '不足十年从上市后首个可得交易日起算；“销售毛利率 TTM”对银行、保险、证券不适用，显示“—”。'
         '最后一列保留各公司的估值方法、关键假设与边界；'
         '反向 DCF、银行 DDM、保险 NBV 与高速逐路复核不另设表，详见「模型/研究」。',
         headers, rows,
-        [13, 12, 13, 10, 10, 10, 10, 11, 11, 11, 9, 11, 8, 10, 9, 10, 10, 12, 100],
-        formats, wrap_cols={19}, row_height=30, align_cols=align,
+        [13, 12, 13, 10, 10, 10, 10, 11, 11, 9, 11, 8, 10, 9, 10, 10, 12, 100],
+        formats, wrap_cols={18}, row_height=30, align_cols=align,
         freeze='C6', autofilter=True,
     )
-    _gap_cf(ws, 'I', 6, last_row)
-    _status_cf(ws, 'J', 6, last_row, ('低于区间', '区间内', '高于区间', '估值缺失'))
 
 
 def _add_cross_listing(wb, data):
@@ -398,7 +338,6 @@ def _add_dividend_quality(wb, data):
         formats, wrap_cols={13}, row_height=22, align_cols=align,
         freeze='C6', autofilter=True,
     )
-    _status_cf(ws, 'K', 6, last_row, ('达标', '未达标', '待核'))
 
 
 def _add_weights(wb, data):
@@ -545,9 +484,9 @@ def _add_readme(wb, data):
 
     sections = [
         ('工作表', '内容', [
-            ('投资优先级', f"{len(data['stocks'])} 家样本的最终得分、基础分、加分合计、风险扣分、行业名次、入选状态、收盘价、中性价、中性价空间和估值状态。"),
+            ('投资优先级', f"仅列 {sum(1 for s in data['stocks'] if s.get('selected'))} 家入选公司，按全样本名次展示得分、收盘价、PE TTM、PE TTM 十年分位、PB TTM、PB TTM 十年分位和 ROE TTM。"),
             ('行业估值', f"{len(data['sectors'])} 个行业的估值方法、要求回报与增长区间、压力/修复调整、核心驱动、跟踪变量和权威方法来源。"),
-            ('企业估值', '每家公司收盘价、压力价、中性价、修复价、区间中值空间、中性价空间、估值状态、PE TTM、PE TTM 十年分位、PB、PB 十年分位、ROE TTM、销售毛利率 TTM、股息率 TTM、总市值及完整估值说明。'),
+            ('企业估值', '每家公司收盘价、压力价、中性价、修复价、区间中值空间、估值状态、PE TTM、PE TTM 十年分位、PB TTM、PB TTM 十年分位、ROE TTM、销售毛利率 TTM、股息率 TTM、总市值及完整估值说明。'),
             ('红利质量', '每家公司五年累计现金分红、五年平均支付率、五年累计支付率、连续现金分红年数、五年累计股息率、红利质量分、达标状态和说明。'),
             ('两地定价', f"{len(data.get('cross_listing', []))} 对 A+H 公司同日价格、港元折算、A股相对H股折溢价、A股中性价、近三年历史分位、估值提示和 A/H 加分。"),
             ('权重', f"{len(data['factors'])} 个评分因子及权重、扩容预留的扩展因子、行业名额规则、加分规则（十年、回购注销、A/H、真龙头）和风险扣分参数。"),
@@ -558,7 +497,7 @@ def _add_readme(wb, data):
             ('加分合计', '十年加分 + A/H 相对价值加分 + 真龙头加分 + 回购注销加分。'),
             ('最低分与名额', '入选须同时满足：非“估值待复核”；红利质量非待核（未达标可扣分后参与）；最终得分不低于 60；在本行业名额内。'),
             ('行业名额', '关注公司不超过 6 家时最多 3 家；超过 6 家时按 50% 向上取整，并统一不超过 5 家。同分按证券代码升序。'),
-            ('退出情形', '红利质量待核、未达到最低分、超过行业名额或估值待复核的公司留在全样本表内，并标明原因；红利质量未达标但排名达标的保留入选并标“已入选（红利扣分）”。'),
+            ('退出情形', '红利质量待核、未达到最低分、超过行业名额或估值待复核的公司不进入研究池；「投资优先级」仅展示已入选公司，完整 50 家评估、红利质量状态与未入选情况见「企业估值」「红利质量」及模型快照。红利质量未达标但扣分后仍达标的公司可以入选，其状态在「红利质量」标示为未达标并写明原因。'),
         ]),
         ('红利质量', '', [
             ('五年平均支付率', '2021–2025 年各年现金分红 ÷ 当年归母净利润，再取五年算术平均。任一年归母净利润为零或数据缺失标为待核；须在 0–1 之间。'),
@@ -571,18 +510,17 @@ def _add_readme(wb, data):
         ]),
         ('三档估值与 A/H', '', [
             ('三档价', '压力价、中性价、修复价是不同情景下的每股股权价值，不是目标价。各方法的折现率、增长率、利润率或估值倍数假设见「企业估值」说明列。'),
-            ('区间中值空间', '（压力价 + 修复价）÷ 2 ÷ 收盘价 − 1；用于判断现价相对压力—修复区间的位置，不等同于中性价空间。'),
-            ('中性价空间', '中性价 ÷ 收盘价 − 1；正数表示现价低于中性价，负数表示现价高于中性价。与“区间中值空间”分列，避免把区间中点误读为中性估值。'),
+            ('区间中值空间', '（压力价 + 修复价）÷ 2 ÷ 收盘价 − 1；只用于判断现价相对压力—修复区间的位置，不是中性估值判断。'),
             ('A股相对H股折溢价', 'A股收盘 ÷（港股收盘（港元）× 港元兑人民币）− 1。正数表示A股相对H股溢价，负数表示A股折价。'),
             ('A/H 加分', '仅在 A 股价格低于自身中性价时适用：折价 3% 至 5% 加 1 分，折价 5% 及以上加 2 分。历史分位至少需要 12 个月样本，不足显示“—”。'),
         ]),
         ('数据与边界', '', [
             ('数据日期', f"股价日期为 {data['asof']}；TTM 财务数据截至 {data['periods']['ttm']}。"),
-            ('估值分位', 'PE TTM、PB 十年历史分位使用同花顺 F10 官方估值走势（PB 为最新报告期普通股口径）；东方财富仅作辅助核验，不参与评分。'),
+            ('估值分位', 'PE TTM、PB TTM 的十年历史分位使用同花顺 F10 官方估值走势（PB TTM 为最新报告期归母普通股口径）；东方财富仅作辅助核验，不参与评分。'),
             ('销售毛利率', 'TTM 销售毛利率 = 1 − TTM 营业成本 ÷ TTM 营业收入；银行、保险、证券不适用，显示“—”。'),
             ('币种与单位', '除港股价格标为港元外，金额均为人民币；总市值单位为亿元。'),
-            ('阅读顺序', '先看「投资优先级」的入选状态和最终得分，再看「企业估值」的中性价空间与区间位置，随后用「行业估值」「权重」「两地定价」核对假设与依据。'),
-            ('颜色与筛选', '绿色=已入选（优先级）或低于区间（估值）；琥珀色=已入选但红利扣分；黄色=估值待复核或红利质量待核；浅红=红利质量未达标且未入选（优先级）或未达标（红利质量）；蓝色=区间内；橙色=高于区间。结果表已冻结表头与关键列，并在第 5 行启用表头筛选；筛选默认显示全部记录，不隐藏行列。'),
+            ('阅读顺序', '先看「投资优先级」的得分、收盘价和估值指标，再看「企业估值」的三档价与区间位置，随后用「行业估值」「权重」「两地定价」核对假设与依据。'),
+            ('颜色与筛选', '数据行统一使用深色字体，不再依靠颜色区分状态；估值状态、红利质量状态等均以文字列直接标明。结果表已冻结表头与关键列，并在第 5 行启用表头筛选；筛选默认显示全部记录，不隐藏行列。'),
             ('静态快照', '本工作簿不含公式，也不随原始数据自动刷新。更新数据、参数或专用假设后，请按模型说明重建，不要手工修改结果区。'),
             ('专题复核', '反向 DCF、银行 DDM、保险 NBV、宁沪高速逐路收费和高速情景区间不另设工作表，完整推导见「模型/研究」。'),
         ]),
@@ -605,6 +543,13 @@ def _add_readme(wb, data):
     footer = '文档位置：模型说明「模型/说明/模型说明.md」　｜　研究与专题「模型/研究/README.md」　｜　代码与重建「模型/代码/README.md」'
     _cell(ws, row, 1, footer, NOTE_FONT)
     ws.row_dimensions[row].height = _fit_height(footer, 152, minimum=22)
+    ws.page_setup.orientation = 'portrait'
+    ws.page_setup.paperSize = '9'
+    ws.page_setup.fitToWidth = 1
+    ws.page_setup.fitToHeight = 0
+    ws.sheet_properties.pageSetUpPr = PageSetupProperties(fitToPage=True)
+    ws.page_margins.left = ws.page_margins.right = 0.35
+    ws.page_margins.top = ws.page_margins.bottom = 0.45
 
 
 def build(data, output):

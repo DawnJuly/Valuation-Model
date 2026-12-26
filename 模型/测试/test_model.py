@@ -99,12 +99,25 @@ class WorkbookLayoutTest(unittest.TestCase):
                 self.assertNotIn('', row, (name, row))
         for name in ('投资优先级', '行业估值', '企业估值', '红利质量', '两地定价'):
             self.assertEqual([c.value for c in self.book[name][5]].count(None), 0, name)
+        # 颜色不再承载状态：没有条件格式，所有数据行使用同一深色字体。
+        for ws in self.book.worksheets:
+            self.assertEqual(len(list(ws.conditional_formatting)), 0, ws.title)
+        for name in ('投资优先级', '行业估值', '企业估值', '红利质量', '两地定价', '权重'):
+            colors = {
+                cell.font.color.rgb if cell.font.color and cell.font.color.rgb else None
+                for row in self.book[name].iter_rows(min_row=6, values_only=False)
+                for cell in row if cell.value is not None
+            }
+            self.assertEqual(colors, {'00222222'}, (name, colors))
 
     def test_key_result_sheets_and_notes(self):
+        data = json.loads(MODEL.read_text('utf-8'))
+        selected = sorted((s for s in data['stocks'] if s.get('selected')),
+                          key=lambda s: s['full_rank'])
         priority = self.book['投资优先级']
-        self.assertEqual(priority.max_row - 5, 50)
-        self.assertEqual(priority.cell(6, 2).value, '云铝股份')
-        self.assertEqual([c.value for c in priority[5]][:5], ['全样本名次', '公司', '证券代码', '行业', '最终得分'])
+        self.assertEqual(priority.max_row - 5, len(selected))
+        self.assertEqual(priority.cell(6, 2).value, selected[0]['name'])
+        self.assertEqual([c.value for c in priority[5]][:5], ['全样本名次', '公司', '证券代码', '行业', '得分'])
         valuation = self.book['企业估值']
         self.assertEqual(valuation.max_row - 5, 50)
         self.assertEqual([c.value for c in valuation[5]][-1], '估值方法与说明')
@@ -117,19 +130,29 @@ class WorkbookLayoutTest(unittest.TestCase):
         for phrase in ('模型说明', '模型/研究', '不另设工作表', '同花顺'):
             self.assertIn(phrase, all_text)
 
-    def test_neutral_valuation_space_and_readme_conclusion(self):
+    def test_priority_columns_and_readme_conclusion(self):
         data = json.loads(MODEL.read_text('utf-8'))
         stocks = {s['code']: s for s in data['stocks']}
         priority = self.book['投资优先级']
         p_header = [c.value for c in priority[5]]
-        self.assertNotIn('入选', p_header)
-        self.assertIn('中性价空间', p_header)
+        self.assertEqual(p_header, [
+            '全样本名次', '公司', '证券代码', '行业', '得分', '收盘价',
+            'PE TTM', 'PE TTM 十年分位', 'PB TTM', 'PB TTM 十年分位', 'ROE TTM',
+        ])
+        for removed in ('入选状态', '基础分', '加分合计', '风险扣分', '行业名次', '中性价空间'):
+            self.assertNotIn(removed, p_header)
         valuation = self.book['企业估值']
         v_header = [c.value for c in valuation[5]]
-        self.assertIn('中性价空间', v_header)
+        self.assertNotIn('中性价空间', v_header)
+        self.assertIn('区间中值空间', v_header)
+        self.assertIn('PB TTM', v_header)
+        self.assertIn('PB TTM 十年分位', v_header)
+        self.assertNotIn('PB', v_header)
+        self.assertNotIn('PB 十年分位', v_header)
         self.assertNotIn('真龙头加分（计分）', v_header)
         by_code = {row[v_header.index('证券代码')]: row for row in valuation.iter_rows(min_row=6, values_only=True)}
-        selected = [s for s in data['stocks'] if s.get('selected')]
+        selected = sorted((s for s in data['stocks'] if s.get('selected')),
+                          key=lambda s: s['full_rank'])
         statuses = {name: sum(1 for s in selected if s['price_status'] == name)
                     for name in ('低于区间', '区间内', '高于区间')}
         below = sum(1 for s in data['stocks'] if s['price'] and s['val_central_final'] / s['price'] - 1 > 0)
@@ -140,14 +163,24 @@ class WorkbookLayoutTest(unittest.TestCase):
                       f'{statuses["高于区间"]} 家高于修复价', summary)
         self.assertIn(f'全样本 {below} 家现价低于中性价', summary)
         self.assertIn(f'入选公司中 {picked_below} 家现价低于中性价', summary)
-        for row in priority.iter_rows(min_row=6, values_only=True):
-            stock = stocks[row[p_header.index('证券代码')]]
-            expected = stock['val_central_final'] / stock['price'] - 1
-            self.assertAlmostEqual(row[p_header.index('中性价空间')], expected, places=9)
-            self.assertAlmostEqual(
-                row[p_header.index('中性价空间')],
-                by_code[stock['code']][v_header.index('中性价空间')], places=9,
-            )
+        body = list(priority.iter_rows(min_row=6, values_only=True))
+        self.assertEqual([row[p_header.index('证券代码')] for row in body], [s['code'] for s in selected])
+        for row, stock in zip(body, selected):
+            self.assertEqual(row[p_header.index('全样本名次')], stock['full_rank'])
+            for label, key in (
+                ('得分', 'score'), ('收盘价', 'price'), ('PE TTM', 'pe'),
+                ('PE TTM 十年分位', 'pe_pos'), ('PB TTM', 'pb'),
+                ('PB TTM 十年分位', 'pb_pos'), ('ROE TTM', 'roe'),
+            ):
+                expected = stock.get(key)
+                actual = row[p_header.index(label)]
+                if expected is None:
+                    self.assertEqual(actual, '—', (stock['code'], label))
+                else:
+                    self.assertAlmostEqual(actual, expected, places=9, msg=(stock['code'], label))
+            valuation_row = by_code[stock['code']]
+            self.assertAlmostEqual(row[p_header.index('收盘价')], valuation_row[v_header.index('收盘价 元')], places=9)
+            self.assertEqual(row[p_header.index('PB TTM')], valuation_row[v_header.index('PB TTM')])
         # A股相对H股折溢价 = A股收盘 ÷（港股收盘 × 港元兑人民币）− 1。
         cross = self.book['两地定价']
         c_header = [c.value for c in cross[5]]
@@ -763,8 +796,9 @@ class WorkbookHeaderTest(unittest.TestCase):
             self.assertEqual(headers[-1], '估值方法与说明')
             self.assertIn('PE TTM', headers)
             self.assertIn('PE TTM 十年分位', headers)
-            self.assertIn('PB', headers)
-            self.assertIn('PB 十年分位', headers)
+            self.assertIn('PB TTM', headers)
+            self.assertIn('PB TTM 十年分位', headers)
+            self.assertNotIn('中性价空间', headers)
             self.assertIn('销售毛利率 TTM', headers)
             text = '\n'.join(str(c.value) for ws in book.worksheets for row in ws.iter_rows()
                              for c in row if c.value)
@@ -878,14 +912,14 @@ class OfficialValuationPercentileTest(unittest.TestCase):
         try:
             ws = book['企业估值']
             headers = {c.value: c.column for c in ws[5] if isinstance(c.value, str)}
-            for name in ('PE TTM', 'PE TTM 十年分位', 'PB', 'PB 十年分位',
+            for name in ('PE TTM', 'PE TTM 十年分位', 'PB TTM', 'PB TTM 十年分位',
                          'ROE TTM', '销售毛利率 TTM', '股息率 TTM'):
                 self.assertIn(name, headers)
             stock = next(s for s in self.model['stocks'] if s['code'] == '600999.SH')
             row = next(i for i in range(6, ws.max_row + 1) if ws.cell(i, 2).value == '600999.SH')
-            for name, key in [('PE TTM', 'pe'), ('PB', 'pb'), ('ROE TTM', 'roe'), ('股息率 TTM', 'div_yield')]:
+            for name, key in [('PE TTM', 'pe'), ('PB TTM', 'pb'), ('ROE TTM', 'roe'), ('股息率 TTM', 'div_yield')]:
                 self.assertAlmostEqual(ws.cell(row, headers[name]).value, stock[key], places=9)
-            for name, key in [('PE TTM 十年分位', 'pe_pos'), ('PB 十年分位', 'pb_pos')]:
+            for name, key in [('PE TTM 十年分位', 'pe_pos'), ('PB TTM 十年分位', 'pb_pos')]:
                 self.assertAlmostEqual(ws.cell(row, headers[name]).value, stock[key], places=9)
             # 证券、银行、保险没有可比销售毛利率，不能留空或填 0。
             self.assertEqual(ws.cell(row, headers['销售毛利率 TTM']).value, '—')
@@ -985,32 +1019,31 @@ class HistoricalValuationScoreTest(unittest.TestCase):
             ws = book['投资优先级']
             header = [c.value for c in ws[5]]
             body = list(ws.iter_rows(min_row=6, values_only=True))
-            self.assertEqual(len(body), 50)
             by_code = {s['code']: s for s in self.model['stocks']}
-            self.assertEqual([r[1] for r in body],
-                             [s['name'] for s in sorted(self.model['stocks'], key=lambda s: s['full_rank'])])
-            for row in body:
-                stock = by_code[row[2]]
-                self.assertAlmostEqual(row[header.index('最终得分')], stock['score'], places=9)
-                self.assertAlmostEqual(row[header.index('基础分')], stock['score_base'], places=9)
-                if stock['selected']:
-                    reason = ('已入选（红利扣分）'
-                              if stock.get('dividend_penalty', 0) > 0 else '已入选')
-                elif stock.get('val_partial') or stock['price_status'] == '估值缺失':
-                    reason = '估值待复核'
-                elif stock.get('factor13') is None:
-                    reason = '红利质量待核'
-                elif stock['score'] < self.model['selection']['min_score']:
-                    reason = '低于最低分' + ('（红利扣分）'
-                                             if stock.get('dividend_quality_label') == '未达标' else '')
-                else:
-                    reason = '超过行业名额' + ('（红利扣分）'
-                                               if stock.get('dividend_quality_label') == '未达标' else '')
-                self.assertEqual(row[header.index('入选状态')], reason)
-                self.assertAlmostEqual(
-                    row[header.index('中性价空间')],
-                    stock['val_central_final'] / stock['price'] - 1, places=9,
-                )
+            selected = sorted((s for s in self.model['stocks'] if s.get('selected')),
+                              key=lambda s: s['full_rank'])
+            self.assertEqual(header, [
+                '全样本名次', '公司', '证券代码', '行业', '得分', '收盘价',
+                'PE TTM', 'PE TTM 十年分位', 'PB TTM', 'PB TTM 十年分位', 'ROE TTM',
+            ])
+            self.assertEqual(len(body), len(selected))
+            self.assertEqual([r[1] for r in body], [s['name'] for s in selected])
+            for row, stock in zip(body, selected):
+                self.assertIs(by_code[row[2]], stock)
+                self.assertEqual(row[header.index('全样本名次')], stock['full_rank'])
+                self.assertAlmostEqual(row[header.index('得分')], stock['score'], places=9)
+                for label, key in (
+                    ('收盘价', 'price'), ('PE TTM', 'pe'), ('PE TTM 十年分位', 'pe_pos'),
+                    ('PB TTM', 'pb'), ('PB TTM 十年分位', 'pb_pos'), ('ROE TTM', 'roe'),
+                ):
+                    expected = stock.get(key)
+                    actual = row[header.index(label)]
+                    if expected is None:
+                        self.assertEqual(actual, '—', (stock['code'], label))
+                    else:
+                        self.assertAlmostEqual(actual, expected, places=9, msg=(stock['code'], label))
+            for removed in ('入选状态', '基础分', '加分合计', '风险扣分', '行业名次', '中性价空间'):
+                self.assertNotIn(removed, header)
             self.assertEqual(book['权重']['C21'].value, 100)
         finally:
             book.close()

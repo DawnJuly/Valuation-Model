@@ -45,25 +45,6 @@ def heading(sheet):
     return {cell.value: cell.column for cell in sheet[5] if cell.value}
 
 
-def _reason(stock, selection):
-    if stock.get('selected'):
-        return '已入选（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else '已入选'
-    if stock.get('val_partial') or stock.get('price_status') == '估值缺失':
-        return '估值待复核'
-    if stock.get('factor13') is None or stock.get('dividend_quality_label') == '待核':
-        return '红利质量待核'
-    penalty = '（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else ''
-    if stock['score'] < selection['min_score']:
-        return '低于最低分' + penalty
-    return '超过行业名额' + penalty
-
-
-def _space(price, value):
-    if price in (None, 0) or value is None:
-        return None
-    return value / price - 1
-
-
 def verify_snapshot(book, snapshot):
     """Check every displayed core result against the snapshot data model."""
     assert tuple(book.sheetnames) == SHEETS, book.sheetnames
@@ -76,37 +57,34 @@ def verify_snapshot(book, snapshot):
 
     stocks = snapshot['stocks']
     selection = snapshot['selection']
-    top = sorted((s for s in stocks if s['selected']), key=lambda s: s['global_rank'])
+    top = sorted((s for s in stocks if s['selected']), key=lambda s: s['full_rank'])
 
-    # 投资优先级：按全样本名次排列，逐家核对分数、加分和入选状态。
+    # 投资优先级：仅列入选公司，按全样本名次核对得分和核心市场指标。
     priority = book['投资优先级']
     columns = heading(priority)
-    assert priority.max_row == len(stocks) + 5, priority.max_row
-    for row, stock in enumerate(sorted(stocks, key=lambda s: s['full_rank']), 6):
+    expected_priority = [
+        '全样本名次', '公司', '证券代码', '行业', '得分', '收盘价',
+        'PE TTM', 'PE TTM 十年分位', 'PB TTM', 'PB TTM 十年分位', 'ROE TTM',
+    ]
+    assert list(columns) == expected_priority, list(columns)
+    assert priority.max_column == len(expected_priority), priority.max_column
+    assert priority.max_row == len(top) + 5, (priority.max_row, len(top))
+    for row, stock in enumerate(top, 6):
         assert priority.cell(row, columns['证券代码']).value == stock['code']
         assert priority.cell(row, columns['公司']).value == stock['name']
         assert priority.cell(row, columns['行业']).value == stock['sector']
-        for label, expected, tol in (
-            ('全样本名次', stock['full_rank'], 0),
-            ('最终得分', stock['score'], 1e-7),
-            ('基础分', stock['score_base'], 1e-7),
-            ('风险扣分', stock['penalty'], 1e-7),
-            ('行业名次', stock['rank'], 0),
-            ('收盘价 元', stock['price'], 1e-7),
-            ('中性价 元', stock['val_central_final'], 1e-7),
+        assert priority.cell(row, columns['全样本名次']).value == stock['full_rank'], stock['code']
+        for label, key in (
+            ('得分', 'score'), ('收盘价', 'price'), ('PE TTM', 'pe'),
+            ('PE TTM 十年分位', 'pe_pos'), ('PB TTM', 'pb'),
+            ('PB TTM 十年分位', 'pb_pos'), ('ROE TTM', 'roe'),
         ):
             actual = priority.cell(row, columns[label]).value
-            assert math.isclose(actual, expected, abs_tol=tol), (stock['code'], label, actual, expected)
-        bonus = sum((stock.get(key) or 0) for key in ('bonus', 'ah_bonus', 'buyback_bonus', 'leader_bonus'))
-        assert math.isclose(priority.cell(row, columns['加分合计']).value, bonus, abs_tol=1e-7), stock['code']
-        assert priority.cell(row, columns['入选状态']).value == _reason(stock, selection), stock['code']
-        gap = priority.cell(row, columns['中性价空间']).value
-        expected_gap = _space(stock.get('price'), stock.get('val_central_final'))
-        if expected_gap is None:
-            assert gap == '—', (stock['code'], gap)
-        else:
-            assert math.isclose(gap, expected_gap, abs_tol=1e-7), (stock['code'], gap, expected_gap)
-        assert priority.cell(row, columns['估值状态']).value == stock['price_status'], stock['code']
+            expected = stock.get(key)
+            if expected is None:
+                assert actual == '—', (stock['code'], label, actual)
+            else:
+                assert math.isclose(actual, expected, abs_tol=1e-7), (stock['code'], label, actual, expected)
     assert len(top) == sum(1 for s in stocks if s['selected'])
 
     # 行业估值：核对每个行业的公司数、名额、入选名单、参数与方法。
@@ -135,6 +113,14 @@ def verify_snapshot(book, snapshot):
     # 企业估值：按全样本名次核对每家公司核心数值与说明。
     valuation = book['企业估值']
     valuation_columns = heading(valuation)
+    expected_valuation = [
+        '公司', '证券代码', '行业', '收盘价 元', '压力价 元', '中性价 元',
+        '修复价 元', '区间中值空间', '估值状态', 'PE TTM', 'PE TTM 十年分位',
+        'PB TTM', 'PB TTM 十年分位', 'ROE TTM', '销售毛利率 TTM', '股息率 TTM',
+        '总市值 亿元', '估值方法与说明',
+    ]
+    assert list(valuation_columns) == expected_valuation, list(valuation_columns)
+    assert valuation.max_column == len(expected_valuation), valuation.max_column
     assert valuation.max_row == len(stocks) + 5, valuation.max_row
     for row, stock in enumerate(sorted(stocks, key=lambda s: s['full_rank']), 6):
         assert valuation.cell(row, valuation_columns['证券代码']).value == stock['code']
@@ -142,18 +128,16 @@ def verify_snapshot(book, snapshot):
             ('收盘价 元', 'price', 1e-7), ('压力价 元', 'val_stress', 1e-7),
             ('中性价 元', 'val_central_final', 1e-7), ('修复价 元', 'val_recovery', 1e-7),
             ('区间中值空间', 'fair_gap', 1e-7), ('PE TTM', 'pe', 1e-7),
-            ('PE TTM 十年分位', 'pe_pos', 1e-7), ('PB', 'pb', 1e-7),
-            ('PB 十年分位', 'pb_pos', 1e-7), ('ROE TTM', 'roe', 1e-7),
+            ('PE TTM 十年分位', 'pe_pos', 1e-7), ('PB TTM', 'pb', 1e-7),
+            ('PB TTM 十年分位', 'pb_pos', 1e-7), ('ROE TTM', 'roe', 1e-7),
             ('股息率 TTM', 'div_yield', 1e-7), ('总市值 亿元', 'market', 1e-7),
         ):
             actual = valuation.cell(row, valuation_columns[label]).value
-            assert math.isclose(actual, stock[key], abs_tol=tol), (stock['code'], key, actual, stock[key])
-        gap = valuation.cell(row, valuation_columns['中性价空间']).value
-        expected_gap = _space(stock.get('price'), stock.get('val_central_final'))
-        if expected_gap is None:
-            assert gap == '—', (stock['code'], gap)
-        else:
-            assert math.isclose(gap, expected_gap, abs_tol=1e-7), (stock['code'], gap, expected_gap)
+            expected = stock.get(key)
+            if expected is None:
+                assert actual == '—', (stock['code'], key, actual)
+            else:
+                assert math.isclose(actual, expected, abs_tol=tol), (stock['code'], key, actual, expected)
         gross_cell = valuation.cell(row, valuation_columns['销售毛利率 TTM']).value
         if stock.get('gross') is None:
             assert gross_cell == '—', (stock['code'], gross_cell)
