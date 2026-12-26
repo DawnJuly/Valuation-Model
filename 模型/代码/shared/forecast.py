@@ -94,7 +94,8 @@ def _normalized_margin(five, long, current, latest_annual):
     w_now = .15 + .10 * ramp
     w_long = .15 + .05 * ramp
     w_five = 1 - w_now - w_long
-    now = current if ramp > 0 else high
+    # 单期高点不能越过年报支撑，2 倍封顶；年报刚跨过 1.6 倍时保持连续。
+    now = min(current, latest_annual, 2 * five) if ramp > 0 else high
     return w_five * five + w_long * long + w_now * now
 
 

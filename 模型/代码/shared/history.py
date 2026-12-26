@@ -214,7 +214,23 @@ def common_equity(debt, period):
 
 
 def share_count(shares, day):
-    return next((value for label,value in reversed(shares) if label<=day),None)
+    # JSON 对象顺序与生效日无关。同日或之前最新一笔才可用。
+    return max(((label, value) for label, value in shares if label <= day),
+               default=(None, None), key=lambda pair: pair[0])[1]
+
+
+def trailing_events(events, asof):
+    """滚动一年采用 (去年同日, 基准日]，保留缺失和零分红的区别。"""
+    if events is None:
+        return None
+    cutoff = ago(date.fromisoformat(asof), 1).isoformat()
+    return [event for event in events if cutoff < event['date'] <= asof]
+
+
+def cash_per_share(events):
+    return sum(e['cash_per_ten'] / 10 / math.prod(
+        1 + r['shares_per_ten'] / 10 for r in events if r['date'] >= e['date']
+    ) for e in events)
 
 
 def disclosed_periods(manifest):
@@ -289,7 +305,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
     for row in original:
         rows_by[row[0]].append(row)
     updated=[]
-    data['dividends_ths']={symbol:source['dividends'][symbol] for symbol in legacy}
+    data['dividends_ths']={symbol:trailing_events(source['dividends'][symbol], data['asof']) for symbol in legacy}
     for symbol, stock in legacy.items():
         pnl,debt=books[symbol]
         shares=list(source['shares'][symbol].items())
@@ -343,11 +359,11 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
             stock[key+'25'],stock[key+'75']=(q(values,cut) for cut in (.25,.75))
         stock['fcfy'],stock['earn_yield']=ratio(stock['fcf'],stock['market']),ratio(stock['parent'],stock['market'])
         stock['peg']=ratio(stock['pe'],100*stock['growth3']) if pos(stock['growth3']) else None
-        events=source['dividends'][symbol]
+        events=data['dividends_ths'][symbol]
         if events is None:
             stock['dps']=stock['div_yield']=stock['div_count']=None
         else:
-            stock['dps']=sum(e['cash_per_ten']/10/math.prod(1+r['shares_per_ten']/10 for r in events if r['date']>=e['date']) for e in events)
+            stock['dps']=cash_per_share(events)
             stock['div_count']=sum(e['cash_per_ten']>0 for e in events)
             stock['div_yield']=stock['dps']/price
         stock['div_source']=f'https://basic.10jqka.com.cn/{symbol[:6]}/bonus.html'
@@ -355,7 +371,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
         stock['factor4']=clip((stock['div_yield']-.025)/(.08-.025)*100) if stock['div_yield'] is not None else None
         from dividend_quality import attach as attach_dividend_quality
         history = (source.get('dividend_history') or {}).get('companies') or {}
-        attach_dividend_quality(stock, history.get(stock['code']))
+        attach_dividend_quality(stock, history.get(stock['code']), data['asof'])
         updated.extend(ths_rows)
     data['history']=sorted(updated,key=lambda row:(row[0],row[2]))
     data['history_coverage']={'candidate_months':len(original), 'usable_months':len(updated)}

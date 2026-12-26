@@ -13,11 +13,10 @@ import os
 import re
 import sys
 import time
-from collections import Counter
+from collections import Counter, OrderedDict
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
-from functools import lru_cache
 from pathlib import Path
 from tempfile import mkstemp
 
@@ -358,26 +357,33 @@ class Ths:
         self.last_request = 0.0
         self.refreshed = set()
         self.errors = set()
-        self.fetch = lru_cache(maxsize=96)(self.fetch)
+        # 50 家 × 三张报表须能完整驻留。只在本轮采集复用，强刷与普通读取共享同一个键。
+        self._tables = OrderedDict()
 
     def fetch(self, symbol: str, table: str, force: bool = False) -> list[dict]:
+        key = (symbol, table)
+        if key in self.errors:
+            return []
+        refresh = (self.refresh or force) and key not in self.refreshed
+        if not refresh and key in self._tables:
+            self._tables.move_to_end(key)
+            return self._tables[key]
         query = THS_TABLES[table]
         cache = self.cache_dir / f"{symbol}-{query}.json.gz"
-        records = cached_records(
-            cache, (self.refresh or force) and (symbol, table) not in self.refreshed,
-        )
-        if records is not None:
-            return records
-        if (symbol, table) in self.errors:
-            return []
-        try:
-            records = self.download(symbol, f"client_stock_{query}")
-        except SourceError as exc:
-            LOG.warning("%s %s 同花顺采集失败：%s", symbol, table, exc)
-            self.errors.add((symbol, table))
-            return []
-        cache_records(cache, records)
-        self.refreshed.add((symbol, table))
+        records = cached_records(cache, refresh)
+        if records is None:
+            try:
+                records = self.download(symbol, f"client_stock_{query}")
+            except SourceError as exc:
+                LOG.warning("%s %s 同花顺采集失败：%s", symbol, table, exc)
+                self.errors.add(key)
+                return []
+            cache_records(cache, records)
+            self.refreshed.add(key)
+        self._tables[key] = records
+        self._tables.move_to_end(key)
+        if len(self._tables) > 192:
+            self._tables.popitem(last=False)
         return records
 
     def download(self, symbol: str, report: str) -> list[dict]:

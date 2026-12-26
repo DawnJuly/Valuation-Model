@@ -13,6 +13,7 @@
    行业估值和发布物仍由原有流水线重建。
 """
 import argparse
+from contextlib import closing
 import copy
 import gzip
 import json
@@ -36,6 +37,7 @@ for _path in (CODE, SHARED):
 
 import ths_valuation_percentiles as ths
 from cross_listing import pboc_rate
+from market_batch import fetch_ordered
 from screen_latest import dividend_records, quotes, verify_quotes
 
 DEFAULT_MODEL = DATA / 'model.json'
@@ -44,14 +46,6 @@ DEFAULT_OFFICIAL = DATA / '同花顺估值分位.json'
 DEFAULT_CACHE = ROOT / '采集/数据/采集缓存/valuation'
 KLINE = 'https://web.ifzq.gtimg.cn/appstock/app/kline/kline'
 METRICS = ('pe', 'pb')
-
-
-def atomic_write(path, text):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(path.name + '.tmp')
-    temporary.write_text(text, encoding='utf-8')
-    temporary.replace(path)
 
 
 def _json(path):
@@ -109,11 +103,11 @@ def merge_kline_prices(prices, code, rows, start, end):
         day, close = str(row[0]), float(row[2])
         if not start <= day <= end:
             continue
-        if close <= 0:
+        if not math.isfinite(close) or close <= 0:
             raise ValueError(f'{code} {day} 腾讯日线收盘非正：{close}')
         key = _key(day)
         if key in target:
-            if abs(float(target[key]) - close) > 0.005:
+            if not math.isfinite(float(target[key])) or abs(float(target[key]) - close) > 0.005:
                 raise ValueError(f'{code} {day} 已有收盘 {target[key]} 与腾讯日线 {close} 不一致')
             continue
         target[key] = close
@@ -175,10 +169,10 @@ def _payload_trend(payload):
     return history
 
 
-def extend_official_record(record, payload, price_by_day, asof):
+def extend_official_record(record, payload, price_by_day, asof, *, history=None):
     """官方最新日早于 asof 时延伸倍数并续算分位；否则原样返回并标记未延伸。"""
     record = copy.deepcopy(record)
-    history = _payload_trend(payload)
+    history = history if history is not None else _payload_trend(payload)
     last = record['sample_end']
     if history[-1][0] != last:
         raise ValueError(f'{record.get("field", "估值")} 官方趋势末日 {history[-1][0]} 与解析结果 {last} 不一致')
@@ -195,7 +189,7 @@ def extend_official_record(record, payload, price_by_day, asof):
     if last > asof:
         raise ValueError(f'官方趋势日 {last} 晚于目标日 {asof}')
     base_price = price_by_day.get(_key(last))
-    if not base_price or base_price <= 0:
+    if not base_price or not math.isfinite(base_price) or base_price <= 0:
         raise ValueError(f'缺少官方末日 {last} 的同花顺收盘，无法延伸倍数')
     days = sorted(
         _iso(key) for key in price_by_day
@@ -205,17 +199,17 @@ def extend_official_record(record, payload, price_by_day, asof):
         raise ValueError(f'缺少 {last} 与 {asof} 之间完整的价格序列')
     values = [value for _, value in history]
     base = float(record['value'])
-    added = []
     for day in days:
         price = price_by_day.get(_key(day))
-        if not price or price <= 0:
+        if not price or not math.isfinite(price) or price <= 0:
             raise ValueError(f'{day} 缺少有效同花顺收盘')
         value = base * float(price) / float(base_price)
-        quantile = continuation_quantile(values, value)
+        if not math.isfinite(value):
+            raise ValueError(f'{day} 延伸倍数无效')
         values.append(value)
-        added.append((day, value, quantile, float(price) / float(base_price)))
-    final_value, final_quantile, final_ratio = added[-1][1], added[-1][2], added[-1][3]
-    fields = _quantile_fields(final_quantile)
+    # 中间日期只贡献样本，不输出分位。一次扫描即可得到末日的含同值分位。
+    final_value, final_ratio = values[-1], float(price) / float(base_price)
+    fields = _quantile_fields(server_quantile(values, final_value))
     record.update(
         value=final_value,
         observations=len(values),
@@ -227,7 +221,7 @@ def extend_official_record(record, payload, price_by_day, asof):
             'official_last_date': last,
             'official_last_value': base,
             'official_last_quantile_points': record['quantile_points'],
-            'added_dates': [day for day, *_ in added],
+            'added_dates': days,
             'price_ratio': final_ratio,
             'method': '同花顺收盘较官方末日比例延伸；分位按官方含等值公式在官方历史样本上续算',
         },
@@ -236,7 +230,7 @@ def extend_official_record(record, payload, price_by_day, asof):
     return record
 
 
-def update_market_snapshot(model, source, asof, session, *, delay=0.08):
+def update_market_snapshot(model, source, asof, session, *, delay=0.08, workers=1):
     """返回更新后的行情/分红快照副本；不改动传入对象。"""
     source = copy.deepcopy(source)
     old = source['asof']
@@ -246,7 +240,7 @@ def update_market_snapshot(model, source, asof, session, *, delay=0.08):
     codes = [stock['code'] for stock in stocks]
     names = {stock['code']: stock['name'] for stock in stocks}
     current = quotes(codes, asof, session)
-    verify_quotes(session, codes, asof, current, delay=max(delay, 0.6))
+    verify_quotes(session, codes, asof, current, delay=max(delay, 0.6), workers=workers)
     bad = [code for code in codes if not current[code[:6]].get('quote_verified')]
     if bad:
         raise ValueError('行情未通过交叉核验：' + '；'.join(
@@ -266,13 +260,14 @@ def update_market_snapshot(model, source, asof, session, *, delay=0.08):
         }
         for code in codes if current[code[:6]].get('ths_close') is None
     }
-    prices = copy.deepcopy(source['prices'])
+    prices = source['prices']
     added_days = []
     if asof > old:
         start = (date.fromisoformat(old) + timedelta(days=1)).isoformat()
-        for index, code in enumerate(codes, 1):
+        def load_days(client, code):
             symbol = code[-2:].lower() + code[:6]
-            rows = kline_days(session, symbol, start, asof)
+            return code, kline_days(client, symbol, start, asof)
+        for index, (code, rows) in enumerate(fetch_ordered(session, codes, load_days, workers, delay), 1):
             added = merge_kline_prices(prices, code, rows, start, asof)
             added_days.extend(added)
             expected = float(current[code[:6]]['price'])
@@ -283,11 +278,12 @@ def update_market_snapshot(model, source, asof, session, *, delay=0.08):
                 raise ValueError(f'{code} {asof} 腾讯日线 {got} 与同花顺/腾讯当日收盘 {expected} 不一致')
             if index % 10 == 0:
                 print(f'日线补缺与核验 {index}/{len(codes)}', flush=True)
-            if delay and index < len(codes):
-                time.sleep(delay)
     for code in codes:
         if _key(asof) not in prices.get(code, {}):
             raise ValueError(f'{code} 行情快照缺少 {asof} 收盘')
+        stored = float(prices[code][_key(asof)])
+        if not math.isfinite(stored) or abs(stored - current[code[:6]]['price']) > .005:
+            raise ValueError(f'{code} 已存收盘与当日核验行情冲突')
     shares = source.get('shares') or {}
     latest_shares = {code: max((day for day in shares.get(code, {}) if day <= asof), default=None)
                      for code in codes}
@@ -351,7 +347,7 @@ def update_market_snapshot(model, source, asof, session, *, delay=0.08):
     }
 
 
-def update_official_snapshot(model, official, source, asof, session, cache_dir, *, delay=0.12):
+def update_official_snapshot(model, official, source, asof, session, cache_dir, *, delay=0.12, workers=1):
     """重采官方走势；早于 asof 的指标按收盘比例延伸并续算分位。"""
     official = copy.deepcopy(official)
     stocks = model['stocks']
@@ -361,27 +357,29 @@ def update_official_snapshot(model, official, source, asof, session, cache_dir, 
     result = {}
     pending = []
     extended = []
-    for index, stock in enumerate(stocks):
-        symbol, name = stock['code'], stock['name']
-        entry = {'code': symbol, 'name': name, 'sector': stock['sector']}
-        for metric in METRICS:
-            raw, payload = ths.request_payload(session, symbol, metric)
-            trend = _payload_trend(payload)
-            last = trend[-1][0]
-            if last > asof:
-                raise ValueError(f'{symbol} {metric} 官方趋势日 {last} 晚于目标日 {asof}')
-            record = ths.parse_metric(payload, symbol, metric, last, None)
-            extended_record = extend_official_record(record, payload, prices[symbol], asof)
-            if extended_record['extension'].get('extended'):
-                extended.append((symbol, metric, extended_record['extension']['official_last_date']))
-            entry[metric] = extended_record
-            pending.append((Path(cache_dir) / f'{symbol}-{metric}.json.gz',
-                            gzip.compress(raw, compresslevel=9, mtime=0)))
-            if delay and (index or metric != 'pe'):
-                time.sleep(delay)
-        result[symbol] = entry
-        if (index + 1) % 10 == 0:
-            print(f'同花顺估值走势 {index + 1}/{len(stocks)}', flush=True)
+    jobs = ((s['code'], metric) for s in stocks for metric in METRICS)
+    def fetch(client, job):
+        return ths.request_payload(client, *job)
+    with closing(fetch_ordered(session, jobs, fetch, workers, delay)) as replies:
+        for index, stock in enumerate(stocks):
+            symbol, name = stock['code'], stock['name']
+            entry = {'code': symbol, 'name': name, 'sector': stock['sector']}
+            for metric in METRICS:
+                raw, payload = next(replies)
+                trend = _payload_trend(payload)
+                last = trend[-1][0]
+                if last > asof:
+                    raise ValueError(f'{symbol} {metric} 官方趋势日 {last} 晚于目标日 {asof}')
+                record = ths.parse_metric(payload, symbol, metric, last, None)
+                extended_record = extend_official_record(record, payload, prices[symbol], asof, history=trend)
+                if extended_record['extension'].get('extended'):
+                    extended.append((symbol, metric, extended_record['extension']['official_last_date']))
+                entry[metric] = extended_record
+                pending.append((Path(cache_dir) / f'{symbol}-{metric}.json.gz',
+                                gzip.compress(raw, compresslevel=9, mtime=0)))
+            result[symbol] = entry
+            if (index + 1) % 10 == 0:
+                print(f'同花顺估值走势 {index + 1}/{len(stocks)}', flush=True)
     if extended:
         last_dates = sorted({item[2] for item in extended})
         official['source']['method'] = (
@@ -397,6 +395,11 @@ def update_official_snapshot(model, official, source, asof, session, cache_dir, 
             'quantile_points 按官方含等值口径在官方历史样本上加新增值续算；thirty/seventy 沿用官方末日值，'
             'industry_last 保留官方末日值。extension.extended=false 表示官方数据本身已到 asof。'
         )
+    else:
+        official['source'].pop('official_last_date', None)
+        official['source'].pop('extended_metric_count', None)
+        official['source']['method'] = '同花顺 F10 估值走势，使用截止日官方 quantile'
+        official['definition'].pop('extension', None)
     official['stocks'] = result
     official['asof'] = asof
     starts = sorted(item['pe']['sample_start'] for item in result.values())
@@ -431,6 +434,7 @@ def main():
     parser.add_argument('--cache-dir', type=Path, default=DEFAULT_CACHE)
     parser.add_argument('--asof', default=None, help='目标交易日 YYYY-MM-DD；缺省为北京时间当天')
     parser.add_argument('--delay', type=float, default=0.08, help='行情/公告请求间隔（秒）')
+    parser.add_argument('--workers', type=int, default=4, choices=range(1, 9), help='并发请求上限，1 为串行')
     parser.add_argument('--dry-run', action='store_true', help='只抓取和校验，不写入任何文件')
     args = parser.parse_args()
     asof = args.asof or datetime.now(timezone(timedelta(hours=8))).date().isoformat()
@@ -440,24 +444,23 @@ def main():
     official = _json(args.official)
     if source['asof'] != official['asof']:
         raise SystemExit(f'行情快照日 {source["asof"]} 与官方分位日 {official["asof"]} 不一致，请先对齐输入')
-    session = requests.Session()
-    session.trust_env = False
-    session.headers.update({'User-Agent': 'Mozilla/5.0'})
-    print(f'目标交易日 {asof}；当前快照 {source["asof"]}')
-    new_source, market_info = update_market_snapshot(model, source, asof, session, delay=args.delay)
-    new_official, pending, official_info = update_official_snapshot(
-        model, official, new_source, asof, session, args.cache_dir, delay=max(args.delay, 0.12)
-    )
+    with requests.Session() as session:
+        session.trust_env = False
+        session.headers.update({'User-Agent': 'Mozilla/5.0'})
+        print(f'目标交易日 {asof}；当前快照 {source["asof"]}')
+        new_source, market_info = update_market_snapshot(model, source, asof, session, delay=args.delay, workers=args.workers)
+        new_official, pending, official_info = update_official_snapshot(
+            model, official, new_source, asof, session, args.cache_dir, delay=max(args.delay, 0.12), workers=args.workers
+        )
     print(f'新增交易日收盘 {market_info["added_days"] or "无"}；同花顺缺失而用腾讯备选 {len(market_info["fallback"])} 只')
     print(f'新增实施分派 {len(market_info["added_dividends"])} 条；行情核验通过 {len(market_info["quotes"])} 只')
-    print(f'官方走势：官方末日 {official_info["official_last_dates"]}；延伸指标 {len(official_info["extended"])}/100')
+    print(f'官方走势：官方末日 {official_info["official_last_dates"]}；延伸指标 {len(official_info["extended"])}/{len(model["stocks"]) * len(METRICS)}')
     if args.dry_run:
         print('dry-run：未写入文件')
         return
-    if pending:
-        ths._commit_cache_group(pending)
-    atomic_write(args.official, json.dumps(new_official, ensure_ascii=False, indent=2) + '\n')
-    atomic_write(args.source, json.dumps(new_source, ensure_ascii=False, indent=2) + '\n')
+    outputs = [(path, (json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode('utf-8'))
+               for path, data in ((args.official, new_official), (args.source, new_source))]
+    ths._commit_cache_group([*pending, *outputs])
     print(f'已写入 {args.official} 与 {args.source}；官方原始响应缓存 {len(pending)} 份')
 
 

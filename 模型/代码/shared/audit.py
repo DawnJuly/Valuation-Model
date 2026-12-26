@@ -187,8 +187,12 @@ def audit(data,cache):
         assert s.get('factor13') is None or 0<=s['factor13']<=100, s['code']
         dist=data['dividends_ths'][s['code']]
         if dist is not None:
+            start = ago(date.fromisoformat(data['asof']), 1).isoformat()
+            assert all(start < e['date'] <= data['asof'] for e in dist), s['code']
             per_share=sum(event['cash_per_ten']*.1/math.prod(1+split['shares_per_ten']*.1 for split in dist
                          if split['date']>=event['date']) for event in dist)
+            assert math.isclose(s['dps'], per_share, abs_tol=1e-9), s['code']
+            assert math.isclose(s['div_yield'], per_share / s['price'], abs_tol=1e-9), s['code']
             assert math.isclose(s['factor4'],max(0,min(100,(per_share/s['price']-.025)/(.08-.025)*100)),abs_tol=1e-7)
         if s['fcf'] is not None:
             assert math.isclose(s['fcf'],s['cfo']-s['capex'],abs_tol=1e-5),s['code']

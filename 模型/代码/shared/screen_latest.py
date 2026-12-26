@@ -6,7 +6,6 @@ import csv
 import json
 import math
 import sys
-import time
 from types import SimpleNamespace
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
@@ -19,7 +18,8 @@ for _path in (SHARED, CODE):
 
 import requests
 
-from history import ago, common_equity, field, table_cache, ttm
+from market_batch import fetch_ordered
+from history import ago, cash_per_share, common_equity, field, table_cache, trailing_events, ttm
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / '模型/数据'
@@ -30,12 +30,22 @@ EXCLUDED_SECTORS = {'印制电路板', '集成电路封测', '玻璃玻纤', '�
 NEW = {'600999.SH': '招商证券', '601881.SH': '中国银河'}
 
 
-def verify_quotes(session, codes, asof, values, delay=.2):
+def _valid_close(raw):
+    price = float(raw) if raw is not None else 0
+    if not math.isfinite(price) or price <= 0:
+        raise ValueError('无效收盘价')
+    return price
+
+
+def verify_quotes(session, codes, asof, values, delay=.2, workers=1):
     """同花顺当日未复权收盘为主；东财日线独立核对，东财不可用时新浪补核；同花顺缺失时腾讯备选。"""
     day = asof.replace('-', '')
-    for index, code in enumerate(codes, 1):
+    def check(session, code):
         symbol = code[:6]
         row = values[symbol]
+        row['price'] = _valid_close(row['price'])
+        row.pop('sina_close', None)
+        row.pop('verification_note', None)
         row.update(ths_close=None, eastmoney_close=None, quote_errors=[])
         try:
             url = f'https://d.10jqka.com.cn/v6/line/hs_{symbol}/00/today.js'
@@ -45,8 +55,8 @@ def verify_quotes(session, codes, asof, values, delay=.2):
             quote = json.loads(response.text[response.text.index('(')+1:response.text.rindex(')')])[f'hs_{symbol}']
             if str(quote['1']) != day:
                 raise ValueError('日期不一致')
-            row['ths_close'] = float(quote['11'])
-        except (requests.RequestException, KeyError, ValueError) as exc:
+            row['ths_close'] = _valid_close(quote['11'])
+        except (requests.RequestException, KeyError, TypeError, ValueError) as exc:
             row['quote_errors'].append(f'同花顺：{type(exc).__name__}')
         try:
             secid = ('1.' if code.endswith('.SH') else '0.') + symbol
@@ -57,7 +67,7 @@ def verify_quotes(session, codes, asof, values, delay=.2):
             response.raise_for_status()
             lines = response.json()['data']['klines']
             quote = next(line.split(',') for line in lines if line.startswith(asof+','))
-            row['eastmoney_close'] = float(quote[2])
+            row['eastmoney_close'] = _valid_close(quote[2])
         except (requests.RequestException, KeyError, TypeError, ValueError, StopIteration) as exc:
             row['quote_errors'].append(f'东方财富：{type(exc).__name__}')
         ths, em, qq = row['ths_close'], row['eastmoney_close'], row['price']
@@ -72,9 +82,9 @@ def verify_quotes(session, codes, asof, values, delay=.2):
             if em is not None and abs(em-qq)>0.005:
                 row['quote_errors'].append('备用行情与东方财富存在差异')
         row['quote_verified'] = em is not None and abs(row['price']-em)<=0.005 and not any('差异' in x for x in row['quote_errors'])
+    for index, _ in enumerate(fetch_ordered(session, codes, check, workers, delay), 1):
         if index % 20 == 0:
             print(f'行情核验 {index}/{len(codes)}', flush=True)
-        time.sleep(delay)
     # 东方财富连接不可用时，用新浪同日收盘进行独立补核。
     for offset in range(0, len(codes), 30):
         batch = codes[offset:offset+30]
@@ -91,7 +101,11 @@ def verify_quotes(session, codes, asof, values, delay=.2):
                 if symbol not in values or len(fields) < 32 or fields[30] != asof:
                     continue
                 row = values[symbol]
-                row['sina_close'] = float(fields[3])
+                try:
+                    row['sina_close'] = _valid_close(fields[3])
+                except (TypeError, ValueError):
+                    row['quote_errors'].append('新浪：收盘价无效')
+                    continue
                 if abs(row['sina_close']-row['price']) > .005:
                     row['quote_errors'].append('新浪同日收盘存在差异')
                 row['quote_verified'] = (row['quote_verified'] or (row['ths_close'] is not None and abs(row['sina_close']-row['price']) <= .005)) and not any('差异' in x for x in row['quote_errors'])
@@ -100,7 +114,7 @@ def verify_quotes(session, codes, asof, values, delay=.2):
     # 同花顺与东方财富同时不可用时，腾讯主行情仍需新浪同日收盘独立确认。
     for row in values.values():
         if (row.get('quote_verified') or row.get('price_source') != '腾讯行情备选'
-                or 'sina_close' not in row or abs(row['sina_close']-row['price']) > .005
+                or 'sina_close' not in row or not math.isfinite(row['price']) or abs(row['sina_close']-row['price']) > .005
                 or any('差异' in x for x in row.get('quote_errors', []))):
             continue
         row['quote_verified'] = True
@@ -161,7 +175,7 @@ def dividend_records(session, codes, start, end):
 def evaluate(stock, market, events, asof, quality=None):
     code = stock['code']
     from dividend_quality import assess as assess_dividend_quality
-    quality_metrics = assess_dividend_quality(quality, market['market'])
+    quality_metrics = assess_dividend_quality(quality, market['market'], asof)
     financial = stock['sector'] in FINANCIALS
     book, cash, balance = (table_cache(CACHE, code, kind) for kind in ('benefit', 'cash', 'debt'))
     # Use the latest filed period present in both source statements.
@@ -195,8 +209,7 @@ def evaluate(stock, market, events, asof, quality=None):
         return value/1e8 if value is not None else None
     gross = (1-cost/revenue) if not financial and revenue and cost is not None else None
     shares = market['market']/market['price']  # 亿股，报价总市值按亿元
-    dividend = sum(e['cash_per_ten']/10/math.prod(1+x['shares_per_ten']/10
-                   for x in events if x['date']>=e['date']) for e in events)
+    dividend = cash_per_share(trailing_events(events, asof))
     y = dividend/market['price']
     per_share = cfo/1e8/shares if cfo is not None else None
     reasons = []

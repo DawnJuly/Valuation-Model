@@ -520,13 +520,13 @@ class ArchiveCoverageTest(unittest.TestCase):
         ignored = {'.git', '.pytest_cache', '__pycache__'}
         local_only = (REPO / '采集/数据/核验证据', REPO / '采集/数据/采集缓存')
         missing = []
-        for folder in [REPO, *[p for p in REPO.rglob('*') if p.is_dir()]]:
-            if any(part in ignored for part in folder.parts):
-                continue
-            # 核验证据是本地调查底稿（由 采集/数据/核验证据/README.md 索引），采集缓存是可重建的本地缓存；
-            # 两者不纳入 Git，也不要求逐目录 README。
-            if any(folder == base or base in folder.parents for base in local_only):
-                continue
+        # 构建产物、依赖和本机验证环境不属于项目源码。在进入目录前剪枝。
+        web = REPO / '网页'
+        generated = {web / name for name in ('.cache', '.venv', 'target', 'frontend/dist', 'frontend/node_modules')}
+        for root, children, _ in os.walk(REPO):
+            folder = Path(root)
+            children[:] = [d for d in children if d not in ignored and folder / d not in generated
+                           and folder / d not in local_only]
             readme = folder / 'README.md'
             if not readme.is_file() or len(readme.read_text(encoding='utf8').strip()) < 120:
                 missing.append(str(folder.relative_to(REPO)))

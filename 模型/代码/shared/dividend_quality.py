@@ -38,7 +38,7 @@ def _number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value) else None
 
 
-def assess(record, market):
+def assess(record, market, asof=None):
     """Return factor13, quality status and latest-five-year dividend diagnostics."""
     result = {
         'dividend_5y': None,
@@ -70,14 +70,17 @@ def assess(record, market):
         missing.append('五年累计支付率缺失')
     if streak is None:
         missing.append('连续分红年数缺失')
-    if dividend_5y is None:
-        missing.append('五年累计分红金额缺失')
+    if dividend_5y is None or dividend_5y < 0:
+        missing.append('五年累计分红金额缺失或为负')
+    if cap is None or cap <= 0:
+        missing.append('总市值缺失或非正')
     annual_payout = {}
     payout_detail = record.get('payout')
     if not isinstance(payout_detail, dict):
         missing.append('年度支付率明细缺失')
     else:
-        for year in WINDOW:
+        end = int(asof[:4]) if asof else WINDOW[-1] + 1
+        for year in range(end - 5, end):
             value = _number(payout_detail.get(str(year)))
             if value is None:
                 missing.append(f'{year}年支付率缺失')
@@ -132,7 +135,7 @@ def assess(record, market):
     return result
 
 
-def attach(stock, record):
+def attach(stock, record, asof=None):
     """Attach dividend-quality fields to a stock before ranking."""
-    stock.update(assess(record, stock.get('market')))
+    stock.update(assess(record, stock.get('market'), asof))
     return stock

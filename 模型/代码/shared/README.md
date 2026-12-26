@@ -6,6 +6,7 @@
 
 | 分组 | 文件 | 作用 |
 | --- | --- | --- |
+| 行情请求 | `market_batch.py` | 限制并发与任务启动间隔，每个工作线程独立维护会话，按输入顺序交付结果。 |
 | 数据与评分 | `assemble_model.py`、`history.py`、`refresh_prices.py`、`dividend_quality.py`、`screen_latest.py`、`base.py`、`registry.py`、`audit.py` | 组装快照、刷新行情/财务/分位、计算红利质量与因子加减分、按行业取规则、输出审计检查。 |
 | 预测与估值 | `forecast.py`、`industry_valuation.py`、`valuation_engines.py`、`relative_valuation.py`、`segment_fcff.py` | 预测输入、正常化利润率、通用 DCF/RI/EV-EBITDA 与分部/专项方法、三情景估值。 |
 | 跨市场 | `cross_listing.py` | A/H 同日价格、历史分位与相对价值加分；`--fetch` 取腾讯 H 股日线与汇率（Frankfurter 缺失时回退人民银行中间价），`--snapshot` 指定带当日 `asof` 的快照。 |

@@ -84,8 +84,12 @@ def apply_percentiles(data, official_path=OFFICIAL, auxiliary_path=AUXILIARY):
             stock[metric + '_points'] = points
             stock[metric + '_pos_source'] = '同花顺F10官方估值走势'
         aux = auxiliary['stocks'][code]
+        if aux.get('code') != code or aux.get('name') != stock['name']:
+            raise ValueError(f'{code}: 辅助分位记录与公司名称不一致')
         for metric in ('pe', 'pb'):
             rec = aux[metric]
+            if rec.get('sample_end') != data['asof'] or rec.get('observations', 0) <= 0:
+                raise ValueError(f'{code} {metric}: 辅助分位不是截止日有效样本')
             fraction = float(rec['percentile_fraction'])
             if not (0 <= fraction <= 1 and math.isclose(fraction * 100, float(rec['percentile_points']), rel_tol=1e-10, abs_tol=1e-9)):
                 raise ValueError(f'{code} {metric}: 东方财富辅助分位范围异常')

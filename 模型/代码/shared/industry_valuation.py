@@ -36,7 +36,7 @@ def apply_moat_factors(stock, entry, verified_codes, generic_multiplier):
         value = raw[index]
         company_evidence = stock['code'] in verified_codes
         dimension_evidence = supported and dimension == index
-        if generic_multiplier and not (company_evidence or dimension_evidence):
+        if generic_multiplier is not None and not (company_evidence or dimension_evidence):
             value = 50 + generic_multiplier * (value - 50)
         stock[f'factor{9 + index}'] = value
 
@@ -115,7 +115,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             # RI6=(target-rate)*book_end，故除以 (rate-g) 后不再乘 (1+g)。
             # 永续增长对应派息率 1-g/target，并非把显式期留存率一直沿用。
             # 若出现 g<0、g>=r 或 r-g<=1 个百分点，不输出近奇点的伪精确值。
-            if terminal_growth < 0 or rate - terminal_growth <= 0.01:
+            if terminal_growth < 0 or rate - terminal_growth <= 0.01 + 1e-12:
                 ri_cases.append(None)
                 cases.append(None)
                 continue
@@ -171,6 +171,8 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
                 stock['val_note'] = (f'P/EV 法：目标 P/EV {target_lo:.2f}–{target_hi:.2f} 倍 × 2026H1 内含价值；'
                                      f'未加载质量分层，采用统一区间；H1至年末的时间价值偏保守；'
                                      f'剩余收益 {ri_cases[0]:.2f}–{ri_cases[2]:.2f} 元为交叉，不参与计分')
+    if family == 'roy' and None in cases:
+        return [None] * 3
     if family == 'roy' and model.sector == '银行':
         stock['val_note'] += '。银行主模型留存增长采用2025年度现金DPS／年度归母的payout；TTM股息率仍是近12月已除息展示口径'
     if forecast and forecast['method']=='owner_cycle':

@@ -1,0 +1,3 @@
+# SnapshotTest 用例
+
+projectionAndConditionalGet 核对字段来源、历史记录、条件请求以及工作簿字节。reloadAndRejectPartialWrites 验证未变快照复用、损坏文件拒绝和更新后重新读取。profileSameProjection 在指定 bench 参数时比较同口径的投影计算与缓存命中，并在计时之外核对字节内容。速度受磁盘状态与系统活动影响，无法据此推断互联网采集时间。

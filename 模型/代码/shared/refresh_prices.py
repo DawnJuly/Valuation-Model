@@ -353,7 +353,7 @@ def update_prices_and_scores(d, eligibility_date):
        # 银行ROE复核已在Banks.inputs内按显式白名单判断；不再传递整个字典的真值。
        stress, central, recovery=run_cases(s,industry[group],d['sectors'][group],d['asof'],False)
        s.update(val_stress=stress,val_central=central,val_recovery=recovery)
-       if central is None or s.get('val_partial'):
+       if None in (stress, central, recovery) or s.get('val_partial'):
         s['fair_mlo']=s['fair_mhi']=s['fund_lo']=s['fund_hi']=s['fair_plo']=s['fair_phi']=None
         s['val_central_final']=None
         mid_ratio=None

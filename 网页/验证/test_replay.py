@@ -1,0 +1,119 @@
+"""Properties spanning the collector/model boundary plus full local response replay."""
+import gzip
+import json
+import unittest
+from copy import deepcopy
+from datetime import date,timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import requests
+from context import ROOT,MODEL,STOCKS,read
+from hypothesis import given,settings,strategies as st
+import ashare_finance as af
+import batch_finance
+import batch_reports as br
+import diagnostics
+import history
+import ths_valuation_percentiles as ths
+import update_daily_market as daily
+import valuation_percentiles as vp
+
+codes=st.sampled_from(sorted(STOCKS))
+src=read('行情股本与分红.json')
+cache=ROOT/'采集/数据/采集缓存/finance/ths'
+day=MODEL['asof']
+
+
+class Replay(unittest.TestCase):
+    @given(st.integers(1,1000000),st.booleans())
+    def test_auxiliary_only_supplies_metadata(self,value,has_ths):
+        key=('600000.SH',day)
+        primary={'利润表':{key:{'PARENT_NETPROFIT':value} if has_ths else {}}}
+        other={'利润表':{key:{'PARENT_NETPROFIT':value+20,'NOTICE_DATE':day}}}
+        af.add_verification_metadata(primary,other)
+        self.assertEqual(primary['利润表'][key].get('PARENT_NETPROFIT'),value if has_ths else None)
+
+    @given(st.integers(2018,2026),st.integers(1,1000),st.integers(-1000,1000),st.integers(-1000,1000))
+    def test_ttm_uses_only_three_matching_reports(self,y,annual,current,old):
+        rows={f'{y-1}-12-31':{'THS_x':annual},f'{y}-09-30':{'THS_x':current},f'{y-1}-09-30':{'THS_x':old}}
+        self.assertEqual(history.ttm(rows,f'{y}-09-30','x'),annual+current-old)
+        rows.pop(f'{y-1}-09-30')
+        self.assertIsNone(history.ttm(rows,f'{y}-09-30','x'))
+
+    @settings(max_examples=12)
+    @given(codes,st.integers(1,7))
+    def test_new_close_clears_old_auxiliary_and_preserves_months(self,code,days):
+        new=(date.fromisoformat(day)+timedelta(days=days)).isoformat()
+        s=deepcopy(STOCKS[code])
+        s.update(em_close=123,em_shares=123,em_div_yield=.15)
+        data={'asof':day,'stocks':[s],'history':[h[:] for h in MODEL['history'] if h[0]==code],
+              'dividends':[],'eastmoney_verification':{'asof':day}}
+        prior=[h[:] for h in data['history'] if h[2][:7]!=new[:7] and h[2]>'2016-12-31']
+        prices=dict(src['prices'][code])
+        prices[new.replace('-','')]=s['price']
+        ths_src=dict(src,asof=new,prices={code:prices})
+        with patch.object(history,'disclosed_periods',return_value={code:{s['period']:s['notice']}}),              patch.object(vp,'apply_percentiles'),patch.object(history,'update_prices_and_scores'):
+            history.reprice(data,ths_src,cache,None,[],[],preserve_history=True)
+        self.assertTrue(all(h in data['history'] for h in prior))
+        self.assertNotIn('eastmoney_verification',data)
+        self.assertTrue(all(s[k] is None for k in ['em_close','em_pe','em_pb','em_shares','em_div_yield']))
+
+    @settings(max_examples=10)
+    @given(st.integers(1,50),st.booleans())
+    def test_announcement_partial_update_failure_and_idempotence(self,identifier,success):
+        a=dict(code='600000',year=2025,period='年报',id=0)
+        b=dict(a,code='600001')
+        with TemporaryDirectory() as folder:
+            path=Path(folder)/'index.json'
+            br.update_announcement_index(path,[a,b])
+            revised=dict(a,id=identifier,downloaded=success)
+            for _ in range(2):
+                br.update_announcement_index(path,[revised])
+                self.assertEqual(json.loads(path.read_bytes()),[revised if success else a,b])
+
+    @settings(max_examples=8)
+    @given(st.integers(1,8))
+    def test_finance_failure_never_reaches_publication(self,status):
+        with TemporaryDirectory() as temp,patch.object(batch_finance,'node_runtime',return_value=(None,None)),              patch.object(batch_finance,'collect_reports',return_value=([],[])),              patch.object(af,'run',return_value=status),patch.object(batch_finance,'create_inputs') as create:
+            self.assertEqual(batch_finance.main(['--output',temp,'--cache-dir',temp]),status)
+            create.assert_not_called()
+
+    @settings(max_examples=10)
+    @given(st.binary(min_size=1,max_size=200))
+    def test_incomplete_pdf_cannot_destroy_verified_prior(self,bad):
+        with TemporaryDirectory() as temp,patch.object(br,'assess_pdf',return_value=(br.STATUS_VERIFIED,'','')),              patch.object(br.Cninfo,'session') as session:
+            path=Path(temp)/'年报.pdf'
+            old=dict(title='年报',code='600000',year=2025,period='年报',url='https://example.invalid',published='2026-03-10')
+            path.write_bytes(b'old')
+            session.return_value.get.return_value.__enter__.return_value.iter_content.return_value=[bad]
+            with self.assertRaises(ValueError):
+                br.Cninfo(True,0).download(dict(old,title='年报更正'),path,None,old,'企业')
+            self.assertEqual(path.read_bytes(),b'old')
+            self.assertEqual(list(Path(temp).iterdir()),[path])
+
+    @given(st.integers(1,999),st.integers(1,100),st.integers(1,10))
+    def test_reverse_dcf_does_not_change_when_units_scale_together(self,rev,shares,scale):
+        def value(n):
+            return diagnostics.dcf_detail(rev*n,shares*n,.12,.14,.03,.08,.02)['value']
+        self.assertAlmostEqual(value(1),value(scale))
+
+    @given(codes)
+    def test_model_rebuild_uses_latest_snapshot_without_legacy_price(self,code):
+        stock=STOCKS[code]
+        self.assertEqual(stock['date'],day)
+        self.assertAlmostEqual(stock['price'],src['prices'][code][day.replace('-','')])
+        self.assertAlmostEqual(stock['dps'],history.cash_per_share(history.trailing_events(src['dividends'][code],day)))
+        self.assertEqual(stock['full_rank'],1+sum((-s['score'],s['code'])<(-stock['score'],code) for s in STOCKS.values()))
+
+    def test_daily_official_replay_all_cached_symbols(self):
+        ref=read('同花顺估值分位.json')
+        def local(session,code,metric):
+            raw=gzip.decompress((daily.DEFAULT_CACHE/f'{code}-{metric}.json.gz').read_bytes())
+            return raw,json.loads(raw)
+        with requests.Session() as session,patch.object(ths,'request_payload',side_effect=local):
+            output,pending,info=daily.update_official_snapshot(MODEL,ref,src,day,session,daily.DEFAULT_CACHE,workers=4,delay=0)
+        self.assertEqual(len(pending),len(STOCKS)*2)
+        self.assertEqual(output['stocks'],ref['stocks'])
+        self.assertEqual(len(info['extended']),ref['source'].get('extended_metric_count',0))

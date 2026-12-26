@@ -117,6 +117,8 @@ def _benefit_profit(cache, code):
 def compute_company(rows, profit_by_date, asof, window):
     """Aggregate implemented cash dividends and dividend-quality metrics."""
     cash_year = defaultdict(float)
+    if not window or min(window) < START_YEAR:
+        raise ValueError(f'分红历史从 {START_YEAR} 年起，无法覆盖所需年度')
     last_year = window[-1]
     for row in rows:
         if row.get('ASSIGN_PROGRESS') != '实施分配':
