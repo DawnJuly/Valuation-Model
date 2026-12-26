@@ -2,15 +2,17 @@
 
 输入为 `行情股本与分红.json` 的 `dividend_history.companies[code]`，由
 `采集/代码/collect_dividend_history.py` 采集。因子做四件事：
-1. 要求最近五年每一年的支付率、五年平均支付率与五年累计支付率均在 0–1 之间；
+1. 要求最近五年年度支付率、五年平均支付率与五年累计支付率整体在 0–1 之间，
+   仅容忍一次单年小幅超限（超过 100% 但低于 103%）；
 2. 最近五年累计现金分红金额进入因子，并按当前总市值折算为五年累计股息率；
 3. 2015 年以来连续现金分红年数进入因子，连续不足 3 年不达标；
 4. 任一指标缺失或口径不完整，则该股红利质量待核，不进入研究池。
 
-任一年支付率超过 100% 或为负、平均/累计支付率不在 0–1 或连续分红不足 3 年，
-均记为“未达标”：因子仍保留连续性、累计现金回报得分，但不再直接挡在池外，
-而是在总分中按最严一档风险扣分（`risk_settings.dividend_penalty`）。
-只有待核公司不进入研究池。
+年度支付率允许一次小幅超限：五年内仅一年超过 100% 且低于 103%，不计为不达标；
+五年内出现两次及以上超过 100%、任一年达到 103% 或以上、任一年为负，均为年度
+支付率不达标。五年平均或累计支付率不在 0–1、连续分红不足 3 年同样不达标。
+未达标因子保留连续性、累计现金回报得分，但不再直接挡在池外，而是在总分中按
+最严一档风险扣分（`risk_settings.dividend_penalty`）。只有待核公司不进入研究池。
 
 支付率上限只能约束“分红不超过同期归母盈利”，不能单独证明没有举债分红；
 自由现金流覆盖和债务变化不进入本因子，读者应结合现金流与治理风险另行判断。
@@ -28,6 +30,8 @@ CASH_YIELD_SCORE_CAP = 0.15
 PAYOUT_WEIGHT = 50.0
 STREAK_WEIGHT = 25.0
 CASH_YIELD_WEIGHT = 25.0
+MINOR_OVER_LIMIT = 1.03
+MAX_MINOR_OVER_YEARS = 1
 
 
 def _number(value):
@@ -82,21 +86,29 @@ def assess(record, market):
     if missing or invalid:
         result['dividend_quality_note'] = '待核：' + '；'.join(missing + invalid)
         return result
-    payout_ok = (all(0 <= value <= 1 for value in annual_payout.values())
-                 and 0 <= payout_avg <= 1 and 0 <= payout_cum <= 1)
+    over = [(year, value) for year, value in annual_payout.items() if value > 1]
+    negative = [(year, value) for year, value in annual_payout.items() if value < 0]
+    severe_over = [(year, value) for year, value in over if value >= MINOR_OVER_LIMIT]
+    minor_over = [(year, value) for year, value in over if value < MINOR_OVER_LIMIT]
+    # 单年小幅超限（<103%）且五年仅一次可容忍；负支付率、达到 103% 或多次超过 100% 仍不达标。
+    annual_ok = not negative and not severe_over and len(over) <= MAX_MINOR_OVER_YEARS
+    payout_ok = annual_ok and 0 <= payout_avg <= 1 and 0 <= payout_cum <= 1
     streak_ok = streak >= MIN_STREAK
     ok = payout_ok and streak_ok
     score = (PAYOUT_WEIGHT if payout_ok else 0.0) \
         + STREAK_WEIGHT * min(streak, STREAK_SCORE_CAP) / STREAK_SCORE_CAP \
         + CASH_YIELD_WEIGHT * (min(max(cash_yield or 0.0, 0.0), CASH_YIELD_SCORE_CAP)
                                / CASH_YIELD_SCORE_CAP)
+    def _fmt(items):
+        return '、'.join(f'{year}年 {100 * value:.1f}%' for year, value in items)
+
     reasons = []
-    over = [f'{year}年 {100 * value:.1f}%' for year, value in annual_payout.items() if value > 1]
-    negative = [f'{year}年 {100 * value:.1f}%' for year, value in annual_payout.items() if value < 0]
-    if over:
-        reasons.append('年度支付率超过100%：' + '、'.join(over))
+    if len(over) >= 2:
+        reasons.append(f'五年内{len(over)}个年度支付率超过100%：' + _fmt(over))
+    elif severe_over:
+        reasons.append('年度支付率超过100%且达到103%：' + _fmt(severe_over))
     if negative:
-        reasons.append('年度支付率为负：' + '、'.join(negative))
+        reasons.append('年度支付率为负：' + _fmt(negative))
     if not 0 <= payout_avg <= 1:
         reasons.append('五年平均支付率 %.1f%% 不在0–1' % (100 * payout_avg))
     if not 0 <= payout_cum <= 1:
@@ -106,10 +118,15 @@ def assess(record, market):
     detail = ('五年平均支付率 %.1f%%、累计支付率 %.1f%%；连续现金分红 %d 年；'
               '五年累计现金分红 %.2f 亿元，占当前总市值 %.1f%%'
               % (100 * payout_avg, 100 * payout_cum, streak, dividend_5y, 100 * (cash_yield or 0)))
+    exempt_text = ('单年小幅超过100%（<103%）且仅1次，免于扣分：' + _fmt(minor_over)
+                   if minor_over and not negative and not severe_over and len(over) == 1 else '')
+    note = detail if ok else '未达标：' + '；'.join(reasons)
+    if exempt_text:
+        note += '；' + exempt_text
     result.update(
         dividend_quality_ok=bool(ok),
         dividend_quality_label='达标' if ok else '未达标',
-        dividend_quality_note=detail if ok else '未达标：' + '；'.join(reasons),
+        dividend_quality_note=note,
         factor13=score,
     )
     return result

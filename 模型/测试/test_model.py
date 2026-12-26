@@ -585,7 +585,7 @@ class ValuationGuardTest(unittest.TestCase):
         shenhua = next(s for s in rows if s['code'] == '601088.SH')
         self.assertAlmostEqual(shenhua['terminal_share_equity_lo'], .986059633276072, places=10)
         self.assertLess(shenhua['terminal_share_lo'], shenhua['terminal_share_equity_lo'])
-        self.assertEqual(sum(bool(s['selected']) for s in self.data['stocks']), 31)
+        self.assertEqual(sum(bool(s['selected']) for s in self.data['stocks']), 32)
 
     def test_equity_actions_dedup_lots_and_pending_dilution_is_watch_only(self):
         gov = json.loads((PACKAGE / '数据/公司治理风险核查.json').read_text(encoding='utf8'))
@@ -646,7 +646,7 @@ class DiagnosticModelsTest(unittest.TestCase):
         eligible = {x['code'] for x in self.diag['insurance_nbv'] if x['eligible_for_group_target']}
         self.assertEqual(eligible, {'601318.SH', '601628.SH', '601336.SH', '601601.SH'})
         self.assertIn('主排名保持各行业主法', self.diag['policy'])
-        self.assertEqual(sum(s['selected'] for s in self.stocks.values()), 31)
+        self.assertEqual(sum(s['selected'] for s in self.stocks.values()), 32)
         self.assertIn('P/EV', self.stocks['601318.SH']['val_note'])
 
     def test_reverse_dcf_single_levers_and_joint_boundary(self):
@@ -1110,7 +1110,7 @@ class PipelineContinuityTest(unittest.TestCase):
 
 
 class DividendQualityTest(unittest.TestCase):
-    """红利质量：五年支付率、连续分红、累计现金回报与最严档扣分。"""
+    """红利质量：五年支付率、连续分红、累计现金回报、单年小幅超限容忍与最严档扣分。"""
 
     @classmethod
     def setUpClass(cls):
@@ -1143,7 +1143,7 @@ class DividendQualityTest(unittest.TestCase):
         yutong = self.records['600066.SH']
         self.assertAlmostEqual(yutong['payout_avg'], 1.6701494628, places=8)
         self.assertGreater(yutong['payout_cum'], 1)
-        # 任一年超过 100% 即未达标：宇通、藏格、中国神华、东鹏饮料。
+        # 原始数据里支付率超过 100% 的有四家：宇通多次超限，藏格、中国神华、东鹏饮料各一年且低于 103%。
         breached = {code for code, record in self.records.items()
                     if any(value > 1 or value < 0 for value in record['payout'].values())}
         self.assertEqual(breached, {'600066.SH', '000408.SZ', '601088.SH', '605499.SH'})
@@ -1175,9 +1175,25 @@ class DividendQualityTest(unittest.TestCase):
         self.assertEqual(yutong['dividend_penalty'], 8.0)
         self.assertAlmostEqual(yutong['score'], 65.9666565427, places=8)
         self.assertGreaterEqual(yutong['score'], self.data['selection']['min_score'])
+        self.assertAlmostEqual(yutong['factor13'], 50.0, places=10)
+        for code in ('000408.SZ', '601088.SH', '605499.SH'):
+            stock = next(s for s in self.data['stocks'] if s['code'] == code)
+            self.assertEqual(stock['dividend_quality_label'], '达标', stock['name'])
+            self.assertTrue(stock['dividend_quality_ok'], stock['name'])
+            self.assertEqual(stock['dividend_penalty'], 0, stock['name'])
+            self.assertIn('免于扣分', stock['dividend_quality_note'], stock['name'])
+            self.assertAlmostEqual(
+                stock['factor13'],
+                50 + 25 * min(stock['dividend_streak'], 10) / 10
+                + 25 * min(stock['dividend_cash_yield_5y'], 0.15) / 0.15, places=8, msg=stock['name'])
+        selected = {s['code'] for s in self.data['stocks'] if s['selected']}
+        self.assertEqual(len(selected), 32)
+        self.assertIn('000408.SZ', selected)
+        self.assertNotIn('601088.SH', selected)
+        self.assertFalse(next(s for s in self.data['stocks'] if s['code'] == '601088.SH')['selected'])
         labels = [s['dividend_quality_label'] for s in self.data['stocks']]
         self.assertEqual({label: labels.count(label) for label in ('达标', '未达标', '待核')},
-                         {'达标': 46, '未达标': 4, '待核': 0})
+                         {'达标': 49, '未达标': 1, '待核': 0})
 
     def test_boundary_conditions_missing_and_annual_breach(self):
         good = {'payout_avg': .5, 'payout_cum': .5, 'streak': 10,
@@ -1187,18 +1203,43 @@ class DividendQualityTest(unittest.TestCase):
         self.assertTrue(result['dividend_quality_ok'])
         self.assertEqual(result['dividend_quality_label'], '达标')
         self.assertAlmostEqual(result['factor13'], 50 + 25 + 25 * .10 / .15)
-        # 任一年越界即未达标，即使五年平均和累计仍落在 0–1；未达标保留已得因子分。
+        # 五年内仅一年超过 100% 但低于 103%：容忍一次，支付率约束仍得 50 分并保留提示。
+        for year in range(2021, 2026):
+            mild = {**good, 'payout': {**good['payout'], str(year): 1.02}}
+            tolerated = dividend_quality.assess(mild, 100)
+            self.assertEqual(tolerated['dividend_quality_label'], '达标', year)
+            self.assertTrue(tolerated['dividend_quality_ok'], year)
+            self.assertAlmostEqual(tolerated['factor13'], result['factor13'], places=10)
+            self.assertIn('免于扣分', tolerated['dividend_quality_note'], year)
+            self.assertIn(f'{year}年 102.0%', tolerated['dividend_quality_note'], year)
+        # 单年达到 103% 是硬上限；单年 120% 同样未达标，失去支付率约束的 50 分。
+        at_limit = dividend_quality.assess(
+            {**good, 'payout': {**good['payout'], '2021': 1.03}}, 100)
+        self.assertEqual(at_limit['dividend_quality_label'], '未达标')
+        self.assertAlmostEqual(at_limit['factor13'], 25 + 25 * .10 / .15)
+        self.assertIn('达到103%', at_limit['dividend_quality_note'])
         for year in range(2021, 2026):
             breach = {**good, 'payout': {**good['payout'], str(year): 1.2}}
             bad = dividend_quality.assess(breach, 100)
             self.assertEqual(bad['dividend_quality_label'], '未达标', year)
             self.assertFalse(bad['dividend_quality_ok'])
-            self.assertIn('年度支付率超过100%', bad['dividend_quality_note'])
+            self.assertIn('达到103%', bad['dividend_quality_note'])
             self.assertIsNotNone(bad['factor13'])
-            # 任一年越界即失去支付率约束的 50 分，连续性 25 分与累计现金回报仍保留。
             self.assertAlmostEqual(bad['factor13'], 25 + 25 * .10 / .15)
             negative = {**good, 'payout': {**good['payout'], str(year): -.1}}
             self.assertEqual(dividend_quality.assess(negative, 100)['dividend_quality_label'], '未达标')
+        # 五年内两次超过 100%（即便都低于 103%）不达标；未达标保留连续性、累计现金回报得分。
+        two_mild = dividend_quality.assess(
+            {**good, 'payout': {**good['payout'], '2021': 1.01, '2024': 1.02}}, 100)
+        self.assertEqual(two_mild['dividend_quality_label'], '未达标')
+        self.assertFalse(two_mild['dividend_quality_ok'])
+        self.assertIn('五年内2个年度支付率超过100%', two_mild['dividend_quality_note'])
+        self.assertAlmostEqual(two_mild['factor13'], 25 + 25 * .10 / .15)
+        # 单年小幅超限被容忍，但平均/累计仍越界或连续分红不足时同样未达标。
+        mild = {**good, 'payout': {**good['payout'], '2021': 1.02}}
+        self.assertEqual(dividend_quality.assess({**mild, 'payout_avg': 1.01}, 100)['dividend_quality_label'], '未达标')
+        self.assertEqual(dividend_quality.assess({**mild, 'payout_cum': 1.01}, 100)['dividend_quality_label'], '未达标')
+        self.assertEqual(dividend_quality.assess({**mild, 'streak': 2}, 100)['dividend_quality_label'], '未达标')
         self.assertEqual(dividend_quality.assess({**good, 'payout_avg': 1.01}, 100)['dividend_quality_label'], '未达标')
         self.assertEqual(dividend_quality.assess({**good, 'payout_cum': 1.01}, 100)['dividend_quality_label'], '未达标')
         self.assertEqual(dividend_quality.assess({**good, 'payout_avg': -.01}, 100)['dividend_quality_label'], '未达标')

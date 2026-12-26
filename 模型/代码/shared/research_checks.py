@@ -149,7 +149,7 @@ def reports(data, emit, status):
         points = '|'.join(f'{s[k]:g}' for k in ('bond_penalty','reduction_penalty','equity_penalty','ordinary_penalty','disclosure_penalty','distress_penalty','conduct_penalty','buyback_bonus'))
         rows.append(f"|{s['name']} {s['code']}|{x['screened']}|{n}|{detail}|{points}|")
     rows.extend(['','## 最终得分与入选核对','',
-        '基础分加十年、A/H 和回购加分，再减总扣分。总扣分包含治理扣分、会计差错与盈利压力两者中的较高值，以及红利质量未达标的最严档扣分。按未舍入结果执行最低分和行业名额。','',
+        '基础分加十年、A/H 和回购加分，再减总扣分。总扣分包含治理扣分、会计差错与盈利压力两者中的较高值，以及红利质量未达标的最严档扣分（五年仅一次支付率超过100%但低于103%可容忍，不扣分）。按未舍入结果执行最低分和行业名额。','',
         '|公司|行业|行业名次|基础分|十年|A/H|回购|总扣分|最终得分|入选状态|','|---|---|---:|---:|---:|---:|---:|---:|---:|---|'])
     for s in sorted(stocks,key=lambda x:(x['sector'],x['rank'])):
         if s['selected']:
