@@ -149,11 +149,18 @@ def reports(data, emit, status):
         points = '|'.join(f'{s[k]:g}' for k in ('bond_penalty','reduction_penalty','equity_penalty','ordinary_penalty','disclosure_penalty','distress_penalty','conduct_penalty','buyback_bonus'))
         rows.append(f"|{s['name']} {s['code']}|{x['screened']}|{n}|{detail}|{points}|")
     rows.extend(['','## 最终得分与入选核对','',
-        '基础分加十年、A/H 和回购加分，再减总扣分。总扣分包含治理扣分和会计差错与盈利压力两者中的较高值。按未舍入结果执行最低分和行业名额。','',
+        '基础分加十年、A/H 和回购加分，再减总扣分。总扣分包含治理扣分、会计差错与盈利压力两者中的较高值，以及红利质量未达标的最严档扣分。按未舍入结果执行最低分和行业名额。','',
         '|公司|行业|行业名次|基础分|十年|A/H|回购|总扣分|最终得分|入选状态|','|---|---|---:|---:|---:|---:|---:|---:|---:|---|'])
     for s in sorted(stocks,key=lambda x:(x['sector'],x['rank'])):
-        reason = ('已入选' if s['selected'] else '估值待复核' if s.get('val_partial') or s['price_status']=='估值缺失'
-                  else '低于最低分' if s['score']<data['selection']['min_score'] else '超过行业名额')
+        if s['selected']:
+            reason = '已入选（红利扣分）' if s.get('dividend_quality_label') == '未达标' else '已入选'
+        elif s.get('val_partial') or s['price_status'] == '估值缺失':
+            reason = '估值待复核'
+        elif s.get('factor13') is None or s.get('dividend_quality_label') == '待核':
+            reason = '红利质量待核'
+        else:
+            suffix = '（红利扣分）' if s.get('dividend_quality_label') == '未达标' else ''
+            reason = ('低于最低分' if s['score'] < data['selection']['min_score'] else '超过行业名额') + suffix
         rows.append(f"|{s['name']}|{s['sector']}|{s['rank']}|{s['score_base']:.2f}|{s['bonus']:.2f}|{s['ah_bonus']:.2f}|{s['buyback_bonus']}|{s['penalty']:.2f}|{s['score']:.2f}|{reason}|")
     emit(Path('模型/研究/公司治理与财务风险核查.md'), rows)
     rows = ['# 市场分歧与经营情景','',

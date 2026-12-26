@@ -31,6 +31,7 @@ sys.path.insert(0, str(REPO / '采集/代码'))
 import audit
 import assemble_model
 import diagnostics
+import dividend_quality
 import generate_reports
 import industry_valuation
 import valuation_percentiles
@@ -60,7 +61,7 @@ class WorkbookLayoutTest(unittest.TestCase):
 
 
     def test_compact_visible_workbook_shape(self):
-        expected = ('投资优先级', '行业估值', '企业估值', '两地定价', '权重', '说明')
+        expected = ('投资优先级', '行业估值', '企业估值', '红利质量', '两地定价', '权重', '说明')
         self.assertEqual(tuple(self.book.sheetnames), expected)
         self.assertTrue(all(ws.sheet_state == 'visible' for ws in self.book.worksheets))
         for ws in self.book.worksheets:
@@ -78,7 +79,7 @@ class WorkbookLayoutTest(unittest.TestCase):
         finally:
             raw.close()
         expected_freeze = {
-            '投资优先级': 'C6', '行业估值': 'B6', '企业估值': 'C6',
+            '投资优先级': 'C6', '行业估值': 'B6', '企业估值': 'C6', '红利质量': 'C6',
             '两地定价': 'C6', '权重': 'B6', '说明': None,
         }
         for ws in self.book.worksheets:
@@ -91,12 +92,12 @@ class WorkbookLayoutTest(unittest.TestCase):
                     ws.auto_filter.ref,
                     f'A5:{get_column_letter(ws.max_column)}{ws.max_row}', ws.title,
                 )
-        for name in ('投资优先级', '行业估值', '企业估值', '两地定价', '权重'):
+        for name in ('投资优先级', '行业估值', '企业估值', '红利质量', '两地定价', '权重'):
             ws = self.book[name]
             for row in ws.iter_rows(min_row=5, values_only=True):
                 self.assertNotIn(None, row, (name, row))
                 self.assertNotIn('', row, (name, row))
-        for name in ('投资优先级', '行业估值', '企业估值', '两地定价'):
+        for name in ('投资优先级', '行业估值', '企业估值', '红利质量', '两地定价'):
             self.assertEqual([c.value for c in self.book[name][5]].count(None), 0, name)
 
     def test_key_result_sheets_and_notes(self):
@@ -109,6 +110,7 @@ class WorkbookLayoutTest(unittest.TestCase):
         self.assertEqual([c.value for c in valuation[5]][-1], '估值方法与说明')
         self.assertEqual(self.book['行业估值'].max_row - 5, 17)
         self.assertEqual(self.book['两地定价'].max_row - 5, 32)
+        self.assertEqual(self.book['红利质量'].max_row - 5, 50)
         self.assertIn('只列核心结果', self.book['说明']['A4'].value)
         all_text = '\n'.join(str(c.value) for ws in self.book.worksheets for row in ws.iter_rows()
                              for c in row if c.value)
@@ -393,14 +395,14 @@ class LeaderVerificationTest(unittest.TestCase):
         book = load_workbook(WORKBOOK, data_only=True, read_only=True)
         try:
             weights = book['权重']
-            rows = [(r[1], r[2]) for r in weights.iter_rows(min_row=6, max_row=19, max_col=3, values_only=True) if r[1]]
+            rows = [(r[1], r[2]) for r in weights.iter_rows(min_row=6, max_row=20, max_col=3, values_only=True) if r[1]]
             optional = [r for r in rows if r[0] == '扩展因子']
             self.assertEqual(len(optional), 1)
             self.assertEqual(optional[0][1], 0)
-            self.assertEqual(len(rows), 14, rows)
+            self.assertEqual(len(rows), 15, rows)
             self.assertEqual(sum(r[1] for r in rows), 100)
             self.assertEqual(sum(r[1] for r in rows if r[1] > 0), 100)
-            self.assertEqual(weights['C20'].value, 100)
+            self.assertEqual(weights['C21'].value, 100)
             valuation = book['企业估值']
             header = [c.value for c in valuation[5]]
             self.assertNotIn('扩展因子', header)
@@ -583,7 +585,7 @@ class ValuationGuardTest(unittest.TestCase):
         shenhua = next(s for s in rows if s['code'] == '601088.SH')
         self.assertAlmostEqual(shenhua['terminal_share_equity_lo'], .986059633276072, places=10)
         self.assertLess(shenhua['terminal_share_lo'], shenhua['terminal_share_equity_lo'])
-        self.assertEqual(sum(bool(s['selected']) for s in self.data['stocks']), 29)
+        self.assertEqual(sum(bool(s['selected']) for s in self.data['stocks']), 31)
 
     def test_equity_actions_dedup_lots_and_pending_dilution_is_watch_only(self):
         gov = json.loads((PACKAGE / '数据/公司治理风险核查.json').read_text(encoding='utf8'))
@@ -644,7 +646,7 @@ class DiagnosticModelsTest(unittest.TestCase):
         eligible = {x['code'] for x in self.diag['insurance_nbv'] if x['eligible_for_group_target']}
         self.assertEqual(eligible, {'601318.SH', '601628.SH', '601336.SH', '601601.SH'})
         self.assertIn('主排名保持各行业主法', self.diag['policy'])
-        self.assertEqual(sum(s['selected'] for s in self.stocks.values()), 29)
+        self.assertEqual(sum(s['selected'] for s in self.stocks.values()), 31)
         self.assertIn('P/EV', self.stocks['601318.SH']['val_note'])
 
     def test_reverse_dcf_single_levers_and_joint_boundary(self):
@@ -710,7 +712,7 @@ class DiagnosticModelsTest(unittest.TestCase):
         book = load_workbook(WORKBOOK, data_only=True, read_only=True)
         try:
             self.assertEqual(book.sheetnames, [
-                '投资优先级', '行业估值', '企业估值', '两地定价', '权重', '说明',
+                '投资优先级', '行业估值', '企业估值', '红利质量', '两地定价', '权重', '说明',
             ])
             for name in ('反向DCF', '银行DDM', '保险NBV', '高速逐路', '高速情景'):
                 self.assertNotIn(name, book.sheetnames)
@@ -755,7 +757,8 @@ class WorkbookHeaderTest(unittest.TestCase):
     def test_plain_workbook_has_key_headers_and_notes(self):
         book = load_workbook(WORKBOOK, data_only=True, read_only=True)
         try:
-            self.assertIn('低于2.5%按0分', book['权重']['D10'].value)
+            self.assertIn('低于2.5%不入选', book['权重']['D10'].value)
+            self.assertIn('红利质量', book['权重']['B19'].value)
             headers = [c.value for c in book['企业估值'][5]]
             self.assertEqual(headers[-1], '估值方法与说明')
             self.assertIn('PE TTM', headers)
@@ -914,12 +917,14 @@ class HistoricalValuationScoreTest(unittest.TestCase):
 
     def test_weights_and_factor_order(self):
         data = self.model
-        self.assertEqual(data['factor_ids'], list(range(13)))
+        self.assertEqual(data['factor_ids'], list(range(14)))
         weights = {row[0]: row[1] for row in data['factors']}
         self.assertEqual(weights['历史估值位置'], 6)
         self.assertEqual(weights['模型估值余量'], 10)
+        self.assertEqual(weights['分红收益'], 6)
+        self.assertEqual(weights['红利质量'], 2)
         self.assertEqual(sum(weights.values()), 100)
-        self.assertEqual(len(weights), 13)
+        self.assertEqual(len(weights), 14)
 
     def test_position_score_pe_pb_equal_weight_and_pb_only_fallback(self):
         score = valuation_percentiles.valuation_position
@@ -970,9 +975,9 @@ class HistoricalValuationScoreTest(unittest.TestCase):
     def test_weights_and_priority_sheet_match_model(self):
         book = load_workbook(WORKBOOK, data_only=True)
         try:
-            self.assertEqual(len(book.sheetnames), 6)
-            rows = [(r[1], r[2]) for r in book['权重'].iter_rows(min_row=6, max_row=19, max_col=3, values_only=True) if r[1]]
-            self.assertEqual(len(rows), 14)
+            self.assertEqual(len(book.sheetnames), 7)
+            rows = [(r[1], r[2]) for r in book['权重'].iter_rows(min_row=6, max_row=20, max_col=3, values_only=True) if r[1]]
+            self.assertEqual(len(rows), 15)
             self.assertIn(('长期资本回报', 12), rows)
             self.assertIn(('历史估值位置', 6), rows)
             self.assertIn(('模型估值余量', 10), rows)
@@ -989,19 +994,24 @@ class HistoricalValuationScoreTest(unittest.TestCase):
                 self.assertAlmostEqual(row[header.index('最终得分')], stock['score'], places=9)
                 self.assertAlmostEqual(row[header.index('基础分')], stock['score_base'], places=9)
                 if stock['selected']:
-                    reason = '已入选'
+                    reason = ('已入选（红利扣分）'
+                              if stock.get('dividend_penalty', 0) > 0 else '已入选')
                 elif stock.get('val_partial') or stock['price_status'] == '估值缺失':
                     reason = '估值待复核'
+                elif stock.get('factor13') is None:
+                    reason = '红利质量待核'
                 elif stock['score'] < self.model['selection']['min_score']:
-                    reason = '低于最低分'
+                    reason = '低于最低分' + ('（红利扣分）'
+                                             if stock.get('dividend_quality_label') == '未达标' else '')
                 else:
-                    reason = '超过行业名额'
+                    reason = '超过行业名额' + ('（红利扣分）'
+                                               if stock.get('dividend_quality_label') == '未达标' else '')
                 self.assertEqual(row[header.index('入选状态')], reason)
                 self.assertAlmostEqual(
                     row[header.index('中性价空间')],
                     stock['val_central_final'] / stock['price'] - 1, places=9,
                 )
-            self.assertEqual(book['权重']['C20'].value, 100)
+            self.assertEqual(book['权重']['C21'].value, 100)
         finally:
             book.close()
 
@@ -1097,6 +1107,138 @@ class PipelineContinuityTest(unittest.TestCase):
             replaced, '银行DDM交叉（仅诊断，不计分）：新结果。'), replaced)
         self.assertEqual(diagnostics.replace_company_note('', '纯诊断。'), '纯诊断。')
         self.assertEqual(diagnostics.replace_company_note('没有句号', '新诊断。'), '没有句号。新诊断。')
+
+
+class DividendQualityTest(unittest.TestCase):
+    """红利质量：五年支付率、连续分红、累计现金回报与最严档扣分。"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = load()
+        cls.source = json.loads(SOURCE.read_text(encoding='utf-8'))['dividend_history']
+        cls.records = cls.source['companies']
+
+    def test_source_invariants_and_five_year_metrics(self):
+        self.assertEqual(self.source['asof'], self.data['asof'])
+        self.assertEqual(self.source['window'], [2021, 2022, 2023, 2024, 2025])
+        self.assertEqual(self.source['schema'], 'dividend-quality-history/2')
+        self.assertEqual(len(self.records), 50)
+        for code, record in self.records.items():
+            annual = record['cash_dividend']
+            self.assertEqual(sorted(annual), ['2021', '2022', '2023', '2024', '2025'], code)
+            self.assertTrue(all(annual[year] >= 0 for year in annual), code)
+            self.assertTrue(all(record['parent_profit'][year] is not None for year in annual), code)
+            total_cash = sum(annual[year] for year in annual)
+            total_profit = sum(record['parent_profit'][year] for year in annual)
+            self.assertAlmostEqual(record['dividend_5y'], total_cash, places=6, msg=code)
+            self.assertAlmostEqual(record['payout_cum'], total_cash / total_profit, places=9, msg=code)
+            self.assertAlmostEqual(record['payout_avg'],
+                                   sum(annual[year] / record['parent_profit'][year]
+                                       for year in annual) / 5,
+                                   places=9, msg=code)
+            self.assertGreaterEqual(record['streak'], 3, code)
+        # 全样本只有宇通客车五年平均支付率超过 1，且平均和累计两种口径同时触发。
+        over = {code for code, record in self.records.items() if record['payout_avg'] > 1}
+        self.assertEqual(over, {'600066.SH'})
+        yutong = self.records['600066.SH']
+        self.assertAlmostEqual(yutong['payout_avg'], 1.6701494628, places=8)
+        self.assertGreater(yutong['payout_cum'], 1)
+        # 任一年超过 100% 即未达标：宇通、藏格、中国神华、东鹏饮料。
+        breached = {code for code, record in self.records.items()
+                    if any(value > 1 or value < 0 for value in record['payout'].values())}
+        self.assertEqual(breached, {'600066.SH', '000408.SZ', '601088.SH', '605499.SH'})
+
+    def test_all_fifty_stocks_reproduce_quality_score_and_penalty(self):
+        risk = self.data['risk_settings']['dividend_penalty']
+        self.assertEqual(risk, max(v for v in self.data['risk_settings'].values() if isinstance(v, (int, float))))
+        for stock in self.data['stocks']:
+            record = self.records[stock['code']]
+            expected = dividend_quality.assess(record, stock['market'])
+            for key in ('factor13', 'dividend_quality_ok', 'dividend_quality_label',
+                        'payout_avg', 'payout_cum', 'dividend_5y', 'dividend_streak',
+                        'dividend_cash_yield_5y'):
+                self.assertEqual(stock.get(key), expected[key], (stock['name'], key))
+            self.assertTrue(0 <= stock['factor13'] <= 100)
+            if stock['selected']:
+                self.assertIsNotNone(stock['factor13'])
+                self.assertNotEqual(stock['dividend_quality_label'], '待核')
+            if stock['dividend_quality_label'] == '未达标':
+                self.assertFalse(stock['dividend_quality_ok'])
+                self.assertEqual(stock['dividend_penalty'], risk, stock['name'])
+                self.assertGreaterEqual(stock['penalty'], risk, stock['name'])
+            else:
+                self.assertEqual(stock['dividend_penalty'], 0, stock['name'])
+        yutong = next(s for s in self.data['stocks'] if s['code'] == '600066.SH')
+        self.assertEqual(yutong['dividend_quality_label'], '未达标')
+        self.assertTrue(yutong['selected'])
+        self.assertFalse(yutong['dividend_quality_ok'])
+        self.assertEqual(yutong['dividend_penalty'], 8.0)
+        self.assertAlmostEqual(yutong['score'], 65.9666565427, places=8)
+        self.assertGreaterEqual(yutong['score'], self.data['selection']['min_score'])
+        labels = [s['dividend_quality_label'] for s in self.data['stocks']]
+        self.assertEqual({label: labels.count(label) for label in ('达标', '未达标', '待核')},
+                         {'达标': 46, '未达标': 4, '待核': 0})
+
+    def test_boundary_conditions_missing_and_annual_breach(self):
+        good = {'payout_avg': .5, 'payout_cum': .5, 'streak': 10,
+                'dividend_5y': 10.0, 'invalid_reasons': [],
+                'payout': {str(year): .5 for year in range(2021, 2026)}}
+        result = dividend_quality.assess(good, 100.0)
+        self.assertTrue(result['dividend_quality_ok'])
+        self.assertEqual(result['dividend_quality_label'], '达标')
+        self.assertAlmostEqual(result['factor13'], 50 + 25 + 25 * .10 / .15)
+        # 任一年越界即未达标，即使五年平均和累计仍落在 0–1；未达标保留已得因子分。
+        for year in range(2021, 2026):
+            breach = {**good, 'payout': {**good['payout'], str(year): 1.2}}
+            bad = dividend_quality.assess(breach, 100)
+            self.assertEqual(bad['dividend_quality_label'], '未达标', year)
+            self.assertFalse(bad['dividend_quality_ok'])
+            self.assertIn('年度支付率超过100%', bad['dividend_quality_note'])
+            self.assertIsNotNone(bad['factor13'])
+            # 任一年越界即失去支付率约束的 50 分，连续性 25 分与累计现金回报仍保留。
+            self.assertAlmostEqual(bad['factor13'], 25 + 25 * .10 / .15)
+            negative = {**good, 'payout': {**good['payout'], str(year): -.1}}
+            self.assertEqual(dividend_quality.assess(negative, 100)['dividend_quality_label'], '未达标')
+        self.assertEqual(dividend_quality.assess({**good, 'payout_avg': 1.01}, 100)['dividend_quality_label'], '未达标')
+        self.assertEqual(dividend_quality.assess({**good, 'payout_cum': 1.01}, 100)['dividend_quality_label'], '未达标')
+        self.assertEqual(dividend_quality.assess({**good, 'payout_avg': -.01}, 100)['dividend_quality_label'], '未达标')
+        self.assertEqual(dividend_quality.assess({**good, 'streak': 2}, 100)['dividend_quality_label'], '未达标')
+        self.assertEqual(dividend_quality.assess({**good, 'streak': 3}, 100)['dividend_quality_label'], '达标')
+        # 亏损年不派现：支付率记 0，不因利润为负而在支付率检查中误判；连续性按实际派现判断。
+        loss = dividend_quality.assess(
+            {**good, 'streak': 4, 'payout': {**good['payout'], '2021': 0.0}}, 100)
+        self.assertEqual(loss['dividend_quality_label'], '达标')
+        for missing_key, patch in (
+            ('payout_avg', {'payout_avg': None}),
+            ('payout_cum', {'payout_cum': None}),
+            ('annual', {'payout': {str(year): .5 for year in range(2021, 2025)}}),
+            ('invalid', {'invalid_reasons': ['2022年归母净利润缺失']}),
+        ):
+            missing = dividend_quality.assess({**good, **patch}, 100)
+            self.assertIsNone(missing['factor13'], missing_key)
+            self.assertEqual(missing['dividend_quality_label'], '待核', missing_key)
+            self.assertFalse(missing['dividend_quality_ok'])
+            self.assertIn('待核', missing['dividend_quality_note'], missing_key)
+
+    def test_selection_gate_blocks_pending_not_noncompliant(self):
+        from refresh_prices import model_ranks
+        probe = copy.deepcopy(self.data)
+        target = next(s for s in probe['stocks'] if s['selected'])
+        target['factor13'] = None
+        target['dividend_quality_label'] = '待核'
+        model_ranks(probe)
+        self.assertFalse(target['selected'])
+        self.assertTrue(all(s.get('factor13') is not None for s in probe['stocks'] if s['selected']))
+        self.assertTrue(all(s['dividend_quality_label'] != '待核'
+                            for s in probe['stocks'] if s['selected']))
+        # 未达标不再直接挡在池外，宇通按最严档扣分后仍可入选。
+        probe = copy.deepcopy(self.data)
+        yutong = next(s for s in probe['stocks'] if s['code'] == '600066.SH')
+        self.assertTrue(yutong['selected'])
+        yutong['factor13'] = None
+        yutong['dividend_quality_label'] = '待核'
+        model_ranks(probe)
+        self.assertFalse(yutong['selected'])
 
 
 if __name__ == '__main__':

@@ -245,7 +245,11 @@ def model_ranks(d):
         for rank, stock in enumerate(priced + unpriced, 1):
             stock['rank'] = rank
             qualification = stock['score']
-            stock['selected'] = (not valueless(stock) and rank <= quota
+            # 未达标按最严一档扣分后仍可参与排名；只有待核（factor13 缺失）
+            # 不进入研究池。
+            quality_available = (stock.get('factor13') is not None
+                                 and stock.get('dividend_quality_label') != '待核')
+            stock['selected'] = (not valueless(stock) and quality_available and rank <= quota
                                  and qualification >= d['selection']['min_score'])
     ordered = sorted(d['stocks'], key=order)
     for i, stock in enumerate(ordered, 1):
@@ -387,21 +391,28 @@ def update_prices_and_scores(d, eligibility_date):
        s['bonus']=risk['long_bonus']*(3 if positive==observed==10 else 2 if observed>=8 and positive/observed>=.9
                                      else 1 if observed>=8 and positive/observed>=.8 else 0)/3
        correction=risk['correction_penalty'] if s['correction'] else 0
+       dividend=risk.get('dividend_penalty',0) if s.get('dividend_quality_label')=='未达标' else 0
+       s['dividend_penalty']=float(dividend)
        governance_score(s,risk,d['asof'])
        if policy:
         width=policy['shock_saturation_width']
         scored=[max(0,min(1,(risk['earnings_cutoff']-row['drop'])/width))*row['age_weight'] for row in s['risk_history']]
         s['shock_penalty']=risk['earnings_penalty']*max(scored,default=0)
-        s['penalty']=max(correction,s['shock_penalty'])+s['conduct_penalty']
+        s['penalty']=max(correction,s['shock_penalty'])+s['conduct_penalty']+dividend
         note=('重大会计差错，取较重项' if correction and correction>=s['shock_penalty'] else
               '按降幅与时间计算盈利压力' if s['shock_penalty'] else '')
+        if dividend:
+         note=('红利质量未达标，按最严档扣分'+('；'+note if note else ''))
         if s.get('risk_event_note'):
          note+=('；' if note else '')+s['risk_event_note']
         s['risk_note']=note
        else:
-        s['penalty']=correction+s['conduct_penalty']
+        s['penalty']=correction+s['conduct_penalty']+dividend
         if s['worst_drop'] is not None and s['worst_drop']<=risk['earnings_cutoff']:
          s['penalty']+=risk['earnings_penalty']
+        if dividend:
+         s['risk_note']='红利质量未达标，按最严档扣分'+(
+             '；'+s['risk_event_note'] if s.get('risk_event_note') else '')
        s['score']=clip(base_score+s['bonus']+s['ah_bonus']+s['buyback_bonus']+s.get('leader_bonus',0.0)-s['penalty'])
       else:
        s['score']=clip(base_score+s['ah_bonus']+s.get('leader_bonus',0.0))

@@ -11,6 +11,7 @@
 | [ths_valuation_percentiles.py](ths_valuation_percentiles.py) | 逐公司请求同花顺F10官方估值走势接口，保存PE TTM与PB原始响应，校验日期、倍数和quantile后输出规范化分位快照 |
 | [validate_valuation_percentiles_em.py](validate_valuation_percentiles_em.py) | 读取东方财富PE TTM、PB的日度历史，在可得区间内独立计算分位；只供辅助核验，不产出模型主分位 |
 | [update_daily_market.py](update_daily_market.py) | 每交易日收盘更新：同花顺当日收盘为主（腾讯备选、东财/新浪核验）、腾讯日线补缺、分红与股本、同花顺官方估值走势与分位延伸，原子写回行情和官方分位快照 |
+| [collect_dividend_history.py](collect_dividend_history.py) | 采集最近五个完整年度的实施现金分红与同花顺归母净利润，计算逐年支付率、平均支付率、累计支付率、五年累计现金分红、连续分红年数与待核原因，按最严一档扣分所需字段写入行情快照的 `dividend_history`；保留原有行情、TTM 分红字段 |
 | [batch_workbooks.mjs](batch_workbooks.mjs) | 构建逐年同比、年内环比和行业比较工作簿；三张原始明细表保留全部字段，缺中文映射时以同花顺字段代码标识；在“数据核验”页说明同花顺金额主源、东方财富仅核验的口径 |
 | [batch_xlsx.py](batch_xlsx.py) | 工作簿发布、结构及链接处理辅助程序 |
 | [archive_readmes.py](archive_readmes.py) | 依据采集清单与本地归档内容生成根目录、行业目录、公司目录、年度目录、历史披露稿及财务核验目录说明 |

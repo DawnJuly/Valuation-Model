@@ -1,0 +1,255 @@
+"""采集最近五个完整年度的现金分红、支付率与连续分红记录。
+
+数据口径：
+1. 东方财富 `RPT_SHAREBONUS_DET` 仅保留「实施分配」的税前现金分红，按
+   `EX_DIVIDEND_DATE` 不晚于快照日筛选，并按 `REPORT_DATE` 所属年度归集；
+   年度现金分红 = 每 10 股税前现金红利 ÷ 10 × 实施分配总股本。
+2. 年度归母净利润来自已采集的同花顺财报缓存；支付率 = 年度现金分红 ÷
+   当年归母净利润。最近五年（当前为 2021–2025）支付率均值、五年累计
+   分红÷五年累计归母、连续分红年数（2015 年起）一并写入快照。
+3. 结果写入 `模型/数据/行情股本与分红.json` 的 `dividend_history` 键，
+   保留快照中原有行情、分红和股本字段。原始响应缓存在
+   `采集/数据/采集缓存/dividends/em_sharebonus.json.gz`，供离线复核。
+"""
+import argparse
+import gzip
+import json
+import sys
+from collections import defaultdict
+from datetime import date
+from pathlib import Path
+
+import requests
+
+ROOT = Path(__file__).resolve().parents[2]
+DATA = ROOT / '模型/数据'
+DEFAULT_MODEL = DATA / 'model.json'
+DEFAULT_SOURCE = DATA / '行情股本与分红.json'
+DEFAULT_CACHE = ROOT / '采集/数据/采集缓存/finance/ths'
+DEFAULT_RAW = ROOT / '采集/数据/采集缓存/dividends/em_sharebonus.json.gz'
+API = 'https://datacenter-web.eastmoney.com/api/data/v1/get'
+START_YEAR = 2015
+
+
+def _json(path):
+    return json.loads(Path(path).read_text(encoding='utf-8'))
+
+
+def _atomic(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(path.name + '.tmp')
+    temp.write_text(text, encoding='utf-8')
+    temp.replace(path)
+
+
+def fetch_rows(codes, asof):
+    """Fetch implemented cash dividend events since 2015 through ``asof``."""
+    rows = []
+    with requests.Session() as session:
+        session.trust_env = False
+        for offset in range(0, len(codes), 20):
+            batch = codes[offset:offset + 20]
+            quoted = ','.join('"' + code[:6] + '"' for code in batch)
+            query = (f"(SECURITY_CODE in ({quoted}))"
+                     f"(EX_DIVIDEND_DATE>='{START_YEAR}-01-01')(EX_DIVIDEND_DATE<='{asof}')")
+            page = 1
+            while True:
+                response = session.get(API, params={
+                    'reportName': 'RPT_SHAREBONUS_DET', 'columns': 'ALL', 'filter': query,
+                    'pageSize': 100, 'pageNumber': page,
+                    'sortColumns': 'EX_DIVIDEND_DATE', 'sortTypes': -1,
+                    'source': 'WEB', 'client': 'WEB',
+                }, timeout=30)
+                response.raise_for_status()
+                obj = response.json()
+                if obj.get('code') == 9201 and obj.get('result') is None:
+                    break
+                if not obj.get('success'):
+                    raise ValueError(f'分红查询未成功：{obj.get("message")}')
+                result = obj.get('result')
+                if not result:
+                    break
+                rows.extend(result.get('data') or [])
+                if page >= result['pages']:
+                    break
+                page += 1
+    return rows
+
+
+def _load_raw(path, codes, asof, refresh):
+    path = Path(path)
+    if path.exists() and not refresh:
+        payload = json.loads(gzip.open(path, 'rt', encoding='utf-8').read())
+        if payload.get('asof', '') < asof:
+            raise ValueError('分红原始缓存早于目标日，请加 --refresh 重新采集')
+        rows = payload.get('rows') or []
+    else:
+        rows = fetch_rows(codes, asof)
+        payload = {
+            'schema': 'eastmoney-sharebonus-raw/1',
+            'fetched_at': date.today().isoformat(),
+            'asof': asof,
+            'query': {'start': f'{START_YEAR}-01-01', 'end': asof, 'codes': sorted(codes)},
+            'source': API,
+            'report': 'RPT_SHAREBONUS_DET',
+            'rows': rows,
+        }
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with gzip.open(path, 'wt', encoding='utf-8') as handle:
+            json.dump(payload, handle, ensure_ascii=False, separators=(',', ':'))
+    # A later cache may contain rows after the requested as-of date.
+    return [row for row in rows if str(row.get('EX_DIVIDEND_DATE') or '')[:10] <= asof]
+
+
+def _benefit_profit(cache, code):
+    path = Path(cache) / f'{code}-benefit.json.gz'
+    if not path.exists():
+        raise FileNotFoundError(f'缺少归母净利润缓存：{path}')
+    rows = json.loads(gzip.open(path, 'rt', encoding='utf-8').read())
+    # 同花顺缓存中的归母净利润单位为元；本项目金额口径为亿元。
+    return {str(row.get('REPORT_DATE') or '')[:10]: (
+                float(row['THS_parent_holder_net_profit']) / 1e8
+                if row.get('THS_parent_holder_net_profit') is not None else None)
+            for row in rows}
+
+
+def compute_company(rows, profit_by_date, asof, window):
+    """Aggregate implemented cash dividends and dividend-quality metrics."""
+    cash_year = defaultdict(float)
+    last_year = window[-1]
+    for row in rows:
+        if row.get('ASSIGN_PROGRESS') != '实施分配':
+            continue
+        cash_per_ten = float(row.get('PRETAX_BONUS_RMB') or 0)
+        shares = float(row.get('TOTAL_SHARES') or 0)
+        ex_date = str(row.get('EX_DIVIDEND_DATE') or '')[:10]
+        report = str(row.get('REPORT_DATE') or '')[:10]
+        if cash_per_ten <= 0 or shares <= 0 or not ex_date or not report or ex_date > asof:
+            continue
+        year = int(report[:4])
+        if START_YEAR <= year <= last_year:
+            cash_year[year] += cash_per_ten / 10 * shares / 1e8
+    cash = {str(year): round(cash_year.get(year, 0.0), 6)
+            for year in range(START_YEAR, last_year + 1)}
+    years = [str(year) for year in window]
+    profits = {str(year): (float(profit_by_date.get(f'{year}-12-31'))
+                           if profit_by_date.get(f'{year}-12-31') is not None else None)
+               for year in window}
+    payout = {}
+    invalid = []
+    for year in window:
+        key = str(year)
+        p = profits[key]
+        if p is None:
+            payout[key] = None
+            invalid.append(f'{year}年归母净利润缺失')
+        elif p == 0:
+            payout[key] = None
+            invalid.append(f'{year}年归母净利润为零')
+        else:
+            # 亏损年度仍按实际现金分红÷归母净利润计算支付率；亏损年
+            # 派现会得到负支付率，直接参与“任一年在 0–1”的判断。
+            payout[key] = cash[key] / p
+    complete_payout = all(payout[key] is not None for key in years)
+    payout_avg = (sum(payout[key] for key in years) / len(years)
+                  if complete_payout else None)
+    total_cash = sum(cash[key] for key in years)
+    total_profit = (sum(profits[key] for key in years)
+                    if all(profits[key] is not None for key in years) else None)
+    payout_cum = (total_cash / total_profit
+                  if total_profit is not None and total_profit != 0 else None)
+    if payout_cum is None and total_profit == 0:
+        invalid.append('五年累计归母净利润为零')
+    streak = 0
+    for year in range(last_year, START_YEAR - 1, -1):
+        if cash[str(year)] > 0:
+            streak += 1
+        else:
+            break
+    return {
+        'cash_dividend': {key: cash[key] for key in years},
+        'parent_profit': {key: profits[key] for key in years},
+        'payout': {key: (round(payout[key], 10) if payout[key] is not None else None)
+                   for key in years},
+        'payout_avg': round(payout_avg, 10) if payout_avg is not None else None,
+        'payout_cum': round(payout_cum, 10) if payout_cum is not None else None,
+        'dividend_5y': round(total_cash, 6),
+        'streak': streak,
+        'dividend_years': [str(year) for year in range(START_YEAR, last_year + 1)
+                           if cash[str(year)] > 0],
+        'invalid_reasons': invalid,
+    }
+
+
+def collect(model, source, cache, raw, asof, refresh=False):
+    """Compute ``dividend_history`` payload for all model companies."""
+    asof = asof or source['asof']
+    if asof != source['asof']:
+        raise ValueError('分红历史基准日须与行情快照日期一致')
+    try:
+        normalized = date.fromisoformat(asof).isoformat()
+    except ValueError:
+        normalized = None
+    if normalized != asof:
+        raise ValueError('基准日须为 YYYY-MM-DD')
+    codes = [stock['code'] for stock in model['stocks']]
+    if len(codes) != len(set(codes)):
+        raise ValueError('模型证券代码重复')
+    raw_rows = _load_raw(raw, codes, asof, refresh)
+    latest_complete = date.fromisoformat(asof).year - 1
+    window = list(range(latest_complete - 4, latest_complete + 1))
+    rows_by = defaultdict(list)
+    for row in raw_rows:
+        rows_by[str(row.get('SECURITY_CODE') or '')].append(row)
+    companies = {}
+    for code in codes:
+        profit = _benefit_profit(cache, code)
+        companies[code] = compute_company(rows_by[code[:6]], profit, asof, window)
+    try:
+        raw_cache = str(Path(raw).resolve().relative_to(ROOT)).replace('\\', '/')
+    except ValueError:
+        raw_cache = str(Path(raw).resolve())
+    payload = {
+        'schema': 'dividend-quality-history/2',
+        'asof': asof,
+        'window': window,
+        'start_year': START_YEAR,
+        'source': ('东方财富 RPT_SHAREBONUS_DET（实施分配，按报告年度归集）；'
+                   '年度归母净利润采用同花顺财报缓存 THS_parent_holder_net_profit'),
+        'method': ('年度现金分红=每10股税前现金红利/10×实施分配总股本；年度支付率='
+                   '年度现金分红/当年归母净利润（亏损年度按负数计）；五年均值=各年支付率算术平均；'
+                   '五年累计支付率=五年累计现金分红/五年累计归母净利润；'
+                   '连续分红=2015年至最近完整年度每年均有实际除息现金分红'),
+        'source_api': API,
+        'raw_cache': raw_cache,
+        'companies': companies,
+    }
+    return payload
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--model', type=Path, default=DEFAULT_MODEL)
+    parser.add_argument('--source', type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument('--cache', type=Path, default=DEFAULT_CACHE)
+    parser.add_argument('--raw', type=Path, default=DEFAULT_RAW)
+    parser.add_argument('--asof', default=None)
+    parser.add_argument('--refresh', action='store_true', help='重新访问东方财富并覆盖原始缓存')
+    parser.add_argument('--dry-run', action='store_true')
+    args = parser.parse_args()
+    model = _json(args.model)
+    source = _json(args.source)
+    history = collect(model, source, args.cache, args.raw, args.asof, args.refresh)
+    if not args.dry_run:
+        source['dividend_history'] = history
+        _atomic(args.source, json.dumps(source, ensure_ascii=False, separators=(',', ':')))
+    complete = sum(row['payout_avg'] is not None and row['payout_cum'] is not None
+                   for row in history['companies'].values())
+    print(f"已处理 {len(history['companies'])} 家，五年支付率完整 {complete} 家，"
+          f"窗口 {history['window'][0]}–{history['window'][-1]}，"
+          f"写入 {args.source if not args.dry_run else 'dry-run 未写回'}")
+
+
+if __name__ == '__main__':
+    main()

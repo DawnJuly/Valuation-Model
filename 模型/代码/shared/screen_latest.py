@@ -158,8 +158,10 @@ def dividend_records(session, codes, start, end):
     return rows
 
 
-def evaluate(stock, market, events, asof):
+def evaluate(stock, market, events, asof, quality=None):
     code = stock['code']
+    from dividend_quality import assess as assess_dividend_quality
+    quality_metrics = assess_dividend_quality(quality, market['market'])
     financial = stock['sector'] in FINANCIALS
     book, cash, balance = (table_cache(CACHE, code, kind) for kind in ('benefit', 'cash', 'debt'))
     # Use the latest filed period present in both source statements.
@@ -213,6 +215,8 @@ def evaluate(stock, market, events, asof):
         pending.append('毛利率缺失')
     if per_share is None:
         pending.append('现金流缺失')
+    if quality_metrics['dividend_quality_label'] == '待核':
+        pending.append('红利质量待核')
     if 'quote_verified' in market and not market['quote_verified']:
         pending.append('收盘价辅助核验未通过')
     return dict(code=code,name=stock['name'],sector=stock['sector'],asof=asof,period=period,
@@ -224,7 +228,15 @@ def evaluate(stock, market, events, asof):
                 net_margin=ratio(profit,revenue),leverage=ratio(liabilities,assets),
                 pe=ratio(market['market'],yi(parent)),pb=ratio(market['market'],yi(equity_common)),
                 common_equity=yi(equity_common),pb_basis='普通股权益（归母权益扣除其他权益工具）',
-                ocf_per_share=per_share,reasons=reasons,pending=pending)
+                ocf_per_share=per_share,reasons=reasons,pending=pending,
+                dividend_5y=quality_metrics['dividend_5y'],
+                payout_avg=quality_metrics['payout_avg'],
+                payout_cum=quality_metrics['payout_cum'],
+                dividend_streak=quality_metrics['dividend_streak'],
+                dividend_cash_yield_5y=quality_metrics['dividend_cash_yield_5y'],
+                dividend_quality_ok=quality_metrics['dividend_quality_ok'],
+                dividend_quality_label=quality_metrics['dividend_quality_label'],
+                dividend_quality_note=quality_metrics['dividend_quality_note'])
 
 
 def main():
@@ -277,7 +289,9 @@ def main():
                    cash_per_ten=float(row.get('PRETAX_BONUS_RMB') or 0),shares_per_ten=float(row.get('BONUS_IT_RATIO') or 0))
             if not any(x['date']==e['date'] and x['cash_per_ten']==e['cash_per_ten'] for x in events[code]):
                 events[code].append(e)
-    results=[evaluate(s,current[s['code'][:6]],events[s['code']],args.date) for s in stocks]
+    quality_by_code=(source.get('dividend_history') or {}).get('companies') or {}
+    results=[evaluate(s,current[s['code'][:6]],events[s['code']],args.date,
+                      quality_by_code.get(s['code'])) for s in stocks]
     for row in results:
         row['quotes']=current[row['code'][:6]]
     args.output.parent.mkdir(parents=True,exist_ok=True)

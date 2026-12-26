@@ -3,7 +3,7 @@
 The workbook is a presentation layer: every value is a static result from the
 current snapshot.  Model logic, parameter changes and validation live in the
 Python modules next to this file; this module only lays out the key outputs in
-six visible sheets.
+seven visible sheets.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
 
-SHEETS = ('投资优先级', '行业估值', '企业估值', '两地定价', '权重', '说明')
+SHEETS = ('投资优先级', '行业估值', '企业估值', '红利质量', '两地定价', '权重', '说明')
 
 FONT = 'Microsoft YaHei'
 TITLE_FONT = Font(name=FONT, size=16, bold=True, color='1F3864')
@@ -34,9 +34,16 @@ LINE = Border(bottom=THIN)
 
 STATUS_STYLES = {
     '已入选': ('E2EFDA', '375623'),
+    '已入选（红利扣分）': ('FFF2CC', '7F6000'),
     '估值待复核': ('FFF2CC', '7F6000'),
+    '红利质量待核': ('FFF2CC', '7F6000'),
+    '达标': ('E2EFDA', '375623'),
+    '未达标': ('FCE4D6', 'C00000'),
+    '待核': ('FFF2CC', '7F6000'),
     '低于最低分': ('F2F2F2', '7F7F7F'),
     '超过行业名额': ('F2F2F2', '7F7F7F'),
+    '低于最低分（红利扣分）': ('FCE4D6', 'C00000'),
+    '超过行业名额（红利扣分）': ('FCE4D6', 'C00000'),
     '低于区间': ('E2EFDA', '375623'),
     '区间内': ('DDEBF7', '1F4E78'),
     '高于区间': ('FCE4D6', 'C65911'),
@@ -159,12 +166,15 @@ def _data_sheet(ws, title, meta, note, headers, rows, widths, formats=None,
 
 def _reason(stock, selection):
     if stock.get('selected'):
-        return '已入选'
+        return '已入选（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else '已入选'
     if stock.get('val_partial') or stock.get('price_status') == '估值缺失':
         return '估值待复核'
+    if stock.get('factor13') is None or stock.get('dividend_quality_label') == '待核':
+        return '红利质量待核'
+    penalty = '（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else ''
     if stock['score'] < selection['min_score']:
-        return '低于最低分'
-    return '超过行业名额'
+        return '低于最低分' + penalty
+    return '超过行业名额' + penalty
 
 
 def _add_priority(wb, data):
@@ -198,17 +208,19 @@ def _add_priority(wb, data):
             f"样本：{len(stocks)} 家公司 / {len(data['sectors'])} 个行业　|　"
             f"入选：{sum(1 for s in stocks if s.get('selected'))} 家"
         ),
-        '按全样本名次排序。最终得分 = 基础分 + 加分合计 − 风险扣分；入选还须同时满足最低分与行业名额。'
+        '按全样本名次排序。最终得分 = 基础分 + 加分合计 − 风险扣分；入选还须同时满足红利质量非待核、最低分与行业名额。'
         '“中性价空间”= 中性价 ÷ 收盘价 − 1，正数表示现价低于中性价，负数表示现价高于中性价。'
-        '绿色“已入选”为研究跟踪池，黄色为估值待复核，灰色为未入选；未入选公司保留原因。'
+        '红利质量未达标需扣最严一档8分，达标后仍可入选；待核不入选。绿色“已入选”为研究跟踪池，琥珀色为已入选但红利扣分，'
+        '浅红为红利质量未达标且未入选，黄色为估值待复核或红利质量待核，灰色为其他未入选；未入选公司保留原因。'
         '完整因子与加分明细见模型快照和「模型/说明」。',
         headers, rows,
-        [11, 13, 12, 13, 10, 10, 10, 10, 10, 14, 11, 11, 11, 13],
+        [11, 13, 12, 13, 10, 10, 10, 10, 10, 25, 11, 11, 11, 13],
         formats, row_height=19, align_cols=align,
         freeze='C6', autofilter=True,
     )
     _status_cf(ws, 'J', 6, last_row,
-               ('已入选', '估值待复核', '低于最低分', '超过行业名额'))
+               ('已入选', '已入选（红利扣分）', '估值待复核', '红利质量待核',
+                '低于最低分', '超过行业名额', '低于最低分（红利扣分）', '超过行业名额（红利扣分）'))
     _gap_cf(ws, 'M', 6, last_row)
 
 
@@ -344,6 +356,50 @@ def _add_cross_listing(wb, data):
     )
 
 
+def _add_dividend_quality(wb, data):
+    ws = wb.create_sheet('红利质量')
+    headers = (
+        '公司', '证券代码', '行业', '全样本名次', '五年累计现金分红 亿元',
+        '五年平均支付率', '五年累计支付率', '连续现金分红 年', '五年累计股息率',
+        '红利质量分', '红利质量状态', '入选状态', '红利质量说明',
+    )
+    rows = []
+    for stock in sorted(data['stocks'], key=lambda s: s['full_rank']):
+        def show(value):
+            return '—' if value is None else value
+
+        rows.append((
+            stock['name'], stock['code'], stock['sector'], stock['full_rank'],
+            show(stock.get('dividend_5y')), show(stock.get('payout_avg')),
+            show(stock.get('payout_cum')), show(stock.get('dividend_streak')),
+            show(stock.get('dividend_cash_yield_5y')), show(stock.get('factor13')),
+            stock.get('dividend_quality_label') or '待核',
+            '已入选' if stock.get('selected') else '未入选',
+            stock.get('dividend_quality_note') or '—',
+        ))
+    formats = [None, None, None, '0', '#,##0.00', '0.0%', '0.0%', '0',
+               '0.0%', '0.0', None, None, None]
+    align = {2: 'center', 4: 'center', 8: 'center', 10: 'right', 11: 'center', 12: 'center'}
+    align.update({i: 'right' for i in (5, 6, 7, 9)})
+    last_row = _data_sheet(
+        ws, '红利质量：五年支付率、连续分红与累计现金回报', (
+            f"样本：{len(data['stocks'])} 家　|　年度窗口：2021–2025　|　"
+            f"股价日期：{data['asof']}　|　分红只含已实施现金分红"
+        ),
+        '五年平均支付率 = 五个年度“现金分红÷归母净利润”的算术平均；五年累计支付率 = 五年累计现金分红 ÷ '
+        '五年累计归母净利润；连续现金分红 = 2015–2025 年每年均有现金分红。'
+        '任一年支付率超过100%或为负，或五年平均、累计支付率不在0–1，或连续分红不足3年，即未达标；'
+        '未达标不直接排除，按最严一档扣8分后仍可入选；待核不进入研究池。'
+        '因子分 = 支付率约束 50 分 + 连续性 25 分（满 10 年封顶）+ 五年累计股息率 25 分（满 15% 封顶）；'
+        '未达标仍保留因子得分，数据缺失不记 0 分。支付率上限只约束分红不超过盈利，不等同于自由现金流覆盖。',
+        headers, rows,
+        [13, 12, 13, 10, 14, 11, 11, 11, 11, 10, 11, 10, 68],
+        formats, wrap_cols={13}, row_height=22, align_cols=align,
+        freeze='C6', autofilter=True,
+    )
+    _status_cf(ws, 'K', 6, last_row, ('达标', '未达标', '待核'))
+
+
 def _add_weights(wb, data):
     ws = wb.create_sheet('权重')
     headers = ('类别', '项目', '权重 / 参数', '说明')
@@ -369,6 +425,10 @@ def _add_weights(wb, data):
     ):
         rows.append(('选股规则', label, selection[key], desc))
         formats.append(fmt)
+    rows.append(('选股规则', '红利质量门槛', '未达标可扣分入选；待核不入选',
+                 '2021–2025年任一年支付率超过100%或为负，或五年平均、累计支付率不在0–1，或连续分红不足3年，即未达标；'
+                 '不直接排除，按最严一档扣8分后仍可入选。数据缺失或口径不完整为待核，不进入研究池。'))
+    formats.append(None)
     risk = data['risk_settings']
     rows.extend((
         ('加分规则', '十年加分上限', risk['long_bonus'],
@@ -383,6 +443,7 @@ def _add_weights(wb, data):
     for label, key, fmt, desc in (
         ('盈利骤降最高扣分', 'earnings_penalty', '0.0', '最新滚动期及最近年报的扣非同比降幅触发；取最严重档。'),
         ('重大会计更正扣分', 'correction_penalty', '0.0', '以已核实会计更正公告认定；与盈利骤降取较重项。'),
+        ('红利质量未达标扣分', 'dividend_penalty', '0.0', '五年任一年支付率超过100%或为负、平均或累计支付率越界、连续分红不足3年，按最严一档扣分；待核不入选。'),
         ('盈利骤降起扣线', 'earnings_cutoff', '0%', '超过起扣线的降幅每增加一单位扣分；与最高扣分联动。'),
         ('发债扣分上限', 'bond_penalty', '0.0', '按发债规模分档；与高位减持、普通股权事项合计封顶。'),
         ('高位减持扣分上限', 'reduction_penalty', '0.0', '按核实的高位成交占股本比例分档，按参数比例缩放。'),
@@ -440,7 +501,7 @@ def _snapshot_summary(data):
                        if _space(stock['price'], stock['val_central_final']) != '—'
                        and _space(stock['price'], stock['val_central_final']) > 0)
     text = (
-        f"{len(stocks)} 家样本中 {len(picked)} 家入选研究池（同时受最低分与行业名额约束）。"
+        f"{len(stocks)} 家样本中 {len(picked)} 家入选研究池（同时受红利质量、最低分与行业名额约束）。"
         f"按三档区间，入选公司中 {status['低于区间']} 家低于压力价、"
         f"{status['区间内']} 家位于区间内、{status['高于区间']} 家高于修复价"
         + (f"、{missing} 家估值缺失" if missing else '') + "。"
@@ -485,16 +546,26 @@ def _add_readme(wb, data):
             ('投资优先级', f"{len(data['stocks'])} 家样本的最终得分、基础分、加分合计、风险扣分、行业名次、入选状态、收盘价、中性价、中性价空间和估值状态。"),
             ('行业估值', f"{len(data['sectors'])} 个行业的估值方法、要求回报与增长区间、压力/修复调整、核心驱动、跟踪变量和权威方法来源。"),
             ('企业估值', '每家公司收盘价、压力价、中性价、修复价、区间中值空间、中性价空间、估值状态、PE TTM、PE TTM 十年分位、PB、PB 十年分位、ROE TTM、销售毛利率 TTM、股息率 TTM、总市值及完整估值说明。'),
+            ('红利质量', '每家公司五年累计现金分红、五年平均支付率、五年累计支付率、连续现金分红年数、五年累计股息率、红利质量分、达标状态和说明。'),
             ('两地定价', f"{len(data.get('cross_listing', []))} 对 A+H 公司同日价格、港元折算、A股相对H股折溢价、A股中性价、近三年历史分位、估值提示和 A/H 加分。"),
-            ('权重', '13 个评分因子及权重、扩容预留的扩展因子、行业名额规则、加分规则（十年、回购注销、A/H、真龙头）和风险扣分参数。'),
+            ('权重', f"{len(data['factors'])} 个评分因子及权重、扩容预留的扩展因子、行业名额规则、加分规则（十年、回购注销、A/H、真龙头）和风险扣分参数。"),
             ('说明', '本页。'),
         ]),
         ('计分与入选', '', [
             ('最终得分', '有效因子加权基础分 + 加分合计 − 风险扣分，限定在 0–100。缺失因子按剩余有效权重归一，不记 0 分。'),
             ('加分合计', '十年加分 + A/H 相对价值加分 + 真龙头加分 + 回购注销加分。'),
-            ('最低分与名额', '入选须同时满足：非“估值待复核”；最终得分不低于 60；在本行业名额内。'),
+            ('最低分与名额', '入选须同时满足：非“估值待复核”；红利质量非待核（未达标可扣分后参与）；最终得分不低于 60；在本行业名额内。'),
             ('行业名额', '关注公司不超过 6 家时最多 3 家；超过 6 家时按 50% 向上取整，并统一不超过 5 家。同分按证券代码升序。'),
-            ('退出情形', '未达到最低分、超过行业名额或估值待复核的公司留在全样本表内，并标明原因。'),
+            ('退出情形', '红利质量待核、未达到最低分、超过行业名额或估值待复核的公司留在全样本表内，并标明原因；红利质量未达标但排名达标的保留入选并标“已入选（红利扣分）”。'),
+        ]),
+        ('红利质量', '', [
+            ('五年平均支付率', '2021–2025 年各年现金分红 ÷ 当年归母净利润，再取五年算术平均。任一年归母净利润为零或数据缺失标为待核；须在 0–1 之间。'),
+            ('五年累计支付率', '2021–2025 年累计现金分红 ÷ 同期累计归母净利润；须在 0–1 之间。与平均值并列检查，避免单年大额分红被五年平均摊薄。'),
+            ('五年累计分红', '仅含报告年度 2021–2025 且除息日不晚于数据日期的已实施现金分红，单位亿元；送转、回购、未实施预案不计入。'),
+            ('连续分红', '2015–2025 年每年均有现金分红才算连续一年；断档后从最近连续年度重新起算。最近连续年数不足 3 年不达标。'),
+            ('红利质量分', '支付率约束 50 分（五年各年及平均、累计支付率均在0–1得50，否则得0）+ 连续性 25 分（连续 10 年封顶）+ 五年累计股息率 25 分（15% 封顶）。权重 2%。未达标仍保留已得因子分。'),
+            ('扣分与准入', '未达标不直接排除，按最严一档扣8分后仍参与最低分和行业名额排序；待核不进入研究池、不占用行业名额。'),
+            ('边界', '支付率上限只说明分红没有超过同期归母盈利，不能单独证明不存在举债分红；自由现金流覆盖、有息负债变化与分红可持续性仍需结合现金流和负债表判断。'),
         ]),
         ('三档估值与 A/H', '', [
             ('三档价', '压力价、中性价、修复价是不同情景下的每股股权价值，不是目标价。各方法的折现率、增长率、利润率或估值倍数假设见「企业估值」说明列。'),
@@ -509,7 +580,7 @@ def _add_readme(wb, data):
             ('销售毛利率', 'TTM 销售毛利率 = 1 − TTM 营业成本 ÷ TTM 营业收入；银行、保险、证券不适用，显示“—”。'),
             ('币种与单位', '除港股价格标为港元外，金额均为人民币；总市值单位为亿元。'),
             ('阅读顺序', '先看「投资优先级」的入选状态和最终得分，再看「企业估值」的中性价空间与区间位置，随后用「行业估值」「权重」「两地定价」核对假设与依据。'),
-            ('颜色与筛选', '绿色=已入选（优先级）或低于区间（估值）；黄色=估值待复核；蓝色=区间内；橙色=高于区间。结果表已冻结表头与关键列，并在第 5 行启用表头筛选；筛选默认显示全部记录，不隐藏行列。'),
+            ('颜色与筛选', '绿色=已入选（优先级）或低于区间（估值）；琥珀色=已入选但红利扣分；黄色=估值待复核或红利质量待核；浅红=红利质量未达标且未入选（优先级）或未达标（红利质量）；蓝色=区间内；橙色=高于区间。结果表已冻结表头与关键列，并在第 5 行启用表头筛选；筛选默认显示全部记录，不隐藏行列。'),
             ('静态快照', '本工作簿不含公式，也不随原始数据自动刷新。更新数据、参数或专用假设后，请按模型说明重建，不要手工修改结果区。'),
             ('专题复核', '反向 DCF、银行 DDM、保险 NBV、宁沪高速逐路收费和高速情景区间不另设工作表，完整推导见「模型/研究」。'),
         ]),
@@ -535,7 +606,7 @@ def _add_readme(wb, data):
 
 
 def build(data, output):
-    """Write the six-sheet workbook to *output* and return the path."""
+    """Write the seven-sheet workbook to *output* and return the path."""
     from pathlib import Path
 
     output = Path(output)
@@ -544,6 +615,7 @@ def build(data, output):
     _add_priority(wb, data)
     _add_industries(wb, data)
     _add_valuations(wb, data)
+    _add_dividend_quality(wb, data)
     _add_cross_listing(wb, data)
     _add_weights(wb, data)
     _add_readme(wb, data)

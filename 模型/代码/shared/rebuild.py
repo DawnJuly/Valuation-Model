@@ -47,12 +47,15 @@ def heading(sheet):
 
 def _reason(stock, selection):
     if stock.get('selected'):
-        return '已入选'
+        return '已入选（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else '已入选'
     if stock.get('val_partial') or stock.get('price_status') == '估值缺失':
         return '估值待复核'
+    if stock.get('factor13') is None or stock.get('dividend_quality_label') == '待核':
+        return '红利质量待核'
+    penalty = '（红利扣分）' if stock.get('dividend_quality_label') == '未达标' else ''
     if stock['score'] < selection['min_score']:
-        return '低于最低分'
-    return '超过行业名额'
+        return '低于最低分' + penalty
+    return '超过行业名额' + penalty
 
 
 def _space(price, value):
@@ -159,6 +162,38 @@ def verify_snapshot(book, snapshot):
         assert valuation.cell(row, valuation_columns['估值状态']).value == stock['price_status']
         assert valuation.cell(row, valuation_columns['估值方法与说明']).value == (stock.get('val_note') or '—')
 
+    # 红利质量：五年支付率、连续分红、累计现金回报与状态逐一核对。
+    quality = book['红利质量']
+    quality_columns = heading(quality)
+    assert quality.max_row == len(stocks) + 5, quality.max_row
+    for row, stock in enumerate(sorted(stocks, key=lambda s: s['full_rank']), 6):
+        assert quality.cell(row, quality_columns['证券代码']).value == stock['code']
+        for label, key, tol in (
+            ('五年累计现金分红 亿元', 'dividend_5y', 1e-7),
+            ('五年平均支付率', 'payout_avg', 1e-7),
+            ('五年累计支付率', 'payout_cum', 1e-7),
+            ('连续现金分红 年', 'dividend_streak', 0),
+            ('五年累计股息率', 'dividend_cash_yield_5y', 1e-7),
+            ('红利质量分', 'factor13', 1e-7),
+        ):
+            expected = stock.get(key)
+            actual = quality.cell(row, quality_columns[label]).value
+            if expected is None:
+                assert actual == '—', (stock['code'], label, actual)
+            else:
+                assert math.isclose(actual, expected, abs_tol=tol), (stock['code'], label, actual, expected)
+        assert quality.cell(row, quality_columns['红利质量状态']).value == (stock.get('dividend_quality_label') or '待核')
+        assert quality.cell(row, quality_columns['入选状态']).value == ('已入选' if stock.get('selected') else '未入选')
+        assert quality.cell(row, quality_columns['红利质量说明']).value == (stock.get('dividend_quality_note') or '—')
+        if stock.get('selected'):
+            assert stock.get('dividend_quality_label') in ('达标', '未达标'), stock['code']
+        risk = snapshot.get('risk_settings') or {}
+        if stock.get('dividend_quality_label') == '未达标':
+            assert math.isclose(stock.get('dividend_penalty', 0), risk.get('dividend_penalty', 0),
+                                abs_tol=1e-9), stock['code']
+        else:
+            assert not stock.get('dividend_penalty'), stock['code']
+
     # 两地定价：逐一核对同日价格、折算、分位、档位和加分。
     cross = snapshot.get('cross_listing') or []
     prices = book['两地定价']
@@ -182,6 +217,7 @@ def verify_snapshot(book, snapshot):
         assert math.isclose(labels[factor[0]], factor[1], abs_tol=1e-9), factor[0]
     assert labels['扩展因子'] == 0
     assert labels['合计'] == sum(f[1] for f in snapshot['factors'])
+    assert labels['红利质量门槛'] == '未达标可扣分入选；待核不入选'
     names = {
         'ratio': '大组入选比例', 'cap': '单行业最多入选',
         'small_threshold': '小组公司数门槛', 'small_limit': '小组入选名额',
@@ -194,6 +230,7 @@ def verify_snapshot(book, snapshot):
         'correction_penalty': '重大会计更正扣分', 'earnings_cutoff': '盈利骤降起扣线',
         'bond_penalty': '发债扣分上限', 'reduction_penalty': '高位减持扣分上限',
         'disclosure_penalty': '披露数据更正扣分上限',
+        'dividend_penalty': '红利质量未达标扣分',
     }
     for key, label in risk_labels.items():
         assert math.isclose(labels[label], snapshot['risk_settings'][key], abs_tol=1e-9), label

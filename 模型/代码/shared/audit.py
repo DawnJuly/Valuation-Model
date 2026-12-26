@@ -176,6 +176,15 @@ def audit(data,cache):
         assert valuation_position(s) == (s.get('factor5'), s.get('factor5_basis')), s['code']
         assert s['eligibility_score']==s['score']
         assert not s['selected'] or s['score']>=data['selection']['min_score']
+        dividend_penalty=(data.get('risk_settings') or {}).get('dividend_penalty', 0)
+        assert not s['selected'] or (s.get('factor13') is not None
+                                     and s.get('dividend_quality_label') != '待核'), s['code']
+        if s.get('dividend_quality_label')=='未达标':
+            assert math.isclose(s.get('dividend_penalty', 0), dividend_penalty, abs_tol=1e-9), s['code']
+            assert s['penalty'] >= dividend_penalty - 1e-9, s['code']
+        else:
+            assert not s.get('dividend_penalty'), s['code']
+        assert s.get('factor13') is None or 0<=s['factor13']<=100, s['code']
         dist=data['dividends_ths'][s['code']]
         if dist is not None:
             per_share=sum(event['cash_per_ten']*.1/math.prod(1+split['shares_per_ten']*.1 for split in dist

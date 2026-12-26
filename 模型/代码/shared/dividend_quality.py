@@ -1,0 +1,121 @@
+"""红利质量：五年支付率、连续分红与五年累计现金回报。
+
+输入为 `行情股本与分红.json` 的 `dividend_history.companies[code]`，由
+`采集/代码/collect_dividend_history.py` 采集。因子做四件事：
+1. 要求最近五年每一年的支付率、五年平均支付率与五年累计支付率均在 0–1 之间；
+2. 最近五年累计现金分红金额进入因子，并按当前总市值折算为五年累计股息率；
+3. 2015 年以来连续现金分红年数进入因子，连续不足 3 年不达标；
+4. 任一指标缺失或口径不完整，则该股红利质量待核，不进入研究池。
+
+任一年支付率超过 100% 或为负、平均/累计支付率不在 0–1 或连续分红不足 3 年，
+均记为“未达标”：因子仍保留连续性、累计现金回报得分，但不再直接挡在池外，
+而是在总分中按最严一档风险扣分（`risk_settings.dividend_penalty`）。
+只有待核公司不进入研究池。
+
+支付率上限只能约束“分红不超过同期归母盈利”，不能单独证明没有举债分红；
+自由现金流覆盖和债务变化不进入本因子，读者应结合现金流与治理风险另行判断。
+"""
+
+from __future__ import annotations
+
+from math import isfinite
+
+
+WINDOW = (2021, 2022, 2023, 2024, 2025)
+MIN_STREAK = 3
+STREAK_SCORE_CAP = 10
+CASH_YIELD_SCORE_CAP = 0.15
+PAYOUT_WEIGHT = 50.0
+STREAK_WEIGHT = 25.0
+CASH_YIELD_WEIGHT = 25.0
+
+
+def _number(value):
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value) else None
+
+
+def assess(record, market):
+    """Return factor13, quality status and latest-five-year dividend diagnostics."""
+    result = {
+        'dividend_5y': None,
+        'payout_avg': None,
+        'payout_cum': None,
+        'dividend_streak': None,
+        'dividend_cash_yield_5y': None,
+        'dividend_quality_ok': False,
+        'dividend_quality_label': '待核',
+        'dividend_quality_note': '未取得近五年分红与归母净利润数据',
+        'factor13': None,
+    }
+    if not isinstance(record, dict):
+        return result
+    payout_avg = _number(record.get('payout_avg'))
+    payout_cum = _number(record.get('payout_cum'))
+    dividend_5y = _number(record.get('dividend_5y'))
+    streak = _number(record.get('streak'))
+    streak = int(streak) if streak is not None and streak >= 0 else None
+    cap = _number(market)
+    cash_yield = dividend_5y / cap if dividend_5y is not None and cap is not None and cap > 0 else None
+    result.update(dividend_5y=dividend_5y, payout_avg=payout_avg, payout_cum=payout_cum,
+                  dividend_streak=streak, dividend_cash_yield_5y=cash_yield)
+    invalid = [str(item) for item in record.get('invalid_reasons') or []]
+    missing = []
+    if payout_avg is None:
+        missing.append('五年平均支付率缺失')
+    if payout_cum is None:
+        missing.append('五年累计支付率缺失')
+    if streak is None:
+        missing.append('连续分红年数缺失')
+    if dividend_5y is None:
+        missing.append('五年累计分红金额缺失')
+    annual_payout = {}
+    payout_detail = record.get('payout')
+    if not isinstance(payout_detail, dict):
+        missing.append('年度支付率明细缺失')
+    else:
+        for year in WINDOW:
+            value = _number(payout_detail.get(str(year)))
+            if value is None:
+                missing.append(f'{year}年支付率缺失')
+            else:
+                annual_payout[str(year)] = value
+    if missing or invalid:
+        result['dividend_quality_note'] = '待核：' + '；'.join(missing + invalid)
+        return result
+    payout_ok = (all(0 <= value <= 1 for value in annual_payout.values())
+                 and 0 <= payout_avg <= 1 and 0 <= payout_cum <= 1)
+    streak_ok = streak >= MIN_STREAK
+    ok = payout_ok and streak_ok
+    score = (PAYOUT_WEIGHT if payout_ok else 0.0) \
+        + STREAK_WEIGHT * min(streak, STREAK_SCORE_CAP) / STREAK_SCORE_CAP \
+        + CASH_YIELD_WEIGHT * (min(max(cash_yield or 0.0, 0.0), CASH_YIELD_SCORE_CAP)
+                               / CASH_YIELD_SCORE_CAP)
+    reasons = []
+    over = [f'{year}年 {100 * value:.1f}%' for year, value in annual_payout.items() if value > 1]
+    negative = [f'{year}年 {100 * value:.1f}%' for year, value in annual_payout.items() if value < 0]
+    if over:
+        reasons.append('年度支付率超过100%：' + '、'.join(over))
+    if negative:
+        reasons.append('年度支付率为负：' + '、'.join(negative))
+    if not 0 <= payout_avg <= 1:
+        reasons.append('五年平均支付率 %.1f%% 不在0–1' % (100 * payout_avg))
+    if not 0 <= payout_cum <= 1:
+        reasons.append('五年累计支付率 %.1f%% 不在0–1' % (100 * payout_cum))
+    if not streak_ok:
+        reasons.append('连续现金分红不足 %d 年（当前 %d 年）' % (MIN_STREAK, streak))
+    detail = ('五年平均支付率 %.1f%%、累计支付率 %.1f%%；连续现金分红 %d 年；'
+              '五年累计现金分红 %.2f 亿元，占当前总市值 %.1f%%'
+              % (100 * payout_avg, 100 * payout_cum, streak, dividend_5y, 100 * (cash_yield or 0)))
+    result.update(
+        dividend_quality_ok=bool(ok),
+        dividend_quality_label='达标' if ok else '未达标',
+        dividend_quality_note=detail if ok else '未达标：' + '；'.join(reasons),
+        factor13=score,
+    )
+    return result
+
+
+def attach(stock, record):
+    """Attach dividend-quality fields to a stock before ranking."""
+    stock.update(assess(record, stock.get('market')))
+    return stock

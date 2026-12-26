@@ -27,7 +27,7 @@
 1. **输入与数据**：`screen_latest.py` 更新筛选指标和行情核验；`cross_listing.py` 更新 A/H 同日比较；`assemble_model.py` 从财报缓存、公告、研究参数组装快照；`history.py`、`refresh_prices.py` 负责财报历史、行情与评分；`update_daily_market.py` 在 `采集/代码` 中负责每日收盘行情与官方分位延伸。
 2. **估值**：`registry.py` 选择行业类，`industry_valuation.py` 生成行业方法与三情景；`forecast.py`、`valuation_engines.py`、`relative_valuation.py`、`segment_fcff.py` 是共用预测与估值引擎。
 3. **诊断**：`diagnostics.py` 计算反向 DCF、银行 DDM、保险 NBV 交叉；`highway_valuation.py` 做宁沪高速逐路收费诊断。这些结果写入快照和「企业估值」的“估值方法与说明”，不再单独占工作表，也不回写主估值。
-4. **发布**：`generate_reports.py` 生成研究 Markdown；`build_workbook.py` 生成六表 Excel；`rebuild.py` 是统一入口，读取 `模型/数据/model.json`，重算行情驱动的因子、风险扣分与三情景，生成报告、工作簿并校验一致性。
+4. **发布**：`generate_reports.py` 生成研究 Markdown；`build_workbook.py` 生成七表 Excel；`rebuild.py` 是统一入口，读取 `模型/数据/model.json`，重算行情驱动的因子、风险扣分与三情景，生成报告、工作簿并校验一致性。评分链路共 14 个因子，其中 `dividend_quality.py` 用近五个完整年度的逐年、平均与累计支付率、连续分红和五年累计现金回报计算红利质量；未达标按最严一档在总分扣 8 分、仍可入选，待核不入选。年度分红历史由 `采集/代码/collect_dividend_history.py` 单独采集，不随每日行情脚本自动重算。
 
 ## 日常重建
 
@@ -54,4 +54,4 @@ python -B -m unittest discover -s "模型/测试" -v
 
 滚动更新行情时不要走 `assemble_model.py`，而按[模型说明第 4.0 节](../说明/模型说明.md#40-每交易日收盘更新)顺序运行 `update_daily_market.py`、`validate_valuation_percentiles_em.py`、`refresh_prices.py`、`cross_listing.py --fetch`、`industry_valuation.py`、`audit.py` 和 `rebuild.py`；`model.priced.json` 只是带当日 asof 的中间稿，完成后删除。
 
-Excel 用 `openpyxl` 直接写静态结果，不需要 Node.js；Python 依赖见根目录 `requirements.txt`。工作簿只保留六张可见工作表：`投资优先级`、`行业估值`、`企业估值`、`两地定价`、`权重`、`说明`。修改生成逻辑时同步运行测试；数值与排名依赖快照基准日和参数，口径变化时先查[数据说明](../数据/README.md)与[模型说明](../说明/模型说明.md)。
+Excel 用 `openpyxl` 直接写静态结果，不需要 Node.js；Python 依赖见根目录 `requirements.txt`。工作簿只保留七张可见工作表：`投资优先级`、`行业估值`、`企业估值`、`红利质量`、`两地定价`、`权重`、`说明`。修改生成逻辑时同步运行测试；数值与排名依赖快照基准日和参数，口径变化时先查[数据说明](../数据/README.md)与[模型说明](../说明/模型说明.md)。

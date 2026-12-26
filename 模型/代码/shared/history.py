@@ -353,6 +353,9 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
         stock['div_source']=f'https://basic.10jqka.com.cn/{symbol[:6]}/bonus.html'
         stock['share_source']=f'https://basic.10jqka.com.cn/{symbol[:6]}/equity.html'
         stock['factor4']=clip((stock['div_yield']-.025)/(.08-.025)*100) if stock['div_yield'] is not None else None
+        from dividend_quality import attach as attach_dividend_quality
+        history = (source.get('dividend_history') or {}).get('companies') or {}
+        attach_dividend_quality(stock, history.get(stock['code']))
         updated.extend(ths_rows)
     data['history']=sorted(updated,key=lambda row:(row[0],row[2]))
     data['history_coverage']={'candidate_months':len(original), 'usable_months':len(updated)}
