@@ -94,7 +94,11 @@ def apply_percentiles(data, official_path=OFFICIAL, auxiliary_path=AUXILIARY):
             if not (0 <= fraction <= 1 and math.isclose(fraction * 100, float(rec['percentile_points']), rel_tol=1e-10, abs_tol=1e-9)):
                 raise ValueError(f'{code} {metric}: 东方财富辅助分位范围异常')
             stock[metric + '_em_pct'] = fraction
-            stock['em_' + metric] = float(rec['value'])
+            primary, other = official_row[metric].get('value'), rec.get('value')
+            if (any(type(v) not in (float, int) or not math.isfinite(v) or v <= 0 for v in (primary, other))
+                    or not math.isclose(primary, other, rel_tol=5e-4, abs_tol=1e-8)):
+                raise ValueError(f'{code} {metric}: 当日主辅估值倍数无效或超出核验容差')
+            stock['em_' + metric] = float(other)
             stock['em_' + metric + '_n'] = int(rec['observations'])
             stock['em_' + metric + '_start'] = rec['sample_start']
         # 清掉旧快照中来源不明的重叠误差字段；当前同日倍数误差由两份原始快照直接得出。

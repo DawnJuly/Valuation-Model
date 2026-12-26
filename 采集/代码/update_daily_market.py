@@ -326,12 +326,15 @@ def update_market_snapshot(model, source, asof, session, *, delay=0.08, workers=
         prices=prices,
         dividends=events,
         price_fallback=fallback,
-        tencent_confirmed={code: float(current[code[:6]]['price']) for code in codes},
-        sina_confirmed={code: float(current[code[:6]].get('sina_close') or current[code[:6]]['price'])
-                        for code in codes},
+        # 各来源仅保存当日实际返回的价格，不用采用价补齐未响应的来源。
+        tencent_confirmed={code: current[code[:6]]['tencent_close'] for code in codes},
+        eastmoney_confirmed={code: current[code[:6]]['eastmoney_close'] for code in codes
+                             if current[code[:6]].get('eastmoney_close') is not None},
+        sina_confirmed={code: current[code[:6]]['sina_close'] for code in codes
+                        if current[code[:6]].get('sina_close') is not None},
     )
     source.setdefault('sources', {})
-    source['sources']['close'] = '同花顺当日收盘为主，腾讯、东方财富、新浪交叉核验；同花顺不可得时用腾讯备选并写入 price_fallback'
+    source['sources']['close'] = '同花顺当日收盘为主，腾讯备选。东方财富或新浪独立核验，实际取得的同日价格见各来源 confirmed 字段。'
     source['sources']['fx'] = (
         f'https://api.frankfurter.dev/v1/2016-01-01..{asof}?base=HKD&symbols=CNY；'
         f'{asof} 采用中国人民银行授权公布的港元兑人民币中间价 {pbc:.5f} 元/港元'

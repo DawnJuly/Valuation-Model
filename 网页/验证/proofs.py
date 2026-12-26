@@ -74,7 +74,26 @@ def specs():
     ordinary=If(risk>6,6,risk)
     prove('普通扣分封顶不截断额外风险',And(risk>=0,extra>=0),
           And(ordinary>=0,ordinary<=6,ordinary+extra>=extra))
-    print('12 个取反不可满足的命题')
+    start, cut, end, event = Ints('start cut end event')
+    left = And(start < event, event <= cut)
+    right = And(cut < event, event <= end)
+    prove('连续两个左开右闭的分红窗口无遗漏且不重复', And(start < cut, cut < end),
+          And(Not(And(left,right)), Or(left,right) == And(start < event,event <= end)))
+    # Induct on the prefix of a fixed set of filings. A zero ordinal denotes no eligible report.
+    old, new, period, disclosed, asof, later = Ints('old new period disclosed asof later')
+    def advance(best, day):
+        return If(And(period > best, disclosed <= day), period, best)
+    prove('固定披露记录下截止日后移，最新可用报告期不会倒退',
+          And(old>=0, old<=new, period>0, disclosed>=period, asof<=later),
+          advance(old,asof)<=advance(new,later))
+    # The company codes and every competing score stay fixed.
+    own, rival, delta = Reals('own rival delta')
+    tie_first = Bool('tie_first')
+    def outranks(v):
+        return Or(v>rival, And(v==rival,tie_first))
+    prove('同分按代码破局时单独提高本公司分数不会失去原有领先',
+          And(delta>=0,outranks(own)), outranks(own+delta))
+    print('15 个取反不可满足的命题')
 
 
 def finite_domains():

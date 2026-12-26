@@ -1,4 +1,4 @@
-param([switch]$SkipBuild, [switch]$BuildOnly, [int]$Port=8765)
+param([switch]$SkipBuild, [switch]$BuildOnly, [switch]$IfNeeded, [int]$Port=8765)
 $ErrorActionPreference = 'Stop'
 Push-Location $PSScriptRoot
 try {
@@ -10,6 +10,13 @@ try {
     if (!$homeDir) { throw 'Set JAVA_HOME to a JDK 17 or 21 installation.' }
     $env:JAVA_HOME = $homeDir
     $env:JAVA_TOOL_OPTIONS = "$env:JAVA_TOOL_OPTIONS -Dfile.encoding=UTF-8"
+    if ($IfNeeded -and (Test-Path -LiteralPath 'target/valuation.jar')) {
+        $lastBuild = (Get-Item -LiteralPath 'target/valuation.jar').LastWriteTimeUtc
+        $inputs = @('pom.xml', 'frontend/index.html', 'frontend/mark.svg', 'frontend/package*.json', 'frontend/vite.config.js')
+        $files = @(Get-ChildItem -Path $inputs -File)
+        $files += Get-ChildItem -Path 'frontend/src', 'src/main' -Recurse
+        $SkipBuild = !($files | Where-Object LastWriteTimeUtc -gt $lastBuild | Select-Object -First 1)
+    }
     if (!$SkipBuild) {
         $maven = (Get-Command mvn.cmd -ErrorAction SilentlyContinue).Source
         if (!$maven) {
@@ -21,7 +28,7 @@ try {
                 Expand-Archive .cache/mvn.zip -DestinationPath .cache -Force
             }
         }
-        & npm.cmd --prefix frontend ci --no-audit --no-fund
+        & npm.cmd --prefix frontend ci --prefer-offline --no-audit --no-fund
         if ($LASTEXITCODE) { throw 'npm ci failed' }
         & npm.cmd --prefix frontend run build
         if ($LASTEXITCODE) { throw 'Vue build failed' }

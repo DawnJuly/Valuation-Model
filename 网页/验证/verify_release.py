@@ -35,9 +35,10 @@ with TemporaryDirectory(dir=CACHE) as tmp:
     actual=json.loads(snap.read_bytes())
     assert actual==MODEL,[k for k in MODEL if actual.get(k)!=MODEL[k]]
     reports=list(work.rglob('*.md'))
-    assert reports
+    assert len(reports) == 5, reports
     for p in reports:
         assert p.read_text('utf8')==(ROOT/p.relative_to(work)).read_text('utf8'),p
     name='投资优先级与估值模型.xlsx'
-    assert cells(work/name)==cells(ROOT/name)
+    rebuilt = cells(work/name)
+    assert len(rebuilt) == 7 and rebuilt == cells(ROOT/name), list(rebuilt)
     print('重新发布一致，快照全部字段、',len(reports),'份 Markdown、七张工作表的单元格值及数字格式')

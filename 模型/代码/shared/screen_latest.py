@@ -19,7 +19,7 @@ for _path in (SHARED, CODE):
 import requests
 
 from market_batch import fetch_ordered
-from history import ago, cash_per_share, common_equity, field, table_cache, trailing_events, ttm
+from history import ago, cash_per_share, common_equity, disclosed_periods, field, table_cache, trailing_events, ttm
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / '模型/数据'
@@ -31,7 +31,7 @@ NEW = {'600999.SH': '招商证券', '601881.SH': '中国银河'}
 
 
 def _valid_close(raw):
-    price = float(raw) if raw is not None else 0
+    price = float(raw) if raw is not None and not isinstance(raw, bool) else 0
     if not math.isfinite(price) or price <= 0:
         raise ValueError('无效收盘价')
     return price
@@ -43,7 +43,7 @@ def verify_quotes(session, codes, asof, values, delay=.2, workers=1):
     def check(session, code):
         symbol = code[:6]
         row = values[symbol]
-        row['price'] = _valid_close(row['price'])
+        row['tencent_close'] = row['price'] = _valid_close(row['price'])
         row.pop('sina_close', None)
         row.pop('verification_note', None)
         row.update(ths_close=None, eastmoney_close=None, quote_errors=[])
@@ -68,7 +68,7 @@ def verify_quotes(session, codes, asof, values, delay=.2, workers=1):
             lines = response.json()['data']['klines']
             quote = next(line.split(',') for line in lines if line.startswith(asof+','))
             row['eastmoney_close'] = _valid_close(quote[2])
-        except (requests.RequestException, KeyError, TypeError, ValueError, StopIteration) as exc:
+        except (requests.RequestException, KeyError, TypeError, ValueError, IndexError, StopIteration) as exc:
             row['quote_errors'].append(f'东方财富：{type(exc).__name__}')
         ths, em, qq = row['ths_close'], row['eastmoney_close'], row['price']
         if ths is not None:
@@ -172,19 +172,44 @@ def dividend_records(session, codes, start, end):
     return rows
 
 
-def evaluate(stock, market, events, asof, quality=None):
+def disclosure_index(finance_dir=None):
+    dates = disclosed_periods(ROOT / '采集/数据/采集清单.csv')
+    if finance_dir:
+        for path in finance_dir.glob('*/财务分析.csv'):
+            with path.open(encoding='utf-8-sig', newline='') as stream:
+                for row in csv.DictReader(stream):
+                    stamps = [row[key] for key in ('资产负债表披露日期', '利润表披露日期', '现金流量表披露日期')]
+                    code, period = row['证券代码'], row['报告期']
+                    if all(stamps) or period in dates[code]:
+                        dates[code][period] = max(dates[code].get(period, ''), *stamps)
+    return dates
+
+
+def latest_disclosed(tables, notices, asof):
+    # 同花顺原始缓存通常没有 NOTICE_DATE。缺失时必须有采集清单或三表披露证据。
+    for period in sorted(set.intersection(*(set(t) for t in tables)), reverse=True):
+        if period > asof:
+            continue
+        stamp = notices.get(period)
+        dates = [str(t[period].get('NOTICE_DATE') or stamp or '')[:10] for t in tables]
+        if stamp:
+            dates.append(stamp)
+        if all(period <= d <= asof and date.fromisoformat(d).isoformat() == d for d in dates):
+            return period
+    return None
+
+
+def evaluate(stock, market, events, asof, quality=None, *, notices=None):
     code = stock['code']
     from dividend_quality import assess as assess_dividend_quality
     quality_metrics = assess_dividend_quality(quality, market['market'], asof)
     financial = stock['sector'] in FINANCIALS
     book, cash, balance = (table_cache(CACHE, code, kind) for kind in ('benefit', 'cash', 'debt'))
-    # Use the latest filed period present in both source statements.
-    available = [day for day in set(book)&set(cash)&set(balance) if day <= asof
-                 and all(str(table[day].get('NOTICE_DATE') or '')[:10] <= asof
-                         for table in (book,cash,balance))]
-    if not available:
-        raise ValueError(f'{code} 缺少可用报告期')
-    period = max(available)
+    if notices is None:
+        notices = disclosure_index().get(code, {})
+    period = latest_disclosed((book, cash, balance), notices, asof)
+    if not period:
+        raise ValueError(f'{code} 缺少截至 {asof} 已披露的完整三表')
     revenue = ttm(book, period, 'operating_income_total')
     cost = ttm(book, period, 'operating_costs')
     if cost is None:
@@ -270,6 +295,7 @@ def main():
     with requests.Session() as session:
         session.trust_env=False
         # 先抓取同花顺主表及东方财富辅助核验，保留每个科目的核验结果。
+        finance_dir = None
         if not args.skip_financial_refresh:
             sys.path.insert(0,str(ROOT/'采集/代码'))
             from ashare_finance import run
@@ -303,8 +329,9 @@ def main():
             if not any(x['date']==e['date'] and x['cash_per_ten']==e['cash_per_ten'] for x in events[code]):
                 events[code].append(e)
     quality_by_code=(source.get('dividend_history') or {}).get('companies') or {}
+    notices = disclosure_index(finance_dir)
     results=[evaluate(s,current[s['code'][:6]],events[s['code']],args.date,
-                      quality_by_code.get(s['code'])) for s in stocks]
+                      quality_by_code.get(s['code']), notices=notices.get(s['code'], {})) for s in stocks]
     for row in results:
         row['quotes']=current[row['code'][:6]]
     args.output.parent.mkdir(parents=True,exist_ok=True)

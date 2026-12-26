@@ -20,7 +20,7 @@ python -X utf8 -B 模型/代码/shared/audit.py --snapshot 模型/数据/model.j
 & 网页/.venv/Scripts/python.exe -X utf8 -B 网页/验证/browser_check.py
 ```
 
-Hypothesis 固定生成策略，带边界例和错误注入。模型回归需要本机财报归档，重放测试需要同花顺和东方财富的本地压缩响应。读取正式缓存时禁止将测试输出写回原缓存。浏览器检查以新的临时会话启动无界面 Chrome，默认访问本机 8765 端口，可通过 VALUATION_URL 改为开发端口。截图与计时日志保存在网页目录下的 .cache，测试结束后正式服务不受影响。
+Hypothesis 固定生成策略，带边界例和错误注入。模型回归中的归档完整性测试需要本机财报清单和 Excel 底稿，仓库不含这些文件。只用仓库追踪的文件可以运行采集测试、61 条属性测试、2 项原始响应全量重放、规则证明和发布重建核对。重放测试用到仓库内同花顺和东方财富的压缩响应。读取正式缓存时禁止将测试输出写回原缓存。浏览器检查以新的临时会话启动无界面 Chrome，默认访问本机 8765 端口，可通过 VALUATION_URL 改为开发端口。截图与计时日志保存在网页目录下的 .cache，测试结束后正式服务不受影响。
 
 Java 基准在网页目录运行 `mvn "-Dbench=true" test`。没有全局 Maven 时可使用启动脚本已下载的 .cache/apache-maven-3.9.11/bin/mvn.cmd，并将 JAVA_HOME 指向 JDK 17 或 21。
 

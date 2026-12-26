@@ -2,6 +2,7 @@ const fmt = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFr
 export const num = n => Number.isFinite(n) ? fmt.format(n) : '—'
 export const pct = (n, signed = false) => Number.isFinite(n) ? (signed && n > 0 ? '+' : '') + num(100 * n) + '%' : '—'
 export const sign = n => n > 0 ? 'up' : n < 0 ? 'down' : ''
+export const centralGap = s => s.price > 0 && Number.isFinite(s.val_central_final) ? s.val_central_final / s.price - 1 : null
 export const status = ['低于区间', '区间内', '高于区间', '估值缺失']
 export const columns = [
   ['full_rank', '排名'], ['name', '企业 / 行业'], ['score', '综合得分'], ['price', '收盘价'],

@@ -28,6 +28,15 @@ source = read('行情股本与分红.json')
 
 
 class ModelProperties(unittest.TestCase):
+    @given(codes, st.sampled_from(['pe','pb']), st.sampled_from([0, -1, float('nan'), float('inf'), True, None, 'wrong']))
+    def test_invalid_or_inconsistent_auxiliary_multiple_rejected(self, code, metric, value):
+        entry = deepcopy(auxiliary['stocks'][code])
+        entry[metric]['value'] = (official['stocks'][code][metric]['value'] * 1.01 if value == 'wrong' else value)
+        with patch.object(vp,'_read',side_effect=[dict(official,stocks={code:official['stocks'][code]}),
+                                                 dict(auxiliary,stocks={code:entry})]):
+            with self.assertRaises(ValueError):
+                vp.apply_percentiles(dict(asof=MODEL['asof'],stocks=[dict(STOCKS[code])]))
+
     @given(st.dates(date(2000, 1, 1), date(2099, 12, 31)), positive, positive)
     @example(date(2026, 12, 24), 1466, 3387)
     @example(date(2024, 2, 29), 10, 20)

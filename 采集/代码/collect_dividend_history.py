@@ -14,12 +14,13 @@
 import argparse
 import gzip
 import json
-import sys
+import math
 from collections import defaultdict
 from datetime import date
 from pathlib import Path
 
 import requests
+from ths_valuation_percentiles import _commit_cache_group
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / '模型/数据'
@@ -33,14 +34,6 @@ START_YEAR = 2015
 
 def _json(path):
     return json.loads(Path(path).read_text(encoding='utf-8'))
-
-
-def _atomic(path, text):
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_name(path.name + '.tmp')
-    temp.write_text(text, encoding='utf-8')
-    temp.replace(path)
 
 
 def fetch_rows(codes, asof):
@@ -77,13 +70,26 @@ def fetch_rows(codes, asof):
     return rows
 
 
-def _load_raw(path, codes, asof, refresh):
+def _load_raw(path, codes, asof, refresh, *, pending=None):
     path = Path(path)
     if path.exists() and not refresh:
-        payload = json.loads(gzip.open(path, 'rt', encoding='utf-8').read())
+        payload = json.loads(gzip.decompress(path.read_bytes()))
+        if payload.get('schema') != 'eastmoney-sharebonus-raw/1' or not isinstance(payload.get('rows'), list):
+            raise ValueError('分红缓存格式错误，请加 --refresh 重新采集')
         if payload.get('asof', '') < asof:
             raise ValueError('分红原始缓存早于目标日，请加 --refresh 重新采集')
-        rows = payload.get('rows') or []
+        rows = payload['rows']
+        # 旧版缓存没有 query，只有出现过的证券能确认曾被查询。
+        query = payload.get('query')
+        if query is None:
+            covered = {str(r.get('SECURITY_CODE')) for r in rows}
+            missing = [code for code in codes if code[:6] not in covered]
+        else:
+            if query.get('start', '') != f'{START_YEAR}-01-01' or query.get('end', '') < asof:
+                raise ValueError('分红缓存查询日期范围不足，请加 --refresh 重新采集')
+            missing = sorted(set(codes) - set(query.get('codes') or []))
+        if missing:
+            raise ValueError(f'分红缓存未覆盖 {missing}，请加 --refresh 重新采集')
     else:
         rows = fetch_rows(codes, asof)
         payload = {
@@ -95,9 +101,9 @@ def _load_raw(path, codes, asof, refresh):
             'report': 'RPT_SHAREBONUS_DET',
             'rows': rows,
         }
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with gzip.open(path, 'wt', encoding='utf-8') as handle:
-            json.dump(payload, handle, ensure_ascii=False, separators=(',', ':'))
+        if pending is not None:
+            data = json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf8')
+            pending.append((path, gzip.compress(data, mtime=0)))
     # A later cache may contain rows after the requested as-of date.
     return [row for row in rows if str(row.get('EX_DIVIDEND_DATE') or '')[:10] <= asof]
 
@@ -106,7 +112,7 @@ def _benefit_profit(cache, code):
     path = Path(cache) / f'{code}-benefit.json.gz'
     if not path.exists():
         raise FileNotFoundError(f'缺少归母净利润缓存：{path}')
-    rows = json.loads(gzip.open(path, 'rt', encoding='utf-8').read())
+    rows = json.loads(gzip.decompress(path.read_bytes()))
     # 同花顺缓存中的归母净利润单位为元；本项目金额口径为亿元。
     return {str(row.get('REPORT_DATE') or '')[:10]: (
                 float(row['THS_parent_holder_net_profit']) / 1e8
@@ -120,6 +126,7 @@ def compute_company(rows, profit_by_date, asof, window):
     if not window or min(window) < START_YEAR:
         raise ValueError(f'分红历史从 {START_YEAR} 年起，无法覆盖所需年度')
     last_year = window[-1]
+    seen = {}
     for row in rows:
         if row.get('ASSIGN_PROGRESS') != '实施分配':
             continue
@@ -129,6 +136,16 @@ def compute_company(rows, profit_by_date, asof, window):
         report = str(row.get('REPORT_DATE') or '')[:10]
         if cash_per_ten <= 0 or shares <= 0 or not ex_date or not report or ex_date > asof:
             continue
+        if not math.isfinite(cash_per_ten) or not math.isfinite(shares):
+            raise ValueError('实施分红的金额或股本不是有限数值')
+        # 接口分页可能重叠。不同报告期或不同除息日的分派仍须分别计入。
+        key = row.get('SECURITY_CODE'), report, ex_date
+        amounts = cash_per_ten, shares
+        if key in seen:
+            if seen[key] != amounts:
+                raise ValueError(f'{key} 同一笔分红的金额或股本存在冲突')
+            continue
+        seen[key] = amounts
         year = int(report[:4])
         if START_YEAR <= year <= last_year:
             cash_year[year] += cash_per_ten / 10 * shares / 1e8
@@ -184,7 +201,7 @@ def compute_company(rows, profit_by_date, asof, window):
     }
 
 
-def collect(model, source, cache, raw, asof, refresh=False):
+def collect(model, source, cache, raw, asof, refresh=False, *, dry_run=False, output=None):
     """Compute ``dividend_history`` payload for all model companies."""
     asof = asof or source['asof']
     if asof != source['asof']:
@@ -198,7 +215,8 @@ def collect(model, source, cache, raw, asof, refresh=False):
     codes = [stock['code'] for stock in model['stocks']]
     if len(codes) != len(set(codes)):
         raise ValueError('模型证券代码重复')
-    raw_rows = _load_raw(raw, codes, asof, refresh)
+    pending = []
+    raw_rows = _load_raw(raw, codes, asof, refresh, pending=None if dry_run else pending)
     latest_complete = date.fromisoformat(asof).year - 1
     window = list(range(latest_complete - 4, latest_complete + 1))
     rows_by = defaultdict(list)
@@ -227,6 +245,13 @@ def collect(model, source, cache, raw, asof, refresh=False):
         'raw_cache': raw_cache,
         'companies': companies,
     }
+    if not dry_run:
+        if output is not None:
+            updated = dict(source, dividend_history=payload)
+            data = json.dumps(updated, ensure_ascii=False, allow_nan=False, separators=(',', ':')).encode('utf8')
+            pending.append((output, data))
+        if pending:
+            _commit_cache_group(pending)
     return payload
 
 
@@ -242,10 +267,8 @@ def main():
     args = parser.parse_args()
     model = _json(args.model)
     source = _json(args.source)
-    history = collect(model, source, args.cache, args.raw, args.asof, args.refresh)
-    if not args.dry_run:
-        source['dividend_history'] = history
-        _atomic(args.source, json.dumps(source, ensure_ascii=False, separators=(',', ':')))
+    history = collect(model, source, args.cache, args.raw, args.asof, args.refresh,
+                      dry_run=args.dry_run, output=args.source)
     complete = sum(row['payout_avg'] is not None and row['payout_cum'] is not None
                    for row in history['companies'].values())
     print(f"已处理 {len(history['companies'])} 家，五年支付率完整 {complete} 家，"

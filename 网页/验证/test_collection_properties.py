@@ -19,7 +19,7 @@ import ths_valuation_percentiles as ths
 import update_daily_market as daily
 import validate_valuation_percentiles_em as em
 from market_batch import fetch_ordered
-from screen_latest import verify_quotes
+from screen_latest import verify_quotes, latest_disclosed
 
 positive=st.integers(1,9999)
 year=st.integers(2016,2025)
@@ -28,6 +28,99 @@ day='2026-12-24'
 
 
 class CollectionProperties(unittest.TestCase):
+    @given(st.integers(2016,2032), st.integers(0,2), st.integers(-1,1))
+    def test_statement_requires_disclosure_by_cutoff(self, year, index, offset):
+        prior, current = f'{year}-06-30', f'{year}-09-30'
+        end = date(year,10,30)
+        stamp = (end+timedelta(days=offset)).isoformat()
+        dates = {prior:f'{year}-08-20'}
+        tables = [{prior:{},current:{}} for _ in range(3)]
+        self.assertEqual(latest_disclosed(tables, dates, end.isoformat()), prior)
+        dates[current] = stamp
+        self.assertEqual(latest_disclosed(tables, dates, end.isoformat()), current if offset<=0 else prior)
+        tables[index][current]['NOTICE_DATE'] = f'{year}-10-31'
+        self.assertEqual(latest_disclosed(tables, dates, end.isoformat()), prior)
+        self.assertIsNone(latest_disclosed(tables, {}, end.isoformat()))
+
+    @given(positive, st.booleans(), st.booleans())
+    def test_daily_proof_keeps_only_observed_closes(self, price, ths, sina):
+        code = '600000.SH'
+        session = Mock()
+        quoted = price + .003 if ths else price
+        primary = Mock(text='response(' + json.dumps({'hs_600000': {'1':'20261224', '11':quoted}}) + ')')
+        em_quote = Mock()
+        em_quote.json.return_value = {'data':{'klines':[f'{day},0,{price}']}}
+        fields = [''] * 33
+        fields[3], fields[30] = str(price), day
+        reply = Mock(text='var hq_str_sh600000="' + ','.join(fields) + '";')
+        session.get.side_effect = [primary if ths else requests.ConnectionError(), em_quote,
+                                   reply if sina else requests.ConnectionError()]
+        source = dict(asof=day, prices={code:{'20261224':quoted}}, shares={code:{day:1}},
+                      dividends={code:[]}, sina_confirmed={code:0})
+        with (patch.object(daily, 'quotes', return_value={'600000':dict(price=price)}),
+              patch.object(daily, 'pboc_rate', return_value=.9)):
+            result, _ = daily.update_market_snapshot(dict(stocks=[dict(code=code,name='测试')]),
+                                                     source, day, session, delay=0)
+        self.assertEqual(result['sina_confirmed'], {code:price} if sina else {})
+        self.assertEqual(result['tencent_confirmed'], {code:price})
+        self.assertEqual(result['eastmoney_confirmed'], {code:price})
+        self.assertEqual(source['sina_confirmed'], {code:0})
+
+    @given(positive, st.booleans())
+    def test_corrupt_primary_or_verification_prices_cannot_decide_the_close(self, price, malformed):
+        session = Mock()
+        primary = Mock(text='response(' + json.dumps({'hs_600000': {'1':'20261224', '11':True}}) + ')')
+        em_quote = Mock()
+        em_quote.json.return_value = {'data':{'klines':[day+',0' if malformed else f'{day},0,{price+1}']}}
+        session.get.side_effect = [primary, em_quote, requests.ConnectionError()]
+        result = verify_quotes(session, ['600000.SH'], day, {'600000':dict(price=price)}, delay=0)
+        self.assertIsNone(result['600000']['ths_close'])
+        self.assertFalse(result['600000']['quote_verified'])
+
+    @given(st.integers(2019,2025), st.integers(2,7), positive)
+    def test_duplicate_distribution_rows_count_once(self, y, copies, cash):
+        event = dict(ASSIGN_PROGRESS='实施分配', SECURITY_CODE='600000', PRETAX_BONUS_RMB=cash,
+                     TOTAL_SHARES=1e8, EX_DIVIDEND_DATE=f'{y}-07-01', REPORT_DATE=f'{y}-06-30')
+        second = dict(event, EX_DIVIDEND_DATE=f'{y}-12-01')
+        years = list(range(y-4, y+1))
+        profits = {f'{d}-12-31':100 for d in years}
+        out = dividend.compute_company([event]*copies + [second], profits, day, years)
+        self.assertAlmostEqual(out['dividend_5y'], 2*cash/10)
+
+    @given(positive, positive, st.sampled_from(['TOTAL_SHARES', 'PRETAX_BONUS_RMB']))
+    def test_conflicting_distribution_cannot_be_published(self, cash, shares, field):
+        record = dict(ASSIGN_PROGRESS='实施分配', SECURITY_CODE='600000', PRETAX_BONUS_RMB=cash,
+                      TOTAL_SHARES=shares, EX_DIVIDEND_DATE='2026-07-01', REPORT_DATE='2025-12-31')
+        correction = {**record, field:record[field]+1}
+        with self.assertRaisesRegex(ValueError, '冲突'):
+            dividend.compute_company([record, correction], {}, day, list(range(2021,2026)))
+
+    @settings(max_examples=8)
+    @given(st.integers(1,999999))
+    def test_dividend_cache_requires_requested_universe(self, n):
+        missing = f'{n:06}.SH'
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/'raw.gz'
+            payload = dict(schema='eastmoney-sharebonus-raw/1', asof=day, rows=[],
+                           query=dict(codes=['000000.SH'], start='2015-01-01', end=day))
+            path.write_bytes(gzip.compress(json.dumps(payload).encode()))
+            with self.assertRaises(ValueError):
+                dividend._load_raw(path, [missing], day, False)
+
+    @settings(max_examples=8)
+    @given(st.integers(1,999999), st.booleans())
+    def test_dividend_dry_run_leaves_cache_untouched(self, n, existing):
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/'raw.gz'
+            if existing:
+                path.write_bytes(b'prior snapshot')
+            code = f'{n:06}.SH'
+            with (patch.object(dividend, 'fetch_rows', return_value=[]),
+                  patch.object(dividend, '_benefit_profit', return_value={})):
+                dividend.collect({'stocks':[dict(code=code)]}, dict(asof=day), temp, path, day,
+                                 refresh=True, dry_run=True)
+            self.assertEqual(path.read_bytes() if path.exists() else None, b'prior snapshot' if existing else None)
+
     @given(st.lists(positive,min_size=2,max_size=80),positive)
     def test_extension_equals_rechecking_series_with_ties(self,values,current):
         expected=Decimal(100*sum(v<=current for v in values))/len(values)

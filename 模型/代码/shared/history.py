@@ -334,6 +334,9 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
             provider = '腾讯收盘／同花顺回算' if alternate or (not current and original_provider=='腾讯收盘／同花顺回算') else '同花顺回算'
             ths_rows.append([code,name,day,price,capital,ratio(capital,profit),ratio(capital,equity),provider,period,notice])
             if current:
+                checks = [name for name, key in (('新浪', 'sina_confirmed'), ('东方财富', 'eastmoney_confirmed'))
+                          if symbol in source.get(key, {})]
+                checked_by = '（' + '、'.join(checks) + '核对）' if checks else ''
                 report=stock['period']
                 report_date=date.fromisoformat(report)
                 cap=capital/1e8
@@ -345,7 +348,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
                              pe_static=ratio(capital,field(pnl,prior,'parent_holder_net_profit')),
                              pe_dyn=ratio(capital,(field(pnl,report,'parent_holder_net_profit') or 0)*12/report_date.month),
                              ps=ratio(cap,stock['rev']),pcfo=ratio(cap,stock['cfo']),
-                             valuation_source=('腾讯未复权日线（新浪核对）／同花顺股本与财报回算'
+                             valuation_source=(f'腾讯未复权日线{checked_by}／同花顺股本与财报回算'
                                                if alternate else '同花顺股价/股本/财报回算'),
                              close_url=alternate['source'] if alternate else None,dyn_source='同花顺累计归母年化与股本',
                              pe_calc=ratio(capital,parent_ttm),pb_calc=ratio(price,bps))

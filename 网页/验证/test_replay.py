@@ -15,6 +15,8 @@ import ashare_finance as af
 import batch_finance
 import batch_reports as br
 import diagnostics
+import collect_dividend_history as dividends
+import screen_latest
 import history
 import ths_valuation_percentiles as ths
 import update_daily_market as daily
@@ -24,6 +26,7 @@ codes=st.sampled_from(sorted(STOCKS))
 src=read('行情股本与分红.json')
 cache=ROOT/'采集/数据/采集缓存/finance/ths'
 day=MODEL['asof']
+notices=screen_latest.disclosure_index()
 
 
 class Replay(unittest.TestCase):
@@ -106,6 +109,22 @@ class Replay(unittest.TestCase):
         self.assertAlmostEqual(stock['price'],src['prices'][code][day.replace('-','')])
         self.assertAlmostEqual(stock['dps'],history.cash_per_share(history.trailing_events(src['dividends'][code],day)))
         self.assertEqual(stock['full_rank'],1+sum((-s['score'],s['code'])<(-stock['score'],code) for s in STOCKS.values()))
+
+    def test_annual_dividend_replay_all_companies(self):
+        # 仅更新收盘时，年度底稿仍按生成当日的除息范围重放。
+        published = src['dividend_history']
+        cutoff = published['asof']
+        self.assertLessEqual(cutoff, day)
+        result = dividends.collect(MODEL, dict(asof=cutoff), cache, dividends.DEFAULT_RAW, cutoff, dry_run=True)
+        self.assertEqual(result, published)
+
+    @given(codes)
+    def test_published_period_matches_last_disclosed_statements(self, code):
+        dates = notices.get(code, {})
+        tables = [history.table_cache(cache, code, name) for name in ('benefit','cash','debt')]
+        period = screen_latest.latest_disclosed(tables, dates, day)
+        self.assertEqual(period, STOCKS[code]['period'])
+        self.assertLessEqual(dates[period], day)
 
     def test_daily_official_replay_all_cached_symbols(self):
         ref=read('同花顺估值分位.json')

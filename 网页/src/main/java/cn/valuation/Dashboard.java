@@ -43,7 +43,8 @@ public class Dashboard {
         if (!Files.isRegularFile(workbook)) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         var name = ContentDisposition.attachment()
                 .filename(workbook.getFileName().toString(), StandardCharsets.UTF_8).build();
-        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION, name.toString())
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .header(HttpHeaders.CONTENT_DISPOSITION, name.toString())
                 .contentType(MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
                 .body(new FileSystemResource(workbook));
     }

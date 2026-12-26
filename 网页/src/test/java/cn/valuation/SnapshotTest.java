@@ -61,6 +61,45 @@ class SnapshotTest {
         assertNotEquals(previous.tag(), store.current().tag());
     }
 
+    @Test void rejectsMixedVersionsAndRecovers(@TempDir Path dir) throws Exception {
+        Path path = dir.resolve("模型/数据/model.json");
+        Files.createDirectories(path.getParent());
+        Files.copy(FILE, path);
+        var mvc = MockMvcBuilders.standaloneSetup(new Dashboard(dir.toString())).build();
+        var response = mvc.perform(get("/api/model")).andExpect(status().isOk()).andReturn().getResponse();
+        var tag = response.getHeader("ETag");
+        var root = JSON.readTree(FILE.toFile());
+        var history = (com.fasterxml.jackson.databind.node.ArrayNode) root.get("history");
+        var last = history.remove(history.size()-1);
+        JSON.writeValue(path.toFile(), root);
+        mvc.perform(get("/api/model").header("If-None-Match", tag)).andExpect(status().isServiceUnavailable());
+        history.add(last);
+        JSON.writeValue(path.toFile(), root);
+        mvc.perform(get("/api/model").header("If-None-Match", tag)).andExpect(status().isNotModified());
+    }
+
+    @Test void rejectsInconsistentHistoryAndStockFields() throws Exception {
+        var root = JSON.readTree(FILE.toFile());
+        var rows = (com.fasterxml.jackson.databind.node.ArrayNode) root.get("history");
+        var last = (com.fasterxml.jackson.databind.node.ArrayNode) rows.get(rows.size()-1);
+        var stock = (com.fasterxml.jackson.databind.node.ObjectNode) root.get("stocks").get(0);
+        rows.add(last);
+        assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+        rows.remove(rows.size()-1);
+        var price = last.get(3);
+        last.set(3, JSON.getNodeFactory().numberNode(price.asDouble()+1));
+        assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+        last.set(3, price);
+        for (var field : List.of("score", "price", "full_rank")) {
+            var original = stock.get(field);
+            stock.put(field, -0.5);
+            assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+            stock.set(field, original);
+        }
+        last.set(2, JSON.getNodeFactory().textNode("2025-02-30"));
+        assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+    }
+
     @Test void profileSameProjection() throws Exception {
         if (!Boolean.getBoolean("bench")) return;
         var store = new SnapshotStore(FILE);

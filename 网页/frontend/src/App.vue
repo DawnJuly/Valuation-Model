@@ -2,15 +2,23 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { LayoutDashboard, Layers3, Coins, BookOpen, Download, CalendarDays, Search, ChevronDown,
   Star, X, ArrowDown, ArrowUp, ChevronsUpDown, Building2, BookmarkCheck, ChartNoAxesCombined,
-  ArrowUpRight, RefreshCw } from '@lucide/vue'
+  ArrowUpRight, RefreshCw, Columns2 } from '@lucide/vue'
 import Detail from './Detail.vue'
+import Comparison from './Comparison.vue'
 import { num, pct, sign, status, columns, dividends, quota } from './format'
 const pages = [['估值总览',LayoutDashboard],['行业对比',Layers3],['红利质量',Coins],['模型说明',BookOpen]]
 const model = shallowRef(null)
 const error = ref(''), loading = ref(false)
 const page = ref(0), query = ref(''), sector = ref(''), filter = ref(''), scope = ref(0)
 const key = ref('full_rank'), direction = ref(1), current = ref(''), mobile = ref(false)
-const table = ref()
+const table = ref(), compare = ref()
+const feedback = ref('')
+let etag, hideFeedback
+function notify(text) {
+  clearTimeout(hideFeedback)
+  feedback.value = text
+  hideFeedback = setTimeout(() => { feedback.value = '' }, 2400)
+}
 const favorites = ref([])
 try {
   const saved = JSON.parse(localStorage.getItem('valuation-stars'))
@@ -21,11 +29,22 @@ function star(code) {
   try { localStorage.setItem('valuation-stars',JSON.stringify(favorites.value)) } catch {}
 }
 async function load() {
+  if (loading.value) return
   loading.value = true
+  feedback.value = ''
   try {
-    const res = await fetch('/api/model', {cache:'no-cache'})
+    const headers = etag ? { 'If-None-Match': etag } : {}
+    const res = await fetch('/api/model', { cache:'no-store', headers })
+    if (res.status === 304 && model.value) {
+      error.value = ''
+      notify('快照没有变化')
+      return
+    }
     if (!res.ok) throw new Error()
-    model.value = await res.json()
+    const next = await res.json()
+    if (model.value) notify('已更新快照')
+    model.value = next
+    etag = res.headers.get('ETag')
     error.value = ''
   } catch {
     error.value = '无法读取模型，请检查 Spring 服务和 model.json 快照。' + (model.value ? ' 当前保留上次载入的数据。' : '')
@@ -52,7 +71,10 @@ const rows = computed(() => {
   })
 })
 const active = computed(()=>rows.value.find(s=>s.code===current.value) || rows.value[0])
-watch(rows,()=>{ if (table.value) table.value.scrollTop=0 })
+watch(rows,items=>{
+  if (table.value) table.value.scrollTop=0
+  if (mobile.value && !items.some(s=>s.code===current.value)) mobile.value=false
+})
 function sort(k) {
   direction.value = key.value===k ? -direction.value : ['full_rank','name'].includes(k)?1:-1
   key.value=k
@@ -77,7 +99,8 @@ function setFilter(label) {
   current.value=''
 }
 const cols = computed(()=>page.value===2?dividends:columns)
-const starred = computed(()=>stocks.value.filter(s=>favorites.value.includes(s.code)).length)
+const favoritesList = computed(()=>stocks.value.filter(s=>favorites.value.includes(s.code)).sort((a,b)=>a.full_rank-b.full_rank))
+const starred = computed(()=>favoritesList.value.length)
 </script>
 
 <template>
@@ -88,7 +111,8 @@ const starred = computed(()=>stocks.value.filter(s=>favorites.value.includes(s.c
     </button></nav>
     <div class="tools">
       <span v-if="model" class="date"><CalendarDays :size="15"/> {{ model.asof }} 收盘</span>
-      <button aria-label="重新载入快照" title="重新载入本地快照" :disabled="loading" @click="load"><RefreshCw :size="16"/></button>
+      <button aria-label="重新载入快照" title="重新载入本地快照" :disabled="loading" @click="load"><RefreshCw :size="16" :class="{loading}"/></button>
+      <span v-if="feedback" role="status" class="feedback">{{ feedback }}</span>
       <a href="/api/workbook" class="download" aria-label="下载工作簿" download><Download :size="16"/>工作簿</a>
     </div>
   </div></header>
@@ -133,7 +157,10 @@ const starred = computed(()=>stocks.value.filter(s=>favorites.value.includes(s.c
                 <label><select v-model="sector" aria-label="行业"><option value="">全部行业</option><option v-for="r in byIndustry" :key="r.name">{{ r.name }}</option></select><ChevronDown :size="14"/></label>
               </div>
             </div>
-            <div v-if="filter" class="filter-tag"><button @click="filter=''">{{ filter }} <X :size="13"/></button></div>
+            <div v-if="filter || starred>=2" class="filter-tag">
+              <button v-if="filter" @click="filter=''">{{ filter }} <X :size="13"/></button>
+              <button v-if="starred>=2" class="compare-button" @click="compare.open()"><Columns2 :size="14"/>对比全部自选 · {{ starred }} 家</button>
+            </div>
             <div class="scroll" ref="table">
               <table aria-label="企业排名"><thead><tr>
                 <th v-for="[k,label] in cols" :key="k" :aria-sort="key===k?(direction>0?'ascending':'descending'):'none'">
@@ -161,6 +188,7 @@ const starred = computed(()=>stocks.value.filter(s=>favorites.value.includes(s.c
             </div>
             <footer><span>共 {{ rows.length }} 家企业</span><span>{{ page===2?"支付率按近五个完整年度统计":"全样本排名 · 金额单位为元" }}</span></footer>
           </section>
+          <Comparison ref="compare" :stocks="favoritesList" :date="model.asof"/>
           <Detail v-if="active" :stock="active" :model="model" :favorite="favorites.includes(active.code)" :dividend="page===2" :class="{open:mobile}" @close="mobile=false" @star="star(active.code)"/>
           <section v-else class="panel empty nodetail">选择企业后查看详情</section>
         </div>
@@ -177,7 +205,7 @@ const starred = computed(()=>stocks.value.filter(s=>favorites.value.includes(s.c
         <h1>模型说明</h1>
         <p>估值基准日 {{ model.asof }}，滚动财务截至 {{ model.periods.ttm }}。页面读取本地发布快照，刷新按钮只重新读取文件。收盘价和历史月价为未复权价格，除权除息可能导致跳变。</p>
         <h3>估值区间</h3>
-        <p>压力、中性和修复情景来自行业模型。区间中值空间 =（三情景最低价 + 最高价）÷ 2 ÷ 收盘价 − 1。中性价空间 = 中性价 ÷ 收盘价 − 1。正空间标红，负空间标绿。缺失或不适用显示为「—」。</p>
+        <p>压力、中性和修复情景来自行业模型。区间中值空间 =（三情景最低价 + 最高价）÷ 2 ÷ 收盘价 − 1。中性价空间 = 中性价 ÷ 收盘价 − 1。正空间标红，负空间标绿。缺失或不适用显示为「—」。PE 和 PB 分位按各自实际可用的日度样本计算，最长回看十年。</p>
         <p>{{ model.percentileSource?.method }}</p>
         <h3>入选规则</h3>
         <p>基础分按有效权重归一，叠加十年、A/H、真龙头和回购加分，扣除风险分，结果限制在 0 至 100。全样本按未舍入得分降序、代码升序排列。估值完整且红利质量已核的企业，得分至少 {{ model.selection.min_score }} 并在行业名额内才入选。红利未达标扣 {{ model.risk_settings.dividend_penalty }} 分，待核不入选。</p>

@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Star, X, CircleCheck, ExternalLink } from '@lucide/vue'
 import HistoryChart from './HistoryChart.vue'
-import { num, pct, sign, quota } from './format'
+import { num, pct, sign, quota, centralGap } from './format'
 const props = defineProps({ stock: Object, model: Object, favorite: Boolean, dividend: Boolean })
 defineEmits(['star', 'close'])
 const tab = ref(0)
@@ -12,8 +12,25 @@ watch([() => props.stock, () => props.dividend], () => {
   if (panel.value) panel.value.scrollTop = 0
 }, { immediate: true })
 const slots = computed(() => quota(props.model.stocks.filter(s => s.sector === props.stock.sector).length, props.model.selection))
+const reasons = computed(() => {
+  const s = props.stock
+  const minimum = props.model.selection.min_score
+  const conditions = []
+  if (s.val_partial || s.price_status === '估值缺失') conditions.push('估值不完整')
+  if (s.dividend_quality_label === '待核' || s.factor13 == null) conditions.push('红利质量待核')
+  if (s.score < minimum) conditions.push('未舍入得分低于 ' + minimum + ' 分')
+  if (s.rank > slots.value) conditions.push('行业第 ' + s.rank + ' 名，超出 ' + slots.value + ' 个名额')
+  return conditions.join('。')
+})
+const samples = computed(() => {
+  const s = props.stock
+  if (!s.pe_start || !s.pb_start) return ''
+  if (s.pe_start === s.pb_start && s.pe_n === s.pb_n)
+    return `PE、PB 分位均自 ${s.pe_start} 起，各 ${s.pe_n} 个交易日。`
+  return `PE 自 ${s.pe_start} 起，共 ${s.pe_n} 条。PB 自 ${s.pb_start} 起，共 ${s.pb_n} 条。`
+})
 const scenarios = [['压力价', 'val_stress'], ['中性价', 'val_central_final'], ['修复价', 'val_recovery']]
-const metrics = [['PE TTM', 'pe', num], ['PE 十年分位','pe_pos',pct], ['PB','pb',num], ['PB 十年分位','pb_pos',pct], ['ROE TTM','roe',pct], ['销售毛利率','gross',pct], ['股息率 TTM','div_yield',pct], ['总市值 / 亿元','market',num]]
+const metrics = [['PE TTM', 'pe', num], ['PE 历史分位','pe_pos',pct], ['PB','pb',num], ['PB 历史分位','pb_pos',pct], ['ROE TTM','roe',pct], ['销售毛利率','gross',pct], ['股息率 TTM','div_yield',pct], ['总市值 / 亿元','market',num]]
 const cash = [['每股股息 / 元','dps',num], ['股息率 TTM','div_yield',pct], ['连续分红 / 年','dividend_streak',n=>n??'—'], ['五年分红 / 亿元','dividend_5y',num], ['平均支付率','payout_avg',pct], ['累计支付率','payout_cum',pct], ['五年累计股息率','dividend_cash_yield_5y',pct], ['红利质量分','factor13',num]]
 const changes = [['十年加分','bonus'],['A/H 加分','ah_bonus'],['真龙头加分','leader_bonus'],['回购加分','buyback_bonus'],['风险扣分','penalty']]
 </script>
@@ -37,20 +54,23 @@ const changes = [['十年加分','bonus'],['A/H 加分','ah_bonus'],['真龙头�
         <div v-for="[label, key] in scenarios" :key="key"><span>{{ label }}</span><strong>{{ num(stock[key]) }}</strong></div>
       </div>
       <div class="gapline"><span>区间中值空间 <b :class="sign(stock.fair_gap)">{{ pct(stock.fair_gap,true) }}</b></span>
-        <span>中性价空间 <b :class="sign(stock.val_central_final-stock.price)">{{ pct(stock.val_central_final != null && stock.price>0 ? stock.val_central_final/stock.price-1 : null,true) }}</b></span>
+        <span>中性价空间 <b :class="sign(centralGap(stock))">{{ pct(centralGap(stock),true) }}</b></span>
       </div>
       <HistoryChart :stock="stock" :date="model.asof"/>
       <h3>核心指标</h3>
       <dl><div v-for="[label,key,f] in metrics" :key="key"><dt>{{ label }}</dt><dd>{{ f(stock[key]) }}</dd></div></dl>
-      <p class="hint" v-if="model.percentileSource?.extended_metric_count">分位含官方序列延伸值，原序列截至 {{ model.percentileSource.official_last_date }}。</p>
+      <p class="hint sample-window">{{ samples }}<template v-if="model.percentileSource?.extended_metric_count">本期含收盘价延伸值，原序列截至 {{ model.percentileSource.official_last_date }}。</template></p>
       <h3>估值依据</h3>
       <p><b>{{ model.industry_valuation[stock.sector].method }}</b></p>
       <p>{{ stock.val_note || '暂无说明' }}</p>
-      <p v-if="stock.valuation_conflict" class="notice">{{ stock.valuation_conflict }}</p>
+      <p v-if="stock.valuation_disagreement || stock.valuation_conflict" class="notice">
+        <template v-if="stock.valuation_disagreement">市价与中性估值分歧较大，需复核。</template>{{ stock.valuation_conflict }}
+      </p>
     </template>
     <template v-else-if="tab===1">
       <h3>入选判断</h3>
-      <p>全样本第 {{ stock.full_rank }} 名，{{ stock.sector }}行业第 {{ stock.rank }} 名，行业名额 {{ slots }} 家。最低得分 {{ model.selection.min_score }}，按未舍入得分判断。{{ stock.val_partial ? '估值不完整。' : '' }}红利质量{{ stock.dividend_quality_label }}。</p>
+      <p v-if="!stock.selected && reasons" class="notice why">未入选。{{ reasons }}。</p>
+      <p>全样本第 {{ stock.full_rank }} 名，行业名额 {{ slots }} 家。最低得分 {{ model.selection.min_score }}，按未舍入得分判断。红利质量{{ stock.dividend_quality_label }}<template v-if="stock.dividend_penalty">，已扣 {{ num(stock.dividend_penalty) }} 分</template>。</p>
       <div class="equation"><span>基础分 <b>{{ num(stock.score_base) }}</b></span><span v-for="[label,k] in changes" :key="k">{{ label }} <b>{{ k==='penalty'?'−':'+' }}{{ num(stock[k]) }}</b></span></div>
       <h3>因子得分 <small>有效权重 {{ stock.weight_present }}%</small></h3>
       <div class="factor" v-for="([label,w,note],i) in model.factors" :key="label" :title="note">

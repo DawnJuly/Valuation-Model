@@ -56,7 +56,15 @@ input::placeholder{color:#8290a4}
 select{appearance:none;cursor:pointer;width:110px;padding:0 22px 0 10px;text-overflow:ellipsis}
 label svg{position:absolute;pointer-events:none;left:10px}
 select + svg{left:auto;right:7px}
-.filter-tag{padding:0 20px 12px}
+.filter-tag{padding:0 20px 12px;display:flex;gap:5px;flex-wrap:wrap}
+.compare-button{margin-left:auto}
+body:has(.compare[open]){overflow:hidden}
+.tools{position:relative}
+.feedback{position:absolute;right:0;top:calc(100% + 6px);color:var(--ink);padding:8px 14px;background:white;border:1px solid var(--line);border-radius:6px;box-shadow:0 4px 16px #1228481a;z-index:4;white-space:nowrap}
+@media(prefers-reduced-motion:no-preference){
+  .loading{animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+}
 .filter-tag button{background:var(--soft);color:var(--blue);border-radius:5px;font-size:12px;padding:4px 10px}
 .scroll,.detail{overflow:auto;scrollbar-width:thin;scrollbar-color:#d6deeb transparent}
 .list .scroll{flex:1}
