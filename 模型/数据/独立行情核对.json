@@ -1,0 +1,992 @@
+{
+ "asof": "2026-12-30",
+ "api": "https://datacenter-web.eastmoney.com/api/data/v1/get",
+ "report": "RPT_VALUEANALYSIS_DET",
+ "basis": "A股不复权收盘×全部普通股，元、股。PE_TTM，PB_MRQ",
+ "rows": {
+  "601298.SH": {
+   "TOTAL_SHARES": 6491100000,
+   "TOTAL_MARKET_CAP": 77114268000,
+   "CLOSE_PRICE": 11.88,
+   "PE_TTM": 14.71671207,
+   "PB_MRQ": 1.61727964,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601298.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601298",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 4148837227
+   }
+  },
+  "605499.SH": {
+   "TOTAL_SHARES": 734199310,
+   "TOTAL_MARKET_CAP": 84990912125.6,
+   "CLOSE_PRICE": 115.76,
+   "PE_TTM": 17.70955927,
+   "PB_MRQ": 4.58040969,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "605499.SH",
+   "disclosure": {
+    "SECURITY_CODE": "605499",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 4144814697.59
+   }
+  },
+  "601319.SH": {
+   "TOTAL_SHARES": 44223990583,
+   "TOTAL_MARKET_CAP": 338313527959.95,
+   "CLOSE_PRICE": 7.65,
+   "PE_TTM": 10.69225144,
+   "PB_MRQ": 1.00696642,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601319.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601319",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 31817000000
+   }
+  },
+  "600919.SH": {
+   "TOTAL_SHARES": 18351324463,
+   "TOTAL_MARKET_CAP": 253798817323.29,
+   "CLOSE_PRICE": 13.83,
+   "PE_TTM": 6.85701346,
+   "PB_MRQ": 0.90137405,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600919.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600919",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 33094710000
+   }
+  },
+  "601658.SH": {
+   "TOTAL_SHARES": 120095053492,
+   "TOTAL_MARKET_CAP": 710962716672.64,
+   "CLOSE_PRICE": 5.92,
+   "PE_TTM": 7.82154411,
+   "PB_MRQ": 0.6621164,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601658.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601658",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 80056000000
+   }
+  },
+  "601881.SH": {
+   "TOTAL_SHARES": 10934402256,
+   "TOTAL_MARKET_CAP": 123012025380,
+   "CLOSE_PRICE": 11.25,
+   "PE_TTM": 9.78102416,
+   "PB_MRQ": 0.98453452,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601881.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601881",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 11025191801.18
+   }
+  },
+  "601998.SH": {
+   "TOTAL_SHARES": 55645162264,
+   "TOTAL_MARKET_CAP": 549217751545.68,
+   "CLOSE_PRICE": 9.87,
+   "PE_TTM": 7.57332807,
+   "PB_MRQ": 0.72403059,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601998.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601998",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 55293000000
+   }
+  },
+  "600660.SH": {
+   "TOTAL_SHARES": 2609743532,
+   "TOTAL_MARKET_CAP": 158802893922.2,
+   "CLOSE_PRICE": 60.85,
+   "PE_TTM": 19.23733885,
+   "PB_MRQ": 4.23802732,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600660.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600660",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-21 00:00:00",
+    "PARENT_NETPROFIT": 6006480440
+   }
+  },
+  "600674.SH": {
+   "TOTAL_SHARES": 4874606828,
+   "TOTAL_MARKET_CAP": 92373799390.6,
+   "CLOSE_PRICE": 18.95,
+   "PE_TTM": 18.70628334,
+   "PB_MRQ": 1.97763696,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600674.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600674",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-14 00:00:00",
+    "PARENT_NETPROFIT": 4405274083.35
+   }
+  },
+  "000408.SZ": {
+   "TOTAL_SHARES": 1568914754,
+   "TOTAL_MARKET_CAP": 100128139600.28,
+   "CLOSE_PRICE": 63.82,
+   "PE_TTM": 13.88565971,
+   "PB_MRQ": 5.53650327,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "000408.SZ",
+   "disclosure": {
+    "SECURITY_CODE": "000408",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-17 00:00:00",
+    "PARENT_NETPROFIT": 6109350713.86
+   }
+  },
+  "600000.SH": {
+   "TOTAL_SHARES": 33305838300,
+   "TOTAL_MARKET_CAP": 391343600025,
+   "CLOSE_PRICE": 11.75,
+   "PE_TTM": 7.55927371,
+   "PB_MRQ": 0.51536249,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600000.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600000",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 40572000000
+   }
+  },
+  "601899.SH": {
+   "TOTAL_SHARES": 26595648241,
+   "TOTAL_MARKET_CAP": 660635902306.44,
+   "CLOSE_PRICE": 24.84,
+   "PE_TTM": 9.24750344,
+   "PB_MRQ": 3.16737994,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601899.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601899",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-24 00:00:00",
+    "PARENT_NETPROFIT": 57525672087
+   }
+  },
+  "000807.SZ": {
+   "TOTAL_SHARES": 3467957405,
+   "TOTAL_MARKET_CAP": 67417091953.2,
+   "CLOSE_PRICE": 19.44,
+   "PE_TTM": 5.0811347,
+   "PB_MRQ": 1.60156772,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "000807.SZ",
+   "disclosure": {
+    "SECURITY_CODE": "000807",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 11611603111.18
+   }
+  },
+  "601939.SH": {
+   "TOTAL_SHARES": 261600381459,
+   "TOTAL_MARKET_CAP": 3097348516474.56,
+   "CLOSE_PRICE": 11.84,
+   "PE_TTM": 8.70599293,
+   "PB_MRQ": 0.84264625,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601939.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601939",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 274226000000
+   }
+  },
+  "600999.SH": {
+   "TOTAL_SHARES": 8696526806,
+   "TOTAL_MARKET_CAP": 133839547544.34,
+   "CLOSE_PRICE": 15.39,
+   "PE_TTM": 6.44694109,
+   "PB_MRQ": 1.01956377,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600999.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600999",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 17282069528.59
+   }
+  },
+  "600600.SH": {
+   "TOTAL_SHARES": 1364195121,
+   "TOTAL_MARKET_CAP": 80487512139,
+   "CLOSE_PRICE": 59,
+   "PE_TTM": 18.42370482,
+   "PB_MRQ": 2.47781502,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600600.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600600",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-29 00:00:00",
+    "PARENT_NETPROFIT": 5054944675
+   }
+  },
+  "601166.SH": {
+   "TOTAL_SHARES": 21162864665,
+   "TOTAL_MARKET_CAP": 436378269392.3,
+   "CLOSE_PRICE": 20.62,
+   "PE_TTM": 5.81240952,
+   "PB_MRQ": 0.51282511,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601166.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601166",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 60691000000
+   }
+  },
+  "000001.SZ": {
+   "TOTAL_SHARES": 19405918198,
+   "TOTAL_MARKET_CAP": 239080912199.36,
+   "CLOSE_PRICE": 12.32,
+   "PE_TTM": 5.49864103,
+   "PB_MRQ": 0.50153222,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "000001.SZ",
+   "disclosure": {
+    "SECURITY_CODE": "000001",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-24 00:00:00",
+    "PARENT_NETPROFIT": 39186000000
+   }
+  },
+  "601398.SH": {
+   "TOTAL_SHARES": 356406257089,
+   "TOTAL_MARKET_CAP": 3221912564084.56,
+   "CLOSE_PRICE": 9.04,
+   "PE_TTM": 8.38397832,
+   "PB_MRQ": 0.80431028,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601398.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601398",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 285640000000
+   }
+  },
+  "600406.SH": {
+   "TOTAL_SHARES": 8031612426,
+   "TOTAL_MARKET_CAP": 202075368638.16,
+   "CLOSE_PRICE": 25.16,
+   "PE_TTM": 24.2431966,
+   "PB_MRQ": 3.84371635,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600406.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600406",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-29 00:00:00",
+    "PARENT_NETPROFIT": 4911652568.6
+   }
+  },
+  "600900.SH": {
+   "TOTAL_SHARES": 24468217716,
+   "TOTAL_MARKET_CAP": 768057354105.24,
+   "CLOSE_PRICE": 31.39,
+   "PE_TTM": 23.52125081,
+   "PB_MRQ": 3.36288089,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600900.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600900",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 26343828523.43
+   }
+  },
+  "600066.SH": {
+   "TOTAL_SHARES": 2213939223,
+   "TOTAL_MARKET_CAP": 75805278995.52,
+   "CLOSE_PRICE": 34.24,
+   "PE_TTM": 13.92029146,
+   "PB_MRQ": 5.30697185,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600066.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600066",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-15 00:00:00",
+    "PARENT_NETPROFIT": 3183535569.79
+   }
+  },
+  "601288.SH": {
+   "TOTAL_SHARES": 349983033873,
+   "TOTAL_MARKET_CAP": 2761366137257.97,
+   "CLOSE_PRICE": 7.89,
+   "PE_TTM": 9.00265426,
+   "PB_MRQ": 0.95329875,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601288.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601288",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 236546000000
+   }
+  },
+  "002415.SZ": {
+   "TOTAL_SHARES": 9164871550,
+   "TOTAL_MARKET_CAP": 341391465237.5,
+   "CLOSE_PRICE": 37.25,
+   "PE_TTM": 19.19262992,
+   "PB_MRQ": 4.05093112,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "002415.SZ",
+   "disclosure": {
+    "SECURITY_CODE": "002415",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-17 00:00:00",
+    "PARENT_NETPROFIT": 12911386245.87
+   }
+  },
+  "000333.SZ": {
+   "TOTAL_SHARES": 7482118810,
+   "TOTAL_MARKET_CAP": 712372531900.1,
+   "CLOSE_PRICE": 95.21,
+   "PE_TTM": 15.0114117,
+   "PB_MRQ": 3.20254253,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "000333.SZ",
+   "disclosure": {
+    "SECURITY_CODE": "000333",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 41393371000
+   }
+  },
+  "600938.SH": {
+   "TOTAL_SHARES": 47529953984,
+   "TOTAL_MARKET_CAP": 1495767651876.48,
+   "CLOSE_PRICE": 31.47,
+   "PE_TTM": 10.7432191,
+   "PB_MRQ": 1.76524251,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600938.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600938",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 119118000000
+   }
+  },
+  "601898.SH": {
+   "TOTAL_SHARES": 13258663400,
+   "TOTAL_MARKET_CAP": 195167525248,
+   "CLOSE_PRICE": 14.72,
+   "PE_TTM": 10.75326572,
+   "PB_MRQ": 1.15872542,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601898.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601898",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-24 00:00:00",
+    "PARENT_NETPROFIT": 12748798000
+   }
+  },
+  "601088.SH": {
+   "TOTAL_SHARES": 21866434304,
+   "TOTAL_MARKET_CAP": 1155203724280.32,
+   "CLOSE_PRICE": 52.83,
+   "PE_TTM": 21.2072941,
+   "PB_MRQ": 2.59848016,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601088.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601088",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-24 00:00:00",
+    "PARENT_NETPROFIT": 44403000000
+   }
+  },
+  "002128.SZ": {
+   "TOTAL_SHARES": 3126477068,
+   "TOTAL_MARKET_CAP": 82976701384.72,
+   "CLOSE_PRICE": 26.54,
+   "PE_TTM": 10.70497304,
+   "PB_MRQ": 1.50313407,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "002128.SZ",
+   "disclosure": {
+    "SECURITY_CODE": "002128",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-23 00:00:00",
+    "PARENT_NETPROFIT": 7684584405.62
+   }
+  },
+  "603288.SH": {
+   "TOTAL_SHARES": 5839484444,
+   "TOTAL_MARKET_CAP": 203506032873.4,
+   "CLOSE_PRICE": 34.85,
+   "PE_TTM": 28.66092649,
+   "PB_MRQ": 5.17052776,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "603288.SH",
+   "disclosure": {
+    "SECURITY_CODE": "603288",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 5379828889.33
+   }
+  },
+  "601211.SH": {
+   "TOTAL_SHARES": 17581057948,
+   "TOTAL_MARKET_CAP": 264770732696.88,
+   "CLOSE_PRICE": 15.06,
+   "PE_TTM": 8.64701304,
+   "PB_MRQ": 0.80663205,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601211.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601211",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 24884932088
+   }
+  },
+  "601225.SH": {
+   "TOTAL_SHARES": 9695000000,
+   "TOTAL_MARKET_CAP": 290656100000,
+   "CLOSE_PRICE": 29.98,
+   "PE_TTM": 13.76420924,
+   "PB_MRQ": 2.70494637,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601225.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601225",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-28 00:00:00",
+    "PARENT_NETPROFIT": 17065044169.32
+   }
+  },
+  "601628.SH": {
+   "TOTAL_SHARES": 28264705000,
+   "TOTAL_MARKET_CAP": 982763792850,
+   "CLOSE_PRICE": 34.77,
+   "PE_TTM": 12.9816627,
+   "PB_MRQ": 1.50775968,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601628.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601628",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 89430000000
+   }
+  },
+  "601336.SH": {
+   "TOTAL_SHARES": 3119546600,
+   "TOTAL_MARKET_CAP": 163464241840,
+   "CLOSE_PRICE": 52.4,
+   "PE_TTM": 6.35824971,
+   "PB_MRQ": 1.26845278,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601336.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601336",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 22282000000
+   }
+  },
+  "600886.SH": {
+   "TOTAL_SHARES": 8004494262,
+   "TOTAL_MARKET_CAP": 128312043019.86,
+   "CLOSE_PRICE": 16.03,
+   "PE_TTM": 18.46873281,
+   "PB_MRQ": 1.86287403,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600886.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600886",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-29 00:00:00",
+    "PARENT_NETPROFIT": 6071177478.79
+   }
+  },
+  "601601.SH": {
+   "TOTAL_SHARES": 9620341455,
+   "TOTAL_MARKET_CAP": 315835809967.65,
+   "CLOSE_PRICE": 32.83,
+   "PE_TTM": 7.14431347,
+   "PB_MRQ": 0.95665496,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601601.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601601",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-29 00:00:00",
+    "PARENT_NETPROFIT": 36403000000
+   }
+  },
+  "600018.SH": {
+   "TOTAL_SHARES": 23279933678,
+   "TOTAL_MARKET_CAP": 150155572223.1,
+   "CLOSE_PRICE": 6.45,
+   "PE_TTM": 9.76485347,
+   "PB_MRQ": 1.00181857,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600018.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600018",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 13085090997.79
+   }
+  },
+  "000651.SZ": {
+   "TOTAL_SHARES": 5601405741,
+   "TOTAL_MARKET_CAP": 221983709515.83,
+   "CLOSE_PRICE": 39.63,
+   "PE_TTM": 8.9453356,
+   "PB_MRQ": 1.47511807,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "000651.SZ",
+   "disclosure": {
+    "SECURITY_CODE": "000651",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-27 00:00:00",
+    "PARENT_NETPROFIT": 17273815437.66
+   }
+  },
+  "601600.SH": {
+   "TOTAL_SHARES": 17154758747,
+   "TOTAL_MARKET_CAP": 129518428539.85,
+   "CLOSE_PRICE": 7.55,
+   "PE_TTM": 6.56774174,
+   "PB_MRQ": 1.50957418,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601600.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601600",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 17915685000
+   }
+  },
+  "601318.SH": {
+   "TOTAL_SHARES": 18107641995,
+   "TOTAL_MARKET_CAP": 1018011632958.9,
+   "CLOSE_PRICE": 56.22,
+   "PE_TTM": 10.32811826,
+   "PB_MRQ": 0.9747652,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601318.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601318",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-29 00:00:00",
+    "PARENT_NETPROFIT": 96645000000
+   }
+  },
+  "600887.SH": {
+   "TOTAL_SHARES": 6325360667,
+   "TOTAL_MARKET_CAP": 219426761538.23,
+   "CLOSE_PRICE": 34.69,
+   "PE_TTM": 22.06883478,
+   "PB_MRQ": 3.86044184,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600887.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600887",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 8803770151.52
+   }
+  },
+  "601988.SH": {
+   "TOTAL_SHARES": 322212411814,
+   "TOTAL_MARKET_CAP": 2271597503288.7,
+   "CLOSE_PRICE": 7.05,
+   "PE_TTM": 8.98422145,
+   "PB_MRQ": 0.81395139,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601988.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601988",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 187482000000
+   }
+  },
+  "600026.SH": {
+   "TOTAL_SHARES": 5471251402,
+   "TOTAL_MARKET_CAP": 103953776638,
+   "CLOSE_PRICE": 19,
+   "PE_TTM": 11.93661987,
+   "PB_MRQ": 2.04746102,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600026.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600026",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-29 00:00:00",
+    "PARENT_NETPROFIT": 7389106985.99
+   }
+  },
+  "600690.SH": {
+   "TOTAL_SHARES": 9296908164,
+   "TOTAL_MARKET_CAP": 218663280017.28,
+   "CLOSE_PRICE": 23.52,
+   "PE_TTM": 12.72869708,
+   "PB_MRQ": 1.77677408,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600690.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600690",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-30 00:00:00",
+    "PARENT_NETPROFIT": 14998662832.75
+   }
+  },
+  "600030.SH": {
+   "TOTAL_SHARES": 15624272212,
+   "TOTAL_MARKET_CAP": 399200155016.6,
+   "CLOSE_PRICE": 25.55,
+   "PE_TTM": 10.58506681,
+   "PB_MRQ": 1.25292415,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600030.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600030",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-27 00:00:00",
+    "PARENT_NETPROFIT": 31021994688.23
+   }
+  },
+  "600036.SH": {
+   "TOTAL_SHARES": 25219845601,
+   "TOTAL_MARKET_CAP": 1142206807269.29,
+   "CLOSE_PRICE": 45.29,
+   "PE_TTM": 7.47101944,
+   "PB_MRQ": 0.96633647,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600036.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600036",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 116476000000
+   }
+  },
+  "601328.SH": {
+   "TOTAL_SHARES": 88363784223,
+   "TOTAL_MARKET_CAP": 811179539167.14,
+   "CLOSE_PRICE": 9.18,
+   "PE_TTM": 8.12072819,
+   "PB_MRQ": 0.68311121,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601328.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601328",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-31 00:00:00",
+    "PARENT_NETPROFIT": 74262000000
+   }
+  },
+  "601728.SH": {
+   "TOTAL_SHARES": 91507138699,
+   "TOTAL_MARKET_CAP": 663426755567.75,
+   "CLOSE_PRICE": 7.25,
+   "PE_TTM": 23.18144253,
+   "PB_MRQ": 1.43016059,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "601728.SH",
+   "disclosure": {
+    "SECURITY_CODE": "601728",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-23 00:00:00",
+    "PARENT_NETPROFIT": 26207460755.24
+   }
+  },
+  "600941.SH": {
+   "TOTAL_SHARES": 21707718514,
+   "TOTAL_MARKET_CAP": 2319686800406.04,
+   "CLOSE_PRICE": 106.86,
+   "PE_TTM": 18.13105206,
+   "PB_MRQ": 1.66167867,
+   "TRADE_DATE": "2026-12-30 00:00:00",
+   "SECUCODE": "600941.SH",
+   "disclosure": {
+    "SECURITY_CODE": "600941",
+    "REPORTDATE": "2026-09-30 00:00:00",
+    "NOTICE_DATE": "2026-10-21 00:00:00",
+    "PARENT_NETPROFIT": 106198000000
+   }
+  }
+ },
+ "quote_errors": {},
+ "ths_shares": {
+  "601318.SH": {
+   "effective": "2025-09-03",
+   "shares": 18108000000.0,
+   "url": "https://basic.10jqka.com.cn/601318/equity.html"
+  },
+  "601319.SH": {
+   "effective": "2022-09-26",
+   "shares": 44224000000.0,
+   "url": "https://basic.10jqka.com.cn/601319/equity.html"
+  },
+  "601336.SH": {
+   "effective": "2014-12-16",
+   "shares": 3120000000.0,
+   "url": "https://basic.10jqka.com.cn/601336/equity.html"
+  },
+  "601601.SH": {
+   "effective": "2020-07-09",
+   "shares": 9620000000.0,
+   "url": "https://basic.10jqka.com.cn/601601/equity.html"
+  },
+  "601628.SH": {
+   "effective": "2010-01-11",
+   "shares": 28264999999.999996,
+   "url": "https://basic.10jqka.com.cn/601628/equity.html"
+  },
+  "000408.SZ": {
+   "effective": "2026-05-14",
+   "shares": 1569000000.0,
+   "url": "https://basic.10jqka.com.cn/000408/equity.html"
+  },
+  "000333.SZ": {
+   "effective": "2026-12-10",
+   "shares": 7481999999.999999,
+   "url": "https://basic.10jqka.com.cn/000333/equity.html"
+  },
+  "000651.SZ": {
+   "effective": "2026-06-30",
+   "shares": 5601000000.0,
+   "url": "https://basic.10jqka.com.cn/000651/equity.html"
+  },
+  "600690.SH": {
+   "effective": "2026-12-23",
+   "shares": 9297000000.0,
+   "url": "https://basic.10jqka.com.cn/600690/equity.html"
+  },
+  "600066.SH": {
+   "effective": "2022-05-11",
+   "shares": 2214000000.0,
+   "url": "https://basic.10jqka.com.cn/600066/equity.html"
+  },
+  "600660.SH": {
+   "effective": "2021-05-10",
+   "shares": 2610000000.0,
+   "url": "https://basic.10jqka.com.cn/600660/equity.html"
+  },
+  "600938.SH": {
+   "effective": "2025-04-21",
+   "shares": 47530000000.0,
+   "url": "https://basic.10jqka.com.cn/600938/equity.html"
+  },
+  "601088.SH": {
+   "effective": "2026-12-01",
+   "shares": 21866000000.0,
+   "url": "https://basic.10jqka.com.cn/601088/equity.html"
+  },
+  "601225.SH": {
+   "effective": "2021-07-29",
+   "shares": 9695000000.0,
+   "url": "https://basic.10jqka.com.cn/601225/equity.html"
+  },
+  "601898.SH": {
+   "effective": "2014-02-07",
+   "shares": 13259000000.0,
+   "url": "https://basic.10jqka.com.cn/601898/equity.html"
+  },
+  "002128.SZ": {
+   "effective": "2026-07-17",
+   "shares": 3126000000.0,
+   "url": "https://basic.10jqka.com.cn/002128/equity.html"
+  },
+  "600674.SH": {
+   "effective": "2024-01-31",
+   "shares": 4875000000.0,
+   "url": "https://basic.10jqka.com.cn/600674/equity.html"
+  },
+  "600886.SH": {
+   "effective": "2025-06-30",
+   "shares": 8004000000.000001,
+   "url": "https://basic.10jqka.com.cn/600886/equity.html"
+  },
+  "600900.SH": {
+   "effective": "2026-02-03",
+   "shares": 24468000000.0,
+   "url": "https://basic.10jqka.com.cn/600900/equity.html"
+  },
+  "600406.SH": {
+   "effective": "2026-12-25",
+   "shares": 8031999999.999999,
+   "url": "https://basic.10jqka.com.cn/600406/equity.html"
+  },
+  "600026.SH": {
+   "effective": "2026-09-30",
+   "shares": 5471000000.0,
+   "url": "https://basic.10jqka.com.cn/600026/equity.html"
+  },
+  "002415.SZ": {
+   "effective": "2026-06-30",
+   "shares": 9165000000.0,
+   "url": "https://basic.10jqka.com.cn/002415/equity.html"
+  },
+  "600941.SH": {
+   "effective": "2026-11-30",
+   "shares": 21708000000.0,
+   "url": "https://basic.10jqka.com.cn/600941/equity.html"
+  },
+  "601728.SH": {
+   "effective": "2025-02-20",
+   "shares": 91507000000.0,
+   "url": "https://basic.10jqka.com.cn/601728/equity.html"
+  },
+  "000001.SZ": {
+   "effective": "2026-06-30",
+   "shares": 19406000000.0,
+   "url": "https://basic.10jqka.com.cn/000001/equity.html"
+  },
+  "600000.SH": {
+   "effective": "2025-10-27",
+   "shares": 33306000000.0,
+   "url": "https://basic.10jqka.com.cn/600000/equity.html"
+  },
+  "600036.SH": {
+   "effective": "2013-10-02",
+   "shares": 25220000000.0,
+   "url": "https://basic.10jqka.com.cn/600036/equity.html"
+  },
+  "600919.SH": {
+   "effective": "2024-08-02",
+   "shares": 18351000000.0,
+   "url": "https://basic.10jqka.com.cn/600919/equity.html"
+  },
+  "601166.SH": {
+   "effective": "2026-09-30",
+   "shares": 21163000000.0,
+   "url": "https://basic.10jqka.com.cn/601166/equity.html"
+  },
+  "601288.SH": {
+   "effective": "2023-07-03",
+   "shares": 349983000000.0,
+   "url": "https://basic.10jqka.com.cn/601288/equity.html"
+  },
+  "601328.SH": {
+   "effective": "2025-06-30",
+   "shares": 88364000000.0,
+   "url": "https://basic.10jqka.com.cn/601328/equity.html"
+  },
+  "601398.SH": {
+   "effective": "2015-02-12",
+   "shares": 356406000000.0,
+   "url": "https://basic.10jqka.com.cn/601398/equity.html"
+  },
+  "601658.SH": {
+   "effective": "2026-03-25",
+   "shares": 120095000000.0,
+   "url": "https://basic.10jqka.com.cn/601658/equity.html"
+  },
+  "601939.SH": {
+   "effective": "2025-06-24",
+   "shares": 261600000000.0,
+   "url": "https://basic.10jqka.com.cn/601939/equity.html"
+  },
+  "601988.SH": {
+   "effective": "2025-06-17",
+   "shares": 322212000000.0,
+   "url": "https://basic.10jqka.com.cn/601988/equity.html"
+  },
+  "601998.SH": {
+   "effective": "2025-03-03",
+   "shares": 55645000000.00001,
+   "url": "https://basic.10jqka.com.cn/601998/equity.html"
+  },
+  "600600.SH": {
+   "effective": "2025-11-13",
+   "shares": 1364000000.0,
+   "url": "https://basic.10jqka.com.cn/600600/equity.html"
+  },
+  "600887.SH": {
+   "effective": "2025-05-20",
+   "shares": 6325000000.0,
+   "url": "https://basic.10jqka.com.cn/600887/equity.html"
+  },
+  "603288.SH": {
+   "effective": "2026-12-28",
+   "shares": 5839000000.0,
+   "url": "https://basic.10jqka.com.cn/603288/equity.html"
+  },
+  "605499.SH": {
+   "effective": "2026-08-03",
+   "shares": 734000000.0,
+   "url": "https://basic.10jqka.com.cn/605499/equity.html"
+  },
+  "601899.SH": {
+   "effective": "2026-12-23",
+   "shares": 26595999999.999996,
+   "url": "https://basic.10jqka.com.cn/601899/equity.html"
+  },
+  "601600.SH": {
+   "effective": "2026-12-23",
+   "shares": 17155000000.000002,
+   "url": "https://basic.10jqka.com.cn/601600/equity.html"
+  },
+  "000807.SZ": {
+   "effective": "2026-06-30",
+   "shares": 3468000000.0,
+   "url": "https://basic.10jqka.com.cn/000807/equity.html"
+  },
+  "600030.SH": {
+   "effective": "2026-08-06",
+   "shares": 15624000000.0,
+   "url": "https://basic.10jqka.com.cn/600030/equity.html"
+  },
+  "601211.SH": {
+   "effective": "2026-08-12",
+   "shares": 17581000000.0,
+   "url": "https://basic.10jqka.com.cn/601211/equity.html"
+  },
+  "600018.SH": {
+   "effective": "2026-10-30",
+   "shares": 23280000000.0,
+   "url": "https://basic.10jqka.com.cn/600018/equity.html"
+  },
+  "601298.SH": {
+   "effective": "2022-01-21",
+   "shares": 6491000000.0,
+   "url": "https://basic.10jqka.com.cn/601298/equity.html"
+  },
+  "600999.SH": {
+   "effective": "2020-08-20",
+   "shares": 8697000000.0,
+   "url": "https://basic.10jqka.com.cn/600999/equity.html"
+  },
+  "601881.SH": {
+   "effective": "2023-12-18",
+   "shares": 10934000000.0,
+   "url": "https://basic.10jqka.com.cn/601881/equity.html"
+  }
+ },
+ "reports": "RPT_LICO_FN_CPD，按公告可得日筛选"
+}

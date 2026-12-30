@@ -1,0 +1,56 @@
+# 本机设置、虚拟环境与构建缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+node_modules/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.log
+*.tmp
+~$*
+*.zip
+.cache/
+# 核验证据为本地调查底稿与运行备份，不纳入版本控制；正式数据在 采集/数据、财报。
+/采集/数据/核验证据/
+/模型/数据/*.assembled.json
+/模型/数据/*.priced.json
+
+# 采集缓存：同花顺报表缓存（finance/ths）随仓库发布，clone 后测试/审计/刷新直接可跑；
+# 其余采集缓存留在本机（重算/重放需要时从本地缓存取或重新采集）
+/采集/数据/采集缓存/cninfo/
+/采集/数据/采集缓存/csv/
+/采集/数据/采集缓存/announcements.json
+/采集/数据/采集缓存/finance/*.json.gz
+/采集/数据/采集缓存/hk_reports/
+
+# 财报和公告 PDF 按扩展名忽略，覆盖大写和混合大小写。
+*.[pP][dD][fF]
+# 本机归档由采集清单定位，逐层说明可按需生成。
+/财报/*
+!/财报/README.md
+!/财报/护城河与估值分析.md
+.hypothesis/
+*.part
+/行业财报/
+/请求错误.csv
+
+# 合并的行业报告与入口说明由仓库提供。
+
+
+/采集/数据/采集缓存/证券财务采集/
+/采集/数据/采集缓存/财务核验-*/
+
+/采集/数据/采集缓存/pdf_errors.json
+/采集/数据/采集缓存/kline/日线校验.json.gz

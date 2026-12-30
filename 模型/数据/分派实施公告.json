@@ -1,0 +1,543 @@
+[
+  {
+    "code": "000333.SZ",
+    "report": "2018-12-31",
+    "ex_date": "2019-05-30",
+    "cash_per_ten": 13.03962,
+    "shares": 6565827689,
+    "url": "https://static.cninfo.com.cn/finalpage/2019-05-23/1206296145.PDF"
+  },
+  {
+    "code": "000333.SZ",
+    "report": "2019-12-31",
+    "ex_date": "2020-06-02",
+    "cash_per_ten": 16,
+    "shares": 6957181058,
+    "url": "https://static.cninfo.com.cn/finalpage/2020-05-27/1207862877.PDF"
+  },
+  {
+    "code": "000333.SZ",
+    "report": "2020-12-31",
+    "ex_date": "2021-06-02",
+    "cash_per_ten": 16.005847,
+    "shares": 6913968359,
+    "url": "https://static.cninfo.com.cn/finalpage/2021-05-26/1210091870.PDF"
+  },
+  {
+    "code": "000333.SZ",
+    "report": "2021-12-31",
+    "ex_date": "2022-06-02",
+    "cash_per_ten": 17.008943,
+    "shares": 6865511138,
+    "url": "https://static.cninfo.com.cn/finalpage/2022-05-27/1213516434.PDF"
+  },
+  {
+    "code": "000333.SZ",
+    "report": "2022-12-31",
+    "ex_date": "2023-06-01",
+    "cash_per_ten": 25,
+    "shares": 6875543263,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-05-25/1216898601.PDF"
+  },
+  {
+    "code": "000333.SZ",
+    "report": "2023-12-31",
+    "ex_date": "2024-05-15",
+    "cash_per_ten": 30,
+    "shares": 6926759241,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-05-09/1220011030.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2017-06-30",
+    "ex_date": "2017-11-14",
+    "cash_per_ten": 3,
+    "shares": 1993779522,
+    "url": "https://static.cninfo.com.cn/finalpage/2017-11-08/1204122483.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2022-12-31",
+    "ex_date": "2023-04-13",
+    "cash_per_ten": 9.6,
+    "shares": 1570514082,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-04-06/1216329124.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2023-06-30",
+    "ex_date": "2023-08-24",
+    "cash_per_ten": 8,
+    "shares": 1570514082,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-08-17/1217554217.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2023-12-31",
+    "ex_date": "2024-04-19",
+    "cash_per_ten": 8,
+    "shares": 1570514082,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-04-13/1219596581.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2024-06-30",
+    "ex_date": "2024-09-05",
+    "cash_per_ten": 2.6,
+    "shares": 1570514082,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-08-29/1221027227.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2025-06-30",
+    "ex_date": "2025-09-05",
+    "cash_per_ten": 10,
+    "shares": 1568914754,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-09-01/1224627269.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2025-12-31",
+    "ex_date": "2026-04-17",
+    "cash_per_ten": 15,
+    "shares": 1566360954,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-04-11/1225095847.PDF"
+  },
+  {
+    "code": "000408.SZ",
+    "report": "2026-06-30",
+    "ex_date": "2026-09-04",
+    "cash_per_ten": 10,
+    "shares": 1563889154,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225521733.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2020-06-30",
+    "ex_date": "2020-11-12",
+    "cash_per_ten": 10,
+    "shares": 5921546216,
+    "url": "https://static.cninfo.com.cn/finalpage/2020-11-06/1208699148.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2020-12-31",
+    "ex_date": "2021-08-23",
+    "cash_per_ten": 30,
+    "shares": 5584177165,
+    "url": "https://static.cninfo.com.cn/finalpage/2021-08-14/1210747699.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2021-06-30",
+    "ex_date": "2022-04-08",
+    "cash_per_ten": 10,
+    "shares": 5536677733,
+    "url": "https://static.cninfo.com.cn/finalpage/2022-03-31/1212745333.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2021-12-31",
+    "ex_date": "2022-08-05",
+    "cash_per_ten": 20,
+    "shares": 5536677733,
+    "url": "https://static.cninfo.com.cn/finalpage/2022-07-29/1214158362.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2022-06-30",
+    "ex_date": "2023-02-27",
+    "cash_per_ten": 10,
+    "shares": 5613841613,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-02-21/1215908147.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2022-12-31",
+    "ex_date": "2023-08-09",
+    "cash_per_ten": 10,
+    "shares": 5613841613,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-08-02/1217444821.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2023-12-31",
+    "ex_date": "2024-08-28",
+    "cash_per_ten": 23.8,
+    "shares": 5521943646,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-08-22/1220939473.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2024-06-30",
+    "ex_date": "2025-05-15",
+    "cash_per_ten": 10,
+    "shares": 5585138741,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-05-09/1223496025.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2024-12-31",
+    "ex_date": "2025-08-29",
+    "cash_per_ten": 20,
+    "shares": 5585138741,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-08-22/1224534765.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2025-09-30",
+    "ex_date": "2026-01-23",
+    "cash_per_ten": 10,
+    "shares": 5585138741,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-01-16/1224936369.PDF"
+  },
+  {
+    "code": "000651.SZ",
+    "report": "2025-12-31",
+    "ex_date": "2026-08-27",
+    "cash_per_ten": 20,
+    "shares": 5600910141,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-08-21/1225487186.PDF"
+  },
+  {
+    "code": "002415.SZ",
+    "report": "2024-12-31",
+    "ex_date": "2025-05-20",
+    "cash_per_ten": 7,
+    "shares": 9186059270,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-05-14/1223536197.PDF"
+  },
+  {
+    "code": "600406.SH",
+    "report": "2023-12-31",
+    "ex_date": "2024-06-14",
+    "cash_per_ten": 5.4,
+    "shares": 8013162142,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-06-07/1220289154.PDF"
+  },
+  {
+    "code": "600406.SH",
+    "report": "2024-06-30",
+    "ex_date": "2024-10-25",
+    "cash_per_ten": 1.35,
+    "shares": 8009970114,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-10-19/1221433223.PDF"
+  },
+  {
+    "code": "600406.SH",
+    "report": "2024-12-31",
+    "ex_date": "2025-06-27",
+    "cash_per_ten": 4.35,
+    "shares": 8001351712,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-06-23/1223954983.PDF"
+  },
+  {
+    "code": "600406.SH",
+    "report": "2025-06-30",
+    "ex_date": "2025-09-30",
+    "cash_per_ten": 1.47,
+    "shares": 7988286804,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-09-24/1224677229.PDF"
+  },
+  {
+    "code": "600406.SH",
+    "report": "2025-12-31",
+    "ex_date": "2026-06-30",
+    "cash_per_ten": 4.75,
+    "shares": 7986598901,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-06-24/1225383654.PDF"
+  },
+  {
+    "code": "600406.SH",
+    "report": "2026-06-30",
+    "ex_date": "2026-09-29",
+    "cash_per_ten": 1.53,
+    "shares": 7982729133,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-09-22/1225575117.PDF"
+  },
+  {
+    "code": "600600.SH",
+    "report": "2022-12-31",
+    "ex_date": "2023-07-14",
+    "cash_per_ten": 18,
+    "shares": 1364232790,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-07-07/1217228358.PDF",
+    "em_cash_per_ten": 13
+  },
+  {
+    "code": "600690.SH",
+    "report": "2018-12-31",
+    "ex_date": "2019-08-08",
+    "cash_per_ten": 3.51,
+    "shares": 6368474532,
+    "url": "https://static.cninfo.com.cn/finalpage/2019-08-02/1206491226.PDF",
+    "basis": "公告列明A股分派，含D股的公司总股本取东方财富"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2019-12-31",
+    "ex_date": "2020-07-16",
+    "cash_per_ten": 3.75,
+    "shares": 6579566627,
+    "url": "https://static.cninfo.com.cn/finalpage/2020-07-10/1208019529.PDF",
+    "basis": "公告列明A股分派，含D股的公司总股本取东方财富"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2020-12-31",
+    "ex_date": "2021-08-23",
+    "cash_per_ten": 3.66,
+    "shares": 9346772322,
+    "url": "https://static.cninfo.com.cn/finalpage/2021-08-11/1210717082.PDF",
+    "basis": "按公告所列参与利润分配的A股、D股及H股合计"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2021-12-31",
+    "ex_date": "2022-08-23",
+    "cash_per_ten": 4.6136,
+    "shares": 9364586585,
+    "url": "https://static.cninfo.com.cn/finalpage/2022-08-17/1214308958.PDF",
+    "basis": "按公告所列参与利润分配的A股、D股及H股合计"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2022-12-31",
+    "ex_date": "2023-08-25",
+    "cash_per_ten": 5.6692,
+    "shares": 9344557950,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-08-15/1217532205.PDF",
+    "basis": "按公告所列参与利润分配的A股、D股及H股合计"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2023-12-31",
+    "ex_date": "2024-08-16",
+    "cash_per_ten": 8.0131,
+    "shares": 9324143464,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-08-10/1220833308.PDF",
+    "basis": "按公告所列参与利润分配的A股、D股及H股合计"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2024-12-31",
+    "ex_date": "2025-07-25",
+    "cash_per_ten": 9.6504,
+    "shares": 9322644064,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-07-19/1224215237.PDF",
+    "basis": "按公告所列参与利润分配的A股、D股及H股合计"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2025-06-30",
+    "ex_date": "2025-11-07",
+    "cash_per_ten": 2.692,
+    "shares": 9311542364,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-11-01/1224780766.PDF",
+    "basis": "按公告所列参与利润分配的A股、D股及H股合计"
+  },
+  {
+    "code": "600690.SH",
+    "report": "2025-12-31",
+    "ex_date": "2026-08-21",
+    "cash_per_ten": 8.9151,
+    "shares": 9252080366,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-08-15/1225474602.PDF",
+    "basis": "按公告所列参与利润分配的A股、D股及H股合计"
+  },
+  {
+    "code": "600887.SH",
+    "report": "2026-09-30",
+    "ex_date": "2026-12-16",
+    "cash_per_ten": 4.2,
+    "shares": 6318835667,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-12-10/1225716614.PDF"
+  },
+  {
+    "code": "600900.SH",
+    "report": "2015-12-31",
+    "ex_date": "2016-07-19",
+    "cash_per_ten": 4,
+    "shares": 18500000000,
+    "url": "https://static.cninfo.com.cn/finalpage/2016-07-13/1202468389.PDF",
+    "em_cash_per_ten": 1.2946,
+    "other_shares": 3500000000,
+    "other_cash_per_ten": 1.2946
+  },
+  {
+    "code": "600900.SH",
+    "report": "2016-12-31",
+    "ex_date": "2017-07-14",
+    "cash_per_ten": 7.25,
+    "shares": 18500000000,
+    "url": "https://static.cninfo.com.cn/finalpage/2017-07-10/1203690729.PDF",
+    "other_shares": 3500000000,
+    "other_cash_per_ten": 6.5
+  },
+  {
+    "code": "600900.SH",
+    "report": "2022-12-31",
+    "ex_date": "2023-07-21",
+    "cash_per_ten": 8.533,
+    "shares": 23546295291,
+    "url": "https://static.cninfo.com.cn/finalpage/2023-07-17/1217309077.PDF",
+    "cash_total": 20092277840.1
+  },
+  {
+    "code": "600938.SH",
+    "report": "2021-12-31",
+    "ex_date": "2022-07-15",
+    "cash_per_ten": 10.0699,
+    "shares": 47637455984,
+    "url": "https://static.cninfo.com.cn/finalpage/2022-07-08/1213984602.PDF"
+  },
+  {
+    "code": "601088.SH",
+    "report": "2016-12-31",
+    "ex_date": "2017-07-10",
+    "cash_per_ten": 29.7,
+    "shares": 19889620455,
+    "url": "https://static.cninfo.com.cn/finalpage/2017-07-03/1203675941.PDF",
+    "em_cash_per_ten": 4.6
+  },
+  {
+    "code": "601225.SH",
+    "report": "2018-12-31",
+    "ex_date": "2019-07-11",
+    "cash_per_ten": 3.3,
+    "shares": 9695000000,
+    "url": "https://static.cninfo.com.cn/finalpage/2019-07-05/1206427090.PDF"
+  },
+  {
+    "code": "601225.SH",
+    "report": "2019-12-31",
+    "ex_date": "2020-07-10",
+    "cash_per_ten": 3.6,
+    "shares": 9695000000,
+    "url": "https://static.cninfo.com.cn/finalpage/2020-07-04/1208002388.PDF"
+  },
+  {
+    "code": "601225.SH",
+    "report": "2020-12-31",
+    "ex_date": "2021-07-09",
+    "cash_per_ten": 8,
+    "shares": 9695000000,
+    "url": "https://static.cninfo.com.cn/finalpage/2021-07-03/1210399285.PDF"
+  },
+  {
+    "code": "601225.SH",
+    "report": "2024-09-30",
+    "ex_date": "2025-01-17",
+    "cash_per_ten": 1.03,
+    "shares": 9695000000,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-01-10/1222285275.PDF",
+    "cash_total": 1000000000
+  },
+  {
+    "code": "601318.SH",
+    "report": "2017-12-31",
+    "ex_date": "2018-06-07",
+    "cash_per_ten": 12,
+    "shares": 18280241410,
+    "url": "https://static.cninfo.com.cn/finalpage/2018-05-31/1205017466.PDF",
+    "em_cash_per_ten": 10
+  },
+  {
+    "code": "601328.SH",
+    "report": "2025-06-30",
+    "ex_date": "2025-12-25",
+    "cash_per_ten": 1.563,
+    "shares": 88363784223,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-12-19/1224885231.PDF"
+  },
+  {
+    "code": "601328.SH",
+    "report": "2025-12-31",
+    "ex_date": "2026-07-10",
+    "cash_per_ten": 1.684,
+    "shares": 88363784223,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-07-06/1225410314.PDF"
+  },
+  {
+    "code": "601328.SH",
+    "report": "2026-06-30",
+    "ex_date": "2026-12-11",
+    "cash_per_ten": 1.68,
+    "shares": 88363784223,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-12-07/1225710431.PDF"
+  },
+  {
+    "code": "601601.SH",
+    "report": "2020-12-31",
+    "ex_date": "2021-06-30",
+    "cash_per_ten": 13,
+    "shares": 9620341455,
+    "url": "https://static.cninfo.com.cn/finalpage/2021-06-22/1210302625.PDF",
+    "em_cash_per_ten": 12
+  },
+  {
+    "code": "601898.SH",
+    "report": "2023-12-31",
+    "ex_date": "2024-08-20",
+    "cash_per_ten": 5.55,
+    "shares": 13258663400,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-08-13/1220848913.PDF",
+    "em_cash_per_ten": 4.42
+  },
+  {
+    "code": "601899.SH",
+    "report": "2014-12-31",
+    "ex_date": "2015-07-09",
+    "cash_per_ten": 0.8,
+    "shares": 21572813650,
+    "url": "https://static.cninfo.com.cn/finalpage/2015-07-03/1201231744.PDF"
+  },
+  {
+    "code": "603288.SH",
+    "report": "2023-12-31",
+    "ex_date": "2024-06-19",
+    "cash_per_ten": 6.6,
+    "shares": 5546080534,
+    "url": "https://static.cninfo.com.cn/finalpage/2024-06-13/1220337546.PDF"
+  },
+  {
+    "code": "603288.SH",
+    "report": "2024-12-31",
+    "ex_date": "2025-06-05",
+    "cash_per_ten": 8.6,
+    "shares": 5550311053,
+    "url": "https://static.cninfo.com.cn/finalpage/2025-05-29/1223712184.PDF"
+  },
+  {
+    "code": "603288.SH",
+    "report": "2025-06-30",
+    "ex_date": "2025-09-24",
+    "cash_per_ten": 2.6,
+    "shares": 5841535453,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225038237.PDF#page=46"
+  },
+  {
+    "code": "603288.SH",
+    "report": "2025-12-19",
+    "ex_date": "2026-02-06",
+    "cash_per_ten": 3,
+    "shares": 5846535453,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-01-31/1224960015.PDF"
+  },
+  {
+    "code": "603288.SH",
+    "report": "2025-12-31",
+    "ex_date": "2026-06-15",
+    "cash_per_ten": 8,
+    "shares": 5846535453,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-06-05/1225352596.PDF"
+  },
+  {
+    "code": "605499.SH",
+    "report": "2025-12-31",
+    "ex_date": "2026-05-18",
+    "cash_per_ten": 25,
+    "shares": 564768700,
+    "url": "https://static.cninfo.com.cn/finalpage/2026-05-12/1225292031.PDF"
+  }
+]

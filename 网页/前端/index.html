@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="theme-color" content="#0d1723" />
+  <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('valuation-theme') || 'light' } catch {}
+    window.valuationRequest = fetch('/api/model', {cache:'no-cache'})
+    window.valuationBody = window.valuationRequest.then(response => response.ok ? response.json() : null)
+    window.valuationBody.catch(() => {})
+    window.referenceRequest = fetch('/api/ex-rights', {cache:'no-cache',signal:AbortSignal.timeout?.(5000)})
+    window.referenceRequest.catch(() => {})
+  </script>
+  <title>价值研究 · A 股估值研究台</title>
+</head>
+<body><div id="app"></div><script type="module" src="/src/main.js"></script></body>
+</html>

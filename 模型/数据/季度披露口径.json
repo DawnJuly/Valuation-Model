@@ -1,0 +1,327 @@
+{
+  "002128.SZ": {
+    "2025-12-31": {
+      "annual": "https://static.cninfo.com.cn/finalpage/2026-04-15/1225102909.PDF#page=10",
+      "nine_month": "https://static.cninfo.com.cn/finalpage/2025-10-24/1224728755.PDF#page=9",
+      "pages": "9–12",
+      "unit": 1,
+      "q4": {
+        "operating_income_total": 7712059774.45,
+        "operating_income": 7712059774.45,
+        "parent_holder_net_profit": 1301148395.67,
+        "index_deduct_holder_net_profit": 1199052024.71,
+        "act_cash_flow_net": 1357706044.62
+      },
+      "original": {
+        "operating_costs": 14437628158.15,
+        "net_profit": 4948326832.9,
+        "operating_profit": 6124827885.47,
+        "financial_interest_expenses": 124807658.25,
+        "financial_interest_income": 15985432.24,
+        "invest_income": 98333317.9,
+        "associate_invest_income": 98333317.9,
+        "fair_changes_income": 0,
+        "pay_fixed_assets_etc_cash": 5487979955.36,
+        "invest_cash_flow_net": -5255047487.99,
+        "financing_cash_flow_net": -1298300983.21
+      },
+      "interim_page": 163,
+      "q2": {
+        "operating_income_total": 6926120179.88,
+        "operating_income": 6926120179.88,
+        "parent_holder_net_profit": 1227521785.53,
+        "index_deduct_holder_net_profit": 1197379102.52,
+        "act_cash_flow_net": 2076602924.23
+      },
+      "half": {
+        "operating_costs": 9334599964.7,
+        "net_profit": 3298136913.51,
+        "pay_fixed_assets_etc_cash": 2836998074.97,
+        "invest_cash_flow_net": -2640598658.9,
+        "financing_cash_flow_net": 136253955.41
+      },
+      "first_page": 7,
+      "q1": {
+        "operating_income_total": 7537446747.69,
+        "operating_income": 7537446747.69,
+        "parent_holder_net_profit": 1559048223.47,
+        "index_deduct_holder_net_profit": 1526770163.35,
+        "act_cash_flow_net": 1766277975.31
+      },
+      "q3": {
+        "operating_income_total": 7939331625.29,
+        "operating_income": 7939331625.29,
+        "parent_holder_net_profit": 1331370795.09,
+        "index_deduct_holder_net_profit": 1305352778.64,
+        "act_cash_flow_net": 4006892937.06
+      },
+      "first": {
+        "operating_costs": 4859373459.27,
+        "net_profit": 1744974620.1,
+        "pay_fixed_assets_etc_cash": 1169470578.06,
+        "invest_cash_flow_net": -1169629954.56,
+        "financing_cash_flow_net": 44445537.2
+      }
+    }
+  },
+  "601088.SH": {
+    "2025-12-31": {
+      "annual": "https://static.cninfo.com.cn/finalpage/2026-03-31/1225064293.PDF#page=10",
+      "nine_month": "https://static.cninfo.com.cn/finalpage/2025-10-25/1224736591.PDF#page=15",
+      "pages": "15–18",
+      "unit": 1000000,
+      "q4": {
+        "operating_income_total": 81765,
+        "operating_income": 81765,
+        "parent_holder_net_profit": 13797,
+        "index_deduct_holder_net_profit": 9885,
+        "act_cash_flow_net": 9806
+      },
+      "original": {
+        "operating_costs": 136321,
+        "net_profit": 46922,
+        "operating_profit": 58885,
+        "financial_interest_expenses": 1838,
+        "financial_interest_income": 1787,
+        "invest_income": 3155,
+        "associate_invest_income": 2753,
+        "fair_changes_income": 8,
+        "pay_fixed_assets_etc_cash": 30511,
+        "invest_cash_flow_net": -8880,
+        "financing_cash_flow_net": -74652
+      },
+      "interim_page": 74,
+      "q2": {
+        "operating_income_total": 68524,
+        "operating_income": 68524,
+        "parent_holder_net_profit": 12692,
+        "index_deduct_holder_net_profit": 12607,
+        "act_cash_flow_net": 25256
+      },
+      "half": {
+        "operating_costs": 88806,
+        "net_profit": 29628,
+        "pay_fixed_assets_etc_cash": 26037,
+        "invest_cash_flow_net": -19557,
+        "financing_cash_flow_net": -12833
+      },
+      "first_page": 14,
+      "q1": {
+        "operating_income_total": 69585,
+        "operating_income": 69585,
+        "parent_holder_net_profit": 11949,
+        "index_deduct_holder_net_profit": 11705,
+        "act_cash_flow_net": 20538
+      },
+      "q3": {
+        "operating_income_total": 75042,
+        "operating_income": 75042,
+        "parent_holder_net_profit": 14411,
+        "index_deduct_holder_net_profit": 14392,
+        "act_cash_flow_net": 19459
+      },
+      "first": {
+        "operating_costs": 45882,
+        "net_profit": 14662,
+        "pay_fixed_assets_etc_cash": 11563,
+        "invest_cash_flow_net": -1268,
+        "financing_cash_flow_net": -6922
+      }
+    }
+  },
+  "601898.SH": {
+    "2025-12-31": {
+      "annual": "https://static.cninfo.com.cn/finalpage/2026-03-28/1225047161.PDF#page=8",
+      "nine_month": "https://static.cninfo.com.cn/finalpage/2025-10-28/1224740848.PDF#page=13",
+      "pages": "13–16",
+      "unit": 1000,
+      "q4": {
+        "operating_income_total": 37472383,
+        "operating_income": 37472383,
+        "parent_holder_net_profit": 5398947,
+        "index_deduct_holder_net_profit": 5327718,
+        "act_cash_flow_net": 8681620
+      },
+      "original": {
+        "operating_costs": 81892695,
+        "net_profit": 15203468,
+        "operating_profit": 18930307,
+        "financial_interest_expenses": 1587543,
+        "financial_interest_income": 107494,
+        "invest_income": 1505838,
+        "associate_invest_income": 1502638,
+        "fair_changes_income": 0,
+        "pay_fixed_assets_etc_cash": 15369951,
+        "invest_cash_flow_net": -23608454,
+        "financing_cash_flow_net": -2202430
+      },
+      "interim_page": 59,
+      "q2": {
+        "operating_income_total": 36044475,
+        "operating_income": 36044475,
+        "parent_holder_net_profit": 3726832,
+        "index_deduct_holder_net_profit": 3711175,
+        "act_cash_flow_net": 7289396
+      },
+      "half": {
+        "operating_costs": 56110025,
+        "net_profit": 9419660,
+        "pay_fixed_assets_etc_cash": 11257456,
+        "invest_cash_flow_net": -17603323,
+        "financing_cash_flow_net": -1042655
+      },
+      "first_page": 12,
+      "q1": {
+        "operating_income_total": 38391521,
+        "operating_income": 38391521,
+        "parent_holder_net_profit": 3977869,
+        "index_deduct_holder_net_profit": 3942074,
+        "act_cash_flow_net": 376151
+      },
+      "q3": {
+        "operating_income_total": 36148319,
+        "operating_income": 36148319,
+        "parent_holder_net_profit": 4779929,
+        "index_deduct_holder_net_profit": 4736074,
+        "act_cash_flow_net": 13444767
+      },
+      "first": {
+        "operating_costs": 28929189,
+        "net_profit": 4885939,
+        "pay_fixed_assets_etc_cash": 5750612,
+        "invest_cash_flow_net": -8237684,
+        "financing_cash_flow_net": 299148
+      }
+    }
+  },
+  "601600.SH": {
+    "2025-12-31": {
+      "annual": "https://static.cninfo.com.cn/finalpage/2026-03-28/1225048106.PDF#page=11",
+      "nine_month": "https://static.cninfo.com.cn/finalpage/2025-10-28/1224745433.PDF#page=9",
+      "pages": "9–12",
+      "unit": 1000,
+      "q4": {
+        "operating_income_total": 64609492,
+        "operating_income": 64609492,
+        "parent_holder_net_profit": 1801825,
+        "index_deduct_holder_net_profit": 1747897,
+        "act_cash_flow_net": 8712123
+      },
+      "original": {
+        "operating_costs": 145961230,
+        "net_profit": 17296033,
+        "operating_profit": 20787185,
+        "financial_interest_expenses": 1800292,
+        "financial_interest_income": 255898,
+        "invest_income": 981897,
+        "associate_invest_income": 601535,
+        "fair_changes_income": -80670,
+        "pay_fixed_assets_etc_cash": 6814539,
+        "invest_cash_flow_net": -7945815,
+        "financing_cash_flow_net": -9164513
+      },
+      "interim_page": 69,
+      "q2": {
+        "operating_income_total": 60608523,
+        "operating_income": 60608523,
+        "parent_holder_net_profit": 3533080,
+        "index_deduct_holder_net_profit": 3497330,
+        "act_cash_flow_net": 8004971
+      },
+      "half": {
+        "operating_costs": 96879498,
+        "net_profit": 11095457,
+        "pay_fixed_assets_etc_cash": 4695712,
+        "invest_cash_flow_net": -4789899,
+        "financing_cash_flow_net": -4803825
+      },
+      "first_page": 9,
+      "q1": {
+        "operating_income_total": 55783601,
+        "operating_income": 55783601,
+        "parent_holder_net_profit": 3537681,
+        "index_deduct_holder_net_profit": 3443871,
+        "act_cash_flow_net": 6259774
+      },
+      "q3": {
+        "operating_income_total": 60123601,
+        "operating_income": 60123601,
+        "parent_holder_net_profit": 3801332,
+        "index_deduct_holder_net_profit": 3774951,
+        "act_cash_flow_net": 11115473
+      },
+      "first": {
+        "operating_costs": 46935868,
+        "net_profit": 5471301,
+        "pay_fixed_assets_etc_cash": 2460968,
+        "invest_cash_flow_net": -1542884,
+        "financing_cash_flow_net": -863310
+      }
+    }
+  },
+  "600026.SH": {
+    "2025-12-31": {
+      "annual": "https://static.cninfo.com.cn/finalpage/2026-03-27/1225038087.PDF#page=9",
+      "nine_month": "https://static.cninfo.com.cn/finalpage/2025-10-31/1224773597.PDF#page=10",
+      "pages": "10–13",
+      "unit": 1,
+      "q4": {
+        "operating_income_total": 6784355659.07,
+        "operating_income": 6784355659.07,
+        "parent_holder_net_profit": 1314415306.9,
+        "index_deduct_holder_net_profit": 859072806.7,
+        "act_cash_flow_net": 2561866947.46
+      },
+      "original": {
+        "operating_costs": 13255156687.27,
+        "net_profit": 3034415986.78,
+        "operating_profit": 3494393152.56,
+        "financial_interest_expenses": 1011304138.04,
+        "financial_interest_income": 129998013.67,
+        "invest_income": 979125131.08,
+        "associate_invest_income": 958510380.85,
+        "fair_changes_income": 0,
+        "pay_fixed_assets_etc_cash": 2449709508.32,
+        "invest_cash_flow_net": -2125940103.91,
+        "financing_cash_flow_net": -2766687763.24
+      },
+      "interim_page": 57,
+      "q2": {
+        "operating_income_total": 5888731288.39,
+        "operating_income": 5888731288.39,
+        "parent_holder_net_profit": 1161781777.24,
+        "index_deduct_holder_net_profit": 1065988115.93,
+        "act_cash_flow_net": 2050617522.09
+      },
+      "half": {
+        "operating_costs": 8943589302.17,
+        "net_profit": 2070883982.69,
+        "pay_fixed_assets_etc_cash": 1822647016.16,
+        "invest_cash_flow_net": -1469185140.77,
+        "financing_cash_flow_net": 380602460.06
+      },
+      "first_page": 9,
+      "q1": {
+        "operating_income_total": 5753004599.2,
+        "operating_income": 5753004599.2,
+        "parent_holder_net_profit": 707702522.84,
+        "index_deduct_holder_net_profit": 707396352.55,
+        "act_cash_flow_net": 1028994836.35
+      },
+      "q3": {
+        "operating_income_total": 5466168242.83,
+        "operating_income": 5466168242.83,
+        "parent_holder_net_profit": 853411313.76,
+        "index_deduct_holder_net_profit": 710154909.62,
+        "act_cash_flow_net": 1747668064.36
+      },
+      "first": {
+        "operating_costs": 4540851840.05,
+        "net_profit": 801240569,
+        "pay_fixed_assets_etc_cash": 656079577.49,
+        "invest_cash_flow_net": -729550710.71,
+        "financing_cash_flow_net": -752673142.09
+      }
+    }
+  }
+}

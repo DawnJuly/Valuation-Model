@@ -1,0 +1,5 @@
+.cache/
+.venv/
+/构建产物/
+/前端/dist/
+.hypothesis/
