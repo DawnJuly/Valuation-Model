@@ -13,6 +13,37 @@ def finite(value):
     return type(value) in (float, int) and math.isfinite(value)
 
 
+def score_weights(data, *, sensitivity=False):
+    """每个因子恰好出现一次，定义与编号可以同时调序。"""
+    factors = data['factors']
+    ids = data.get('factor_ids', range(len(factors)))
+    if (len(ids) != len(factors) or any(type(i) is not int for i in ids)
+            or set(ids) != set(range(len(factors)))):
+        raise ValueError('因子编号重复、越界或与定义数不符')
+    weights = [(f'factor{i}', definition[1]) for i, definition in zip(ids, factors)]
+    if any(not finite(w) or w < 0 for _, w in weights) or not any(w > 0 for _, w in weights):
+        raise ValueError('权重必须有限、非负且至少一项为正')
+    if not sensitivity and (any(type(w) is not int for _, w in weights) or sum(w for _, w in weights) != 100):
+        raise ValueError('因子权重必须为非负整数且合计为 100')
+    return weights
+
+
+def weighted_score(stock, weights):
+    """只对有值的因子归一，错误输入不可用缺失值代替。"""
+    total = present = 0
+    for field, weight in weights:
+        value = stock.get(field)
+        if value is None:
+            continue
+        if not finite(value) or not 0 <= value <= 100:
+            raise ValueError(f"{stock.get('code')} {field} 超出有效分数范围")
+        total += value * weight
+        present += weight
+    if not present:
+        raise ValueError(f"{stock.get('code')} 无有效评分权重")
+    return total / present, present
+
+
 def primary_missing(meta):
     """只有同花顺原始序列确实没有当日值且没有解析异常时，才允许用东财同日 PE 替代。"""
     return meta.get('value') is None and meta.get('missing') is True and not meta.get('error')
@@ -92,6 +123,22 @@ def reconcile(s, external, official, day):
                                   ('pb','PB MRQ','PB_MRQ',(s.get('bps') or 0)*s['shares'])]:
         meta = (official['stocks'].get(code) or {}).get(k) or {}
         primary, peer = meta.get('value'), e.get(column)
+        extension = meta.get('extension') or {}
+        change = extension.get('share_change') if k == 'pb' else None
+        if change is not None:
+            # 调整只用于同花顺续算点。财报切换、股本证据过期或缺失时不能据此发布。
+            if (not extension.get('extended') or not ths or not isinstance(change, dict)
+                    or change.get('period') != s['period']
+                    or not s['period'] < change.get('effective', '') <= ths['effective'] <= day
+                    or change.get('after') != ths['shares']
+                    or not all(finite(v) and v > 0 for v in (change.get('before'), change.get('after'),
+                        extension.get('official_last_value'), extension.get('price_ratio'), primary))
+                    or not math.isclose(primary, extension['official_last_value'] * extension['price_ratio']
+                                        * change['after'] / change['before'], rel_tol=1e-10)):
+                errors.append('PB MRQ股本续算证据不一致')
+            else:
+                notes['PB MRQ股本续算'] = dict(change, anchor=extension['official_last_date'],
+                    original=extension['official_last_value'], value=primary)
         fallback = k == 'pe' and primary_missing(meta)
         if fallback:
             if not s.get('pe_fallback') or s.get('pe_pos') is not None:

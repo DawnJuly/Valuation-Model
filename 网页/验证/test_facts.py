@@ -1,5 +1,7 @@
 """独立的年报证据、跨期修订、名单追溯和同股本现金流性质。"""
 import csv
+import gzip
+import os
 import json
 from copy import deepcopy
 from pathlib import Path
@@ -22,6 +24,47 @@ CODES = st.sampled_from(sorted(STOCKS))
 
 
 class FactChecks(TestCase):
+    @given(CODES, st.sampled_from(['代码','公司','行业']))
+    def test_company_mapping_is_a_bijection(self, code, field):
+        from assemble_model import company_codes
+        rows = [{'代码':s['code'],'公司':s['name'],'行业':s['sector']} for s in STOCKS.values()]
+        self.assertEqual(company_codes(reversed(rows), STOCKS.values()), set(STOCKS))
+        item = next(r for r in rows if r['代码']==code)
+        with self.assertRaises(ValueError):
+            company_codes(rows+[item], STOCKS.values())
+        item[field] += '错误'
+        with self.assertRaises(ValueError):
+            company_codes(rows, STOCKS.values())
+
+    @settings(max_examples=12)
+    @given(CODES, st.integers(1, 7))
+    def test_financial_evidence_is_bound_to_content_and_company(self, code, amount):
+        with TemporaryDirectory() as folder, patch.object(history, 'DATA', Path(folder)):
+            table = Path(folder) / f'{code}-cash.json.gz'
+            basis = Path(folder) / 'basis.json'
+            row = dict(SECUCODE=code, REPORT_DATE='2025-12-31', amount=amount)
+            def save(*rows):
+                table.write_bytes(gzip.compress(json.dumps(rows).encode(), compresslevel=0, mtime=0))
+            save(row)
+            basis.write_text(str(amount))
+            with self.assertRaisesRegex(ValueError, '发生变化'):
+                with history.evidence_batch():
+                    first = history.table_cache(Path(folder), code, 'cash')
+                    self.assertEqual(history.evidence(basis.name), amount)
+                    stamps = [p.stat().st_mtime_ns for p in (table, basis)]
+                    save(dict(row, amount=amount+1))
+                    basis.write_text(str(amount+1))
+                    for path, stamp in zip((table,basis),stamps):
+                        os.utime(path, ns=(stamp,stamp))
+                    self.assertEqual(history.evidence(basis.name), amount)
+                    self.assertIs(history.table_cache(Path(folder), code, 'cash'), first)
+            self.assertEqual(history.table_cache(Path(folder), code, 'cash')[row['REPORT_DATE']]['amount'], amount+1)
+            self.assertEqual(history.evidence(basis.name), amount+1)
+            for invalid in [(row,row), (dict(row, SECUCODE='999999.SH'),), (dict(row, REPORT_DATE='2026-02-30'),)]:
+                save(*invalid)
+                with self.assertRaises(ValueError):
+                    history.table_cache(Path(folder), code, 'cash')
+
     def test_fiscal_quarter_against_filing(self):
         with Path(__file__).with_name('年报分季证据.csv').open(encoding='utf-8-sig') as file:
             rows=list(csv.DictReader(file))

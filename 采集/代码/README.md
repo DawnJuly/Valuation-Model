@@ -36,7 +36,7 @@
 
 ## 同日核验与分项归集
 
-[collect_market_checks.py](collect_market_checks.py) 取同花顺历次股本变动，分批读取东方财富总股本、市值、PE、PB 和已披露报告期。[collect_leaders.py](collect_leaders.py) 按[同花顺 F10 行业对比](../数据/采集缓存/leaders/README.md)的可见成员比较累计扣非净利润。任一企业披露年报或中报后，全池取上一期年报或中报的扣非净利润。分派历史使用 [collect_dividend_history.py](collect_dividend_history.py) 与实施公告核对。建议通过 [dashboard_update.py](dashboard_update.py) 运行，暂存区通过检查后才替换正式文件。
+[collect_market_checks.py](collect_market_checks.py) 提供同花顺生效股本采集，收盘更新在估值续算前调用。独立核验复用同批股本证据，分批读取东方财富总股本、市值、PE、PB 和已披露报告期。[collect_leaders.py](collect_leaders.py) 按[同花顺 F10 行业对比](../数据/采集缓存/leaders/README.md)的可见成员比较累计扣非净利润。任一企业披露年报或中报后，全池取上一期年报或中报的扣非净利润。分派历史使用 [collect_dividend_history.py](collect_dividend_history.py) 与实施公告核对。建议通过 [dashboard_update.py](dashboard_update.py) 运行，暂存区通过检查后才替换正式文件。
 
 ## 日常数据核对
 
@@ -46,3 +46,5 @@
 - [dividend_events.py](dividend_events.py) 读取同花顺实施记录。[collect_dividend_history.py](collect_dividend_history.py) 对照东方财富与巨潮，年报披露日缺失时使用次年 4 月 30 日，无法形成五年窗口时返回空窗口。
 - [archive_dividends.py](archive_dividends.py) 单独核对滚动模型起点前的分派。可在根目录用 Python 直接运行。专项证据和股改对价另列，输出 [历史分派](../数据/采集缓存/dividends/历史分派.csv)。
 - PE 请求分别记录连接和读取超时，单次限时分别为 5 秒和 12 秒，最多三次。仅全部尝试超时才标为超时缺失。格式错、证券错和矛盾响应不能降级为普通空值。日线优先使用同花顺成交量额，新浪同日收盘相符后可补齐，仍要核对成交股数和最高最低价范围。
+- 独立核对按批检查证券、交易日、分页和总记录数。连接失败、超时或 HTTP 502、503、504 时至多请求三次。限流、证书错误、分页或解析异常直接报告。同一期财报按截止日内的披露日期选择，日期相同而利润冲突、或同一生效日的总股本冲突时，暂停对应公司的估值。
+- [并发请求](../../模型/代码/shared/market_batch.py)限制同时工作的线程数与请求间隔，在途队列最多容纳两批任务。按输入顺序取回结果，避免较快的响应与其他公司错配。

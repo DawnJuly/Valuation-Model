@@ -53,6 +53,7 @@ class SnapshotTest {
             var item = result.get("stocks").get(i);
             var src = raw.get("stocks").get(i);
             for (var field : List.of("code", "name", "full_rank", "global_rank", "selected", "score", "price", "central_gap", "em_pe", "em_pb",
+                    "score_base", "bonus", "buyback_bonus", "leader_bonus", "ah_bonus", "penalty", "dividend_penalty",
                     "val_stress", "val_central_final", "val_recovery", "pe_pos", "pb_pos", "gross", "factor13",
                     "eligible", "eligibility_reasons", "period_status", "publication_hold", "dividend_window",
                     "rank", "pe_pos_source", "pb_pos_source"))
@@ -220,6 +221,29 @@ class SnapshotTest {
             }
         }
         assertFalse(sectors.isEmpty());
+    }
+
+    @Test void publishedScoresMustReconcileEvenIfOrderIsUnchanged() throws Exception {
+        var root = JSON.readTree(FILE.toFile());
+        var ids = (com.fasterxml.jackson.databind.node.ArrayNode)root.get("factor_ids");
+        for (int i = 0; i < ids.size(); i++) {
+            var old = ids.get(i);
+            ids.set(i, ids.get((i + 1) % ids.size()));
+            assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+            ids.set(i, old);
+        }
+        var keys = new ArrayList<>(List.of("score", "score_base", "weight_present", "penalty",
+                "bonus", "ah_bonus", "buyback_bonus", "leader_bonus"));
+        for (var id : ids) keys.add("factor" + id.asInt());
+        for (int i = 0; i < keys.size(); i++) {
+            var row = (ObjectNode)root.get("stocks").get(i % root.get("stocks").size());
+            var key = keys.get(i);
+            var old = row.get(key);
+            row.put(key, row.path(key).asDouble() + 0.001);
+            assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)), key);
+            row.set(key, old);
+        }
+        SnapshotStore.project(JSON.writeValueAsBytes(root));
     }
 
     @Test void rejectsAnySwappedRanks() throws Exception {

@@ -9,5 +9,6 @@
 | 榜单、筛选和自选 | [App.vue](src/App.vue) 持有当前快照和视图。筛选和展示排序不能改变原池名次 |
 | 表头与单位 | [columns.js](src/columns.js) 定义指标与格式，[ColumnEditor.vue](src/ColumnEditor.vue) 编辑草稿，保存时剔除无效键 |
 | 价格与比较 | [format.js](src/format.js) 统一计算空间和线性刻度。榜单、[详情](src/Detail.vue)与[自选比较](src/Comparison.vue)使用未舍入值，暂停标记优先于残留价格 |
+| 评分拆解 | [详情](src/Detail.vue)根据 [format.js](src/format.js) 展示原始加减分。加权与合计在模型和 Spring 分别核对，界面只对展示值舍入 |
 | K 线 | [kline.js](src/kline.js) 核对日线和月末价格，聚合周期、均线及技术指标。除权参考仅影响可比前收和涨跌。图表与副图共享可见窗口及光标 |
 | 任务 | [Updates.vue](src/Updates.vue) 处理本机更新、进度和终止。提交前运行[浏览器检查](../验证/browser_check.py)验证桌面和移动端 |

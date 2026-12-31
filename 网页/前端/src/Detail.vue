@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Star, X, CircleCheck, ExternalLink, ChevronRight } from '@lucide/vue'
 import KlineChart from './KlineChart.vue'
-import { num, pct, sign, valuationScale } from './format'
+import { num, pct, sign, signedNum, valuationScale, percentileSource, scoreBreakdown } from './format'
 const props = defineProps({ stock: Object, neighbor: Object, model: Object, favorite: Boolean })
 defineEmits(['star', 'close'])
 const tab = ref(0)
@@ -11,11 +11,7 @@ watch(() => props.stock.code, () => {
   tab.value = 0
   if (panel.value) panel.value.scrollTop = 0
 }, { immediate: true })
-function origin(s,key) {
-  if (key==='pe' && s.pe_fallback) return '东方财富（倍数）'
-  if (s[key+'_pos']==null) return '无可用分位'
-  return s[key+'_pos_source']?.includes('延伸') ? '同花顺（按收盘价续算）' : '同花顺'
-}
+const scoreSummary = computed(()=>scoreBreakdown(props.stock))
 const evidenceLevels = { A: '直接证据', B: '部分支持', C: '间接证据', D: '证据不足' }
 const scoreRows = computed(() => {
   const evidence = new Map((props.stock.moat_dimensions ?? []).map(item => [item.dimension, item]))
@@ -78,7 +74,7 @@ const cash = [['每股股息 / 元','dps',num], ['股息率 TTM','div_yield',pct
       <dl><div v-for="[label,key,f] in metrics" :key="key"><dt>{{ label }}</dt><dd>{{ f(stock[key]) }}</dd></div></dl>
       <div class="sample-window">
         <p v-for="metric in ['pe','pb']" :key="metric" class="hint">
-          {{ metric.toUpperCase() }} 来源 {{ origin(stock,metric) }}
+          {{ metric.toUpperCase() }} 来源 {{ percentileSource(stock,metric) }}
           <span v-if="stock[metric+'_pos']!=null && stock[metric+'_n']">{{ stock[metric+'_start'] }} 至 {{ stock[metric+'_end'] }} · {{ stock[metric+'_n'] }} 日</span>
           <span v-else>分位缺失，不参与评分</span>
         </p>
@@ -94,6 +90,21 @@ const cash = [['每股股息 / 元','dps',num], ['股息率 TTM','div_yield',pct
     </template>
     <template v-else-if="tab===1">
       <p v-if="reason" class="why">研究池资格 · {{ reason }}</p>
+      <section v-if="scoreSummary" class="score-summary" aria-label="综合得分构成">
+        <div class="score-equation">
+          <span>加权基础分<b>{{ num(stock.score_base) }}</b></span>
+          <span>加分<b>{{ signedNum(scoreSummary.extra) }}</b></span>
+          <span>扣分<b>{{ stock.penalty ? '−'+num(stock.penalty) : num(0) }}</b></span>
+          <span>综合得分<b>{{ num(stock.score) }}</b></span>
+        </div>
+        <div v-if="scoreSummary.items.length" class="score-adjustments">
+          <span v-for="[label,amount] in scoreSummary.items" :key="label">
+            {{ label }} <strong>{{ signedNum(amount) }}</strong>
+          </span>
+        </div>
+        <p v-if="scoreSummary.clipped" class="hint">综合得分限定在 0 至 100 分。</p>
+        <p v-else-if="scoreSummary.rounding" class="hint">按未舍入值合计，分项显示值相加可能有尾差。</p>
+      </section>
       <h3>因子得分 <small>有效权重 {{ stock.weight_present }}%</small></h3>
       <component v-for="{id,label,weight,note,score,evidence} in scoreRows" :key="stock.code + ':' + id"
                  :is="evidence ? 'details' : 'div'" :class="{'moat-item': evidence}">

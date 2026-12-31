@@ -20,7 +20,7 @@ for _path in (SHARED, CODE, ROOT/'采集/代码'):
         sys.path.insert(0, str(_path))
 
 from audit import cash_quality, refresh_leaders
-from history import gross_margin, quarter_basis, FINANCIAL, ago, field, finance_history, growth, median, reprice, table_cache, ttm
+from history import evidence, evidence_batch, gross_margin, quarter_basis, FINANCIAL, ago, field, finance_history, growth, median, reprice, table_cache, ttm
 from refresh_prices import clip, pos, ratio, update_prices_and_scores
 from valuation_engines import prepare
 
@@ -103,7 +103,6 @@ def build_stock(code, name, sector, meta, notice_row, cache, data, exceptions, g
         prior_fcf.append((ocf-capex)/1e8 if None not in (ocf, capex) else None)
     adj = lambda day: field(pnl, day, adj_key)
     def quarter(stamp):
-        from history import evidence
         annual = f'{stamp.year}-12-31'
         raw = evidence('季度披露口径.json').get(stock['code'],{}).get(annual,{})
         disclosed = raw.get(f'q{stamp.month//3}',{}).get(adj_key)
@@ -209,6 +208,16 @@ def build(args):
     return assemble(read_json(args.snapshot),args.cache,args.profiles,args.source,args.governance)
 
 
+def company_codes(rows, stocks):
+    identities = [(r['代码'], r['公司'], r['行业']) for r in rows]
+    expected = [(s['code'], s['name'], s['sector']) for s in stocks]
+    codes = {item[0] for item in identities}
+    if not codes or len(identities) != len(codes) or sorted(identities) != sorted(expected):
+        raise ValueError('公司清单存在重复或证券代码、名称、行业与估值快照不一致')
+    return codes
+
+
+@evidence_batch()
 def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_path=SOURCE,
              governance_path=DATA/'公司治理风险核查.json'):
     """从磁盘输入重算财务与行情，调用者提供可修改的行业研究底稿。"""
@@ -218,7 +227,7 @@ def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_p
     profiles = read_json(profiles_path)
     source = read_json(source_path)
     governance = read_json(governance_path)
-    facts = read_json(DATA/'同花顺财务指标.json')
+    facts = evidence('同花顺财务指标.json')
     news = read_json(DATA/'治理公告跟踪.json')
     if facts['asof'] != source['asof'] or news['through'] != source['asof']:
         raise ValueError('同花顺财务指标与治理公告未覆盖收盘日')
@@ -226,13 +235,11 @@ def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_p
     exceptions = read_json(exceptions_path) if exceptions_path.exists() else {}
     notices = notices_by_code(manifest_rows())
     with COMPANIES.open(encoding='utf-8-sig') as handle:
-        companies = {r['代码'] for r in csv.DictReader(handle)}
+        companies = company_codes(csv.DictReader(handle), data['stocks'])
     if (sorted(companies) != news.get('coverage') or companies != set(facts['companies'])
             or any(e.get('code') not in companies or not news['from_date'] < e['date'] <= source['asof']
                    for e in news['events'].values())):
         raise ValueError('财务或公告覆盖不完整，或存在跨日记录')
-    if companies != {s['code'] for s in data['stocks']}:
-        raise ValueError('公司清单和估值快照范围不一致')
     if set(profiles) != set(data['sectors']):
         raise ValueError('行业配置范围不一致')
     if governance['asof'] > source['asof']:

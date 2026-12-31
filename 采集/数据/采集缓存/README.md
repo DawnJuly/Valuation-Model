@@ -1,14 +1,20 @@
-# 采集缓存
+# 采集缓存与复算证据
 
-采集程序把接口响应和公告索引保存在这里。排查某一报告期缺表时，核对 finance 中的同花顺原始响应、cninfo 中的公告索引，以及财报中的报告和比较工作簿。
+这里同时保存可重放的原始数据和本机临时索引。排查一家公司时，用带交易所后缀的证券代码找到文件，按 gzip 解压 JSON，再比对基准日、证券代码和报告期。正式复算依赖下表中的资料，清理空间时请保留。
 
-| 内容 | 用途 |
-| --- | --- |
-| cninfo（本机 `cninfo`） | 按证券代码保存的巨潮公告检索响应 |
-| [finance](finance/README.md) | 财务接口压缩响应及同花顺三表缓存 |
-| announcements.json | 跨公司和报告期的公告索引，用于复用已检索报告 |
-| [kline](kline/README.md) | 不复权日线、成交股数、按交易日核验的成交金额及来源 |
-| valuation、valuation_em | 同花顺官方PE/PB估值的原始压缩响应，以及东方财富辅助核验的日度响应；用于离线重算分位与核对截止日 |
-| hk_reports（本机 `hk_reports`） | 港股 2016–2026 年公告标题目录（`raw/`）、筛选候选与复核底稿（`out/`）、下载临时文件、失败明细与逐份日志；由 [hk_reports 流程](../../代码/hk_reports/README.md) 管理，本地保留、不纳入版本控制 |
+| 目录 | 文件与用途 | 复核入口 |
+| --- | --- | --- |
+| `finance/ths` | 每家公司各一份资产负债表 `-debt`、利润表 `-benefit` 和现金流量表 `-cash` | [财务采集](../../代码/ashare_finance.py)与[三表复算](../../../模型/代码/shared/history.py) |
+| `valuation` | 同花顺 F10 每家公司两份响应，后缀为 `-pe.json.gz` 与 `-pb.json.gz` | [同花顺走势](../../代码/ths_valuation_percentiles.py)与[基准日处理](../../代码/update_daily_market.py) |
+| `valuation_em` | 东方财富日度核对响应，每家公司一份 `证券代码.json.gz` | [验证脚本](../../代码/validate_valuation_percentiles_em.py)按目标日截断，支持 `--offline` |
+| [dividends](dividends/README.md) | 实施方案、除息和送转记录 | 逐事件核对现金分配和股本变化 |
+| [leaders](leaders/README.md) | 同花顺行业方向、可见同行名单和扣非利润 | 比较期和名次复核 |
+| [kline](kline/README.md) | 不复权日线、成交量额与除权参考 | 图表及月末收盘核对 |
 
-财务缓存默认由 [batch_finance.py](../../代码/batch_finance.py) 与 [ashare_finance.py](../../代码/ashare_finance.py) 管理，估值分位缓存由 [ths_valuation_percentiles.py](../../代码/ths_valuation_percentiles.py) 与 [validate_valuation_percentiles_em.py](../../代码/validate_valuation_percentiles_em.py) 管理。需要复核时优先读取已保存的同花顺三表响应和公告索引；新取得的东方财富核验响应按查询哈希保存在 `finance`。接口中间响应与临时文件不随财报发布，核验明细只发布到[财报](../../../财报/README.md)的 `数据核验/<年份>.csv`。
+同花顺的 `latest.quantile` 单位为百分位点。按日期截取或续算时，原响应不改写，处理依据见[主分位](../../../模型/数据/同花顺估值分位.json)。东方财富辅助分位使用正倍数样本，计算历史观测值不高于当日值的比例，结果见[辅助分位](../../../模型/数据/东方财富辅助估值分位.json)。两源起点可能不同，辅助分位不参与评分。PE 倍数补缺的条件见[模型说明](../../../模型/说明/模型说明.md)。
+
+## 本机资料
+
+- `cninfo` 和 `announcements.json` 保存巨潮公告检索结果与公告索引。[港股采集](../../代码/hk_reports/README.md)在 `hk_reports` 保存公告标题、候选、下载明细和日志。
+- `finance` 直属的压缩响应按查询内容命名，供东方财富财务核对使用。核验结果见[财报](../../../财报/README.md)下的 `数据核验`。日线校验索引可由日线原始数据重算。
+- 网页的构建产物、运行日志、虚拟环境与下载依赖独立于这些研究输入。入口见[看板说明](../../../网页/README.md)。

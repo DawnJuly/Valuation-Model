@@ -185,13 +185,17 @@ def collect(model, codes=None):
             existing = list(csv.reader(handle))[1:]
     reference = fx_reference(asof)
     fx = fx_rates(asof, reference=reference)
-    # A date already in the published CSV keeps its shared currency conversion.
+    # 历史折算按归档保留。完整更新以本次同日汇率为准，局部补抓沿用其余配对的同日值。
     current_rates = {float(row[7]) for row in existing if row[4] == asof}
     if len(current_rates) > 1:
         raise ValueError(f'{asof} 配对间折算汇率不一致')
     for row in existing:
-        fx[row[4]] = {'CNY': float(row[7])}
-    fx[asof]['CNY'] = check_fx(fx[asof]['CNY'], reference)
+        if row[4] < asof:
+            fx[row[4]] = {'CNY': float(row[7])}
+    current = check_fx(fx[asof]['CNY'], reference)
+    if selected != expected and current_rates:
+        current = check_fx(next(iter(current_rates)), reference)
+    fx[asof]['CNY'] = current
 
     def one(stock):
         code = stock['code']

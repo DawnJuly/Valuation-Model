@@ -69,9 +69,15 @@ def verify_quotes(session, codes, asof, values, delay=.2, workers=1):
                         'fields1':'f1,f2,f3,f4,f5,f6','fields2':'f51,f52,f53,f54,f55,f56,f57'},
                 timeout=12)
             response.raise_for_status()
-            lines = response.json()['data']['klines']
-            quote = next(line.split(',') for line in lines if line.startswith(asof+','))
-            row['eastmoney_close'] = _valid_close(quote[2])
+            data = response.json()['data']
+            if (not isinstance(data, dict) or data.get('code') != symbol
+                    or ('market' in data and str(data['market']) != secid[0])):
+                raise ValueError('证券代码或交易所不符')
+            lines = data['klines']
+            if (not isinstance(lines, list) or len(lines) != 1 or not isinstance(lines[0], str)
+                    or not lines[0].startswith(asof+',')):
+                raise ValueError('单日行情缺失、重复或错期')
+            row['eastmoney_close'] = _valid_close(lines[0].split(',')[2])
         except (requests.RequestException, KeyError, TypeError, ValueError, IndexError, StopIteration) as exc:
             row['quote_errors'].append(f'东方财富：{type(exc).__name__}')
         ths, em, qq = row['ths_close'], row['eastmoney_close'], row['price']
@@ -93,7 +99,8 @@ def verify_quotes(session, codes, asof, values, delay=.2, workers=1):
     # 东方财富连接不可用时，用新浪同日收盘进行独立补核。
     for offset in range(0, len(codes), 30):
         batch = codes[offset:offset+30]
-        symbols = ','.join(code[-2:].lower()+code[:6] for code in batch)
+        requested = {code[-2:].lower()+code[:6]:code[:6] for code in batch}
+        symbols = ','.join(requested)
         try:
             response = session.get('https://hq.sinajs.cn/list='+symbols, headers={'Referer': 'https://finance.sina.com.cn/', 'User-Agent': 'Mozilla/5.0'}, timeout=20)
             response.raise_for_status()
@@ -102,8 +109,8 @@ def verify_quotes(session, codes, asof, values, delay=.2, workers=1):
                     continue
                 key, payload = line.split('="', 1)
                 fields = payload.split(',')
-                symbol = key[-6:]
-                if symbol not in values or len(fields) < 32 or fields[30] != asof:
+                symbol = requested.get(key.strip().removeprefix('var hq_str_'))
+                if symbol is None or symbol not in values or len(fields) < 32 or fields[30] != asof:
                     continue
                 row = values[symbol]
                 try:

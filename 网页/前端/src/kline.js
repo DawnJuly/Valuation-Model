@@ -248,6 +248,11 @@ async function readChart(stock, day, signal) {
   }
 }
 
+export function invalidateCharts() {
+  for (const entry of cache.values()) entry.controller.abort()
+  cache.clear()
+}
+
 export function chartEntry(stock,day) {
   let entry=cache.get(stock)
   cache.delete(stock)

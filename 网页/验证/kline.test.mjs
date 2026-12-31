@@ -3,9 +3,38 @@ import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import assert from 'node:assert/strict'
 import { chartPeriod, chartAverages, chartIndicator } from '../前端/src/kline.js'
-import { valuationScale, orderedFactors, industryStats, publishedStock, centralGap, ranking, sortRows } from '../前端/src/format.js'
-import { byKey, cleanColumns, dashboardStock, defaults, headers } from '../前端/src/columns.js'
+import { scoreBreakdown, percentileSource, valuationScale, orderedFactors, industryStats, publishedStock, centralGap, ranking, sortRows } from '../前端/src/format.js'
+import { byKey, cleanColumns, restoreColumns, dashboardStock, defaults, headers } from '../前端/src/columns.js'
 import { chartEntry, movement, visibleExtremes, referenceFactors, aggregate, average, chartRows, indicator, linePath, maPeriods, matchesSnapshot, movingAverages } from '../前端/src/kline.js'
+
+test('加分与扣分按原精度合计，红利扣分不能重复计入',()=>{
+  const model=JSON.parse(readFileSync(new URL('../../模型/数据/model.json',import.meta.url)))
+  for (const stock of model.stocks) {
+    for (const shift of [0, 100, -100]) {
+      const s={...stock,score_base:stock.score_base+shift}
+      const summary=scoreBreakdown(s)
+      const raw=s.score_base+summary.items.reduce((a,[,v])=>a+v,0)
+      assert.equal(summary.clipped,raw<0 || raw>100)
+      const cents=n=>Math.round(100*n)
+      assert.equal(summary.rounding,!summary.clipped && cents(s.score_base)+cents(summary.extra)-cents(s.penalty)!==cents(s.score))
+      assert.ok(Math.abs(raw-(s.score_base+summary.extra-s.penalty))<1e-10)
+      if (!shift) assert.ok(Math.abs(Math.max(0,Math.min(100,raw))-s.score)<1e-10)
+    }
+    assert.equal(scoreBreakdown({...stock,score_base:undefined}),null)
+  }
+})
+
+test('估值分位保留股本续算、收盘续算与截止日截取的来源',()=>{
+  for (const method of ['按收盘和生效股本延伸','按收盘延伸','按截止日截取','官方估值走势']) {
+    for (const key of ['pe','pb']) {
+      const source='同花顺F10日度走势'+method
+      const row={[key+'_pos_source']:source,[key+'_pos']:0}
+      assert.equal(percentileSource(row,key),source)
+      assert.equal(percentileSource({...row,[key+'_pos']:null},key),'无可用分位')
+      if (key==='pe') assert.match(percentileSource({...row,pe_fallback:true},key),/东方财富/)
+    }
+  }
+})
 
 test('因子顺序变化时业务键、权重与评分编号不能串位',()=>{
   const factors = [['分红收益',6,'股息','yield'],['估值',10,'价格','valuation'],['红利质量',2,'支付率','quality']]
@@ -261,7 +290,15 @@ test('各公司各周期均对齐除权参考，错日或错价不能混用',()=
 })
 
 test('默认表头顺序固定，表头偏好不能重新引入短期行情、分项奖惩或重复排名',()=>{
-  assert.deepEqual(defaults,['displayRank','score','price','market','val_central_final','central_gap','pe','pb','roe','div_yield','gross'])
+  assert.deepEqual(defaults,['displayRank','score','market','price','val_central_final','central_gap','pe','pb','peg','roe','gross','fcf'])
+  assert.deepEqual(restoreColumns(['displayRank','score','price','market','val_central_final','central_gap','pe','pb','roe','div_yield','gross']),defaults)
+  const keys = [...byKey.keys()]
+  for (const [first,second] of [['market','price'],['peg','pe_pos'],['roe','roa'],['parent','adj'],['fcf','cfo']]) {
+    assert.equal(keys.indexOf(second),keys.indexOf(first)+1)
+  }
+  for (const key of keys) {
+    assert.deepEqual(restoreColumns(['dps',key,'bps',key,'cfo_per_share']),[key])
+  }
   const extra=['period','notice','dividend_quality_label','dailyRate','dailyDelta','open','high','low','amountYi','volumeWan','reference',
     'score_base','penalty','leader_bonus','rank','global_rank','full_rank']
   assert.deepEqual(cleanColumns(['score',...extra,'price']),['score','price'])
@@ -287,7 +324,7 @@ test('自定义列清除重复与无效字段，固定身份列，财务缺项�
     assert.equal(list.filter(c=>c.key==='name').length,1)
     assert.deepEqual(list.filter(c=>c.key!=='name').map(c=>c.key),a)
   }
-  for(const key of ['pe','pb','roe','div_yield','market','leverage']) {
+  for(const key of ['pe','pb','peg','roe','roa','adj','fcf','div_yield','market','leverage']) {
     assert.ok(byKey.has(key))
     const rows=[{[key]:5},{[key]:null},{[key]:12}]
     for (const direction of [1,-1])

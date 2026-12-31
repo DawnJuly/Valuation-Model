@@ -16,6 +16,7 @@ import batch_finance
 import batch_reports as br
 import diagnostics
 import audit
+import controls
 import collect_dividend_history as dividends
 import screen_latest
 import history
@@ -163,6 +164,53 @@ class Replay(unittest.TestCase):
         period = screen_latest.latest_disclosed(tables, dates, day)
         self.assertEqual(period, STOCKS[code]['period'])
         self.assertLessEqual(dates[period], day)
+
+    @given(st.sampled_from([(7.65, 7.64, 44223990583, 46218671434, 335973000000),
+                            (7.89, 7.72, 349983033873, 370058316179, 2896643000000),
+                            (9.04, 8.90, 356406257089, 366954780293, 4005808000000)]),
+           st.booleans(), st.integers(101, 400))
+    @settings(max_examples=15)
+    def test_lagged_pb_and_independent_release_checks(self, case, repeated, impact):
+        # 旧股本、已生效股本、报告期普通股权益均为原始股或元。模拟走势滞后和末点重复。
+        previous, close, old, new, equity = case
+        period, anchor, end = '2026-09-30', '2026-12-30', '2026-12-31'
+        code = '600001.SH'
+        old_n, new_n = round(old,-6), round(new,-6)
+        source = dict(prices={code:{'20261230':previous,'20261231':close}},
+                      shares={code:{period:old_n,'2026-12-29':new_n}})
+        base, peer = previous*old/equity, close*new/equity
+        stock = dict(code=code,name='样本',sector='银行',period=period,notice='2026-10-31',
+                     bps=equity/new_n,shares=new_n/1e8,price=close,market=close*new_n/1e8,
+                     parent=close*new/1e9,pe=10,em_pe=10,em_pb=peer)
+        def fetch(session, symbol, metric):
+            value = base if metric=='pb' else 9
+            points = [('20261228',value/2),('20261230',value)]
+            if repeated or metric=='pe':
+                points.append(('20261231',value if metric=='pb' else 10))
+            data = dict(latest=dict(value=points[-1][1],quantile=100,thirty=1,seventy=2),
+                        trend_list=[dict(date=t,value=v,industry=1) for t,v in points])
+            payload = dict(status_code=0,data=data)
+            return json.dumps(payload).encode(),payload
+        with patch.object(ths,'request_payload',side_effect=fetch):
+            official,_,_=daily.update_official_snapshot(dict(stocks=[stock]),dict(source={},definition={}),
+                                                         source,end,None,Path('.'),delay=0)
+        entry = official['stocks'][code]
+        self.assertEqual(entry['pe']['value'],10)
+        stock['pb'] = entry['pb']['value']
+        self.assertLess(abs(stock['pb']/peer-1),.00001)
+        self.assertGreater(abs(base*close/previous/peer-1),.01)
+        self.assertEqual(entry['pb']['observations'],3)
+        row = dict(SECUCODE=code,CLOSE_PRICE=close,TRADE_DATE=end,TOTAL_SHARES=new,
+                   TOTAL_MARKET_CAP=close*new,PE_TTM=10,PB_MRQ=peer,
+                   disclosure=dict(SECURITY_CODE=code[:6],REPORTDATE=period,NOTICE_DATE=stock['notice']))
+        external = dict(asof=end,rows={code:row},ths_shares={code:dict(effective='2026-12-29',shares=new_n)})
+        notes, reason = controls.reconcile(stock,external,official,end)
+        self.assertEqual(reason,'')
+        self.assertEqual(notes['PB MRQ股本续算']['after'],new_n)
+        self.assertEqual(notes['PB MRQ同花顺/东财']['tolerance'],.01)
+        self.assertTrue(controls.reconcile(stock,dict(external,ths_shares={}),official,end)[1])
+        row['PB_MRQ'] = stock['em_pb'] = peer*(1-impact/10000)
+        self.assertIn('PB MRQ同花顺/东财',controls.reconcile(stock,external,official,end)[1])
 
     def test_daily_official_replay_all_cached_symbols(self):
         ref=read('同花顺估值分位.json')

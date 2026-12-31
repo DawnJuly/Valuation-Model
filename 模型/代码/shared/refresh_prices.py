@@ -15,7 +15,7 @@ from audit import dividend_check,refresh_leaders
 from cross_listing import DEFAULT_AH_POLICY, bonus as ah_bonus, current_spreads, tier as ah_tier
 from industry_valuation import run_cases
 from diagnostics import company_notes as diagnostic_notes, replace_company_note
-from valuation_percentiles import valuation_position
+from valuation_percentiles import trailing_peg, valuation_position
 from valuation_engines import nonoperating_per_share
 import statistics
 from collections import defaultdict
@@ -295,20 +295,22 @@ def multiple_conflict(status, pe, pb, below_central=False):
     return title+('（双项）' if hits==2 else '（单项）') if hits else ''
 
 
-def update_prices_and_scores(d, eligibility_date):
+def update_prices_and_scores(d, eligibility_date, *, sensitivity=False):
     if d.get('audit_revision'):
         refresh_leaders(d)
         for stock in d['stocks']:
             dividend_check(stock)
     groups = defaultdict(list)
-    factor_ids=d.get('factor_ids',range(len(d['factors'])))
+    from controls import score_weights, weighted_score
+    weights = score_weights(d, sensitivity=sensitivity)
+    total_weight = sum(w for _, w in weights)
     risk=d.get('risk_settings')
     policy=d.get('review_policy')
     industry=d.get('industry_valuation')
-    total_weight=sum(factor[1] for factor in d['factors'])
     ah_policy=d.get('ah_policy') or DEFAULT_AH_POLICY
     ah_spreads=current_spreads(d) if ah_policy.get('enabled',True) else {}
     for stock in d['stocks']:
+        stock['peg'] = trailing_peg(stock.get('pe'), stock.get('growth3'))
         groups[stock['sector']].append(stock)
     for group, ss in groups.items():
      mature=[s for s in ss if s['first']<=eligibility_date]
@@ -396,9 +398,7 @@ def update_prices_and_scores(d, eligibility_date):
       s['factor5'], s['factor5_basis'] = valuation_position(s)
       if d.get('suppress_leader_bonus'):
        s['leader_bonus']=0.0
-      valid=[(s[f'factor{i}'],f[1]) for i,f in zip(factor_ids,d['factors']) if s.get(f'factor{i}') is not None]
-      s['weight_present']=sum(w for _,w in valid)
-      base_score=sum(a*w for a,w in valid)/s['weight_present']
+      base_score, s['weight_present'] = weighted_score(s, weights)
       s['score_base']=base_score
       if risk:
        observed, positive=s['years10'],s['profitable10']
@@ -476,8 +476,7 @@ def refresh(d, market_rows, dividend_events):
               pb=m['PB_MRQ'],ps=m['PS_TTM'],pcfo=m['PCF_OCF_TTM'],pe_dyn=ratio(cap,(s['q3ths'] or 0)*4/3),
               dyn_source='同花顺前三季归母年化＋东方财富市值',dps=dps,div_count=len(cashdist),div_yield=dps/price,
               eps5=ratio(s['adj5'],shares),fcfy=ratio(s['fcf'],cap),earn_yield=ratio(s['parent'],cap),
-              pe_calc=ratio(cap,s['parent']),pb_calc=ratio(price,s['bps']),
-              peg=ratio(m['PE_TTM'],100*s['growth3']) if pos(s['growth3']) and pos(m['PE_TTM']) else None)
+              pe_calc=ratio(cap,s['parent']),pb_calc=ratio(price,s['bps']))
      hs=hist[s['code']]
      s['first']=hs[0][2]
      s['histn']=len(hs)

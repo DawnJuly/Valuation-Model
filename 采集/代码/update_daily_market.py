@@ -6,7 +6,7 @@
    上一快照日至目标日之间缺失的交易日。
 2. 检查区间内实施分配的除息事件，追加到行情快照的分红记录。
 3. 采集同花顺 F10 估值走势。PE 当日缺失时标记缺项，不按价格延伸、不借用
-   东财分位，由模型核对东财同日 PE；PB 走势滞后时允许按同花顺收盘比延伸并
+   东财分位，由模型核对东财同日 PE；PB 走势滞后时核对股本，按收盘比和适用的股本比延伸并
    记录 extension。个股收盘冲突写入 quote_holds。
 4. 原子写回 `行情股本与分红.json` 与 `同花顺估值分位.json`。东方财富辅助
    分位随后由 `validate_valuation_percentiles_em.py` 生成，模型价格、A/H、
@@ -177,7 +177,41 @@ def _payload_trend(payload):
     return history
 
 
-def extend_official_record(record, payload, price_by_day, asof, *, history=None):
+def pb_share_change(stock, stamps, anchor, anchor_pb, anchor_price, asof):
+    """识别末点隐含的旧股本。登记日可能早于估值走势切换日，不能只比较两个交易日的股本。"""
+    period, notice = stock.get('period'), stock.get('notice')
+    if not (period and notice and period <= notice <= anchor < asof):
+        return None
+    # 同花顺股本以股保存，快照每股净资产和亿股相乘还原报告期普通股权益。
+    bps, shares = stock.get('bps'), stock.get('shares')
+    if not all(type(v) in (int, float) and math.isfinite(v) and v > 0
+               for v in (bps, shares, anchor_pb, anchor_price)):
+        return None
+    events = sorted((day, count) for day, count in stamps.items() if day <= asof)
+    before = next((n for day, n in reversed(events) if day <= period), None)
+    if not before:
+        return None
+    changes = []
+    previous = before
+    for day, count in events:
+        if day > period and count != previous:
+            changes.append((day, count))
+            previous = count
+    if len(changes) != 1:
+        return None
+    effective, after = changes[0]
+    if not all(type(v) in (float, int) and math.isfinite(v) and v > 0 for v in (before, after)):
+        return None
+    implied = anchor_pb * (bps * shares * 1e8) / anchor_price
+    # 股本页面通常精确到 0.01 亿股。无法唯一匹配旧值时，保留原核验结果。
+    precision = min(500_000, before * .0005)
+    if abs(implied - before) > precision or abs(implied - after) <= precision:
+        return None
+    return dict(period=period, effective=effective, before=before, after=after,
+                implied=implied, ratio=after / before)
+
+
+def extend_official_record(record, payload, price_by_day, asof, *, history=None, change=None):
     """官方末日早于 asof 时延伸倍数并续算分位；否则原样返回并标记未延伸。"""
     record = copy.deepcopy(record)
     history = history if history is not None else _payload_trend(payload)
@@ -212,6 +246,8 @@ def extend_official_record(record, payload, price_by_day, asof, *, history=None)
         if not price or not math.isfinite(price) or price <= 0:
             raise ValueError(f'{day} 缺少有效同花顺收盘')
         value = base * float(price) / float(base_price)
+        if change and day >= change['effective']:
+            value *= change['ratio']
         if not math.isfinite(value):
             raise ValueError(f'{day} 延伸倍数无效')
         values.append(value)
@@ -235,6 +271,8 @@ def extend_official_record(record, payload, price_by_day, asof, *, history=None)
         },
         **fields,
     )
+    if change:
+        record['extension'].update(share_change=change, method='同花顺 PB 按收盘比及生效股本比续算')
     return record
 
 
@@ -391,18 +429,18 @@ def cutoff_record(record, payload, trend, asof):
     return record
 
 
-def align_terminal(record,payload,trend,prices,asof):
+def align_terminal(record,payload,trend,prices,asof, *, change=None):
     """处理日期已变但末点倍数原样重复的走势，末日只计一次。发布仍需同日双重核对。"""
     if len(trend)<2 or trend[-1][0]!=asof:
         return record
     (prior,base),(_,value)=trend[-2:]
     before,close=prices.get(_key(prior)),prices.get(_key(asof))
-    if base!=value or not before or not close or before==close or base<=0:
+    if base!=value or not before or not close or (before==close and not change) or base<=0:
         return record
     if min(before,close)<=0 or not all(map(math.isfinite,(before,close))):
         raise ValueError('不可用的收盘价')
     ratio=close/before
-    adjusted=base*ratio
+    adjusted=base*ratio*(change['ratio'] if change else 1)
     if not math.isfinite(adjusted):
         raise ValueError('不可用的收盘倍数')
     aligned=cutoff_record(dict(record),payload,trend[:-1]+[(asof,adjusted)],asof)
@@ -410,6 +448,8 @@ def align_terminal(record,payload,trend,prices,asof):
     aligned['extension']=dict(extended=True,official_last_date=prior,official_last_value=base,
         raw_day=asof,raw_value=value,raw_quantile_points=record['quantile_points'],
         added_dates=[asof],price_ratio=ratio,method='同花顺末点重复，按同花顺收盘比还原，结合东财及报表独立核验')
+    if change:
+        aligned['extension'].update(share_change=change, method='同花顺 PB 末点重复，按收盘比及生效股本比还原')
     return aligned
 
 
@@ -467,9 +507,15 @@ def update_official_snapshot(model, official, source, asof, session, cache_dir, 
                     if metric == 'pe' and target is None:
                         raise ValueError(f'同花顺走势无 {asof} 交易日')
                     last = trend[-1][0]
+                    change = None
+                    repeated = last == asof and len(trend) >= 2 and trend[-1][1] == trend[-2][1]
+                    if metric == 'pb' and (last < asof or repeated):
+                        anchor, base = trend[-2] if repeated else trend[-1]
+                        change = pb_share_change(stock, source.get('shares', {}).get(symbol, {}),
+                                                 anchor, base, prices[symbol].get(_key(anchor)), asof)
                     extended_record = (cutoff_record(record, payload, trend, asof) if last > asof else
-                        extend_official_record(record, payload, prices[symbol], asof, history=trend))
-                    extended_record=align_terminal(extended_record,payload,trend,prices[symbol],asof)
+                        extend_official_record(record, payload, prices[symbol], asof, history=trend, change=change))
+                    extended_record=align_terminal(extended_record,payload,trend,prices[symbol],asof,change=change)
                     if extended_record['extension'].get('extended'):
                         extended.append((symbol, metric, extended_record['extension']['official_last_date']))
                     entry[metric] = extended_record
@@ -491,7 +537,7 @@ def update_official_snapshot(model, official, source, asof, session, cache_dir, 
         last_dates = sorted({item[2] for item in extended})
         official['source']['method'] = (
             '官方公开 F10 估值走势接口（period=10）及官方 quantile；'
-            f'PE、PB 有效趋势末日为 {" 至 ".join(last_dates)}，晚于该日的 {asof} 重复末点按同花顺收盘比还原，'
+            f'PE、PB 有效趋势末日为 {" 至 ".join(last_dates)}，晚于该日的 {asof} 续算点按同花顺收盘比还原，PB 另核对生效股本，'
             '当日 PE 缺失不延伸，交由东方财富同日 PE 补缺且 PE 分位留空；'
             '分位按官方含等值公式（(小于数+等于数−1)/(样本数−1)×100）在官方历史样本上续算。'
             '每项记录的 extension 标明官方末日、延伸日期与价格比例。'
@@ -499,7 +545,7 @@ def update_official_snapshot(model, official, source, asof, session, cache_dir, 
         official['source']['official_last_date'] = last_dates[0] if len(last_dates) == 1 else last_dates
         official['source']['extended_metric_count'] = len(extended)
         official['definition']['extension'] = (
-            '若 PB 走势滞后或 PE、PB 日期推进而末点原值重复，则 value=官方末日 value×当日同花顺收盘/末日收盘；'
+            '走势滞后或末点重复时按收盘比续算。PB 末点确认沿用旧股本时，生效日起再乘股本比，详见 extension.share_change。'
             'quantile_points 按官方含等值口径在官方历史样本上按交易日续算；thirty/seventy 沿用官方末日值，'
             'industry_last 保留官方末日值。extension.extended=false 表示官方数据本身已到 asof。'
         )
@@ -549,6 +595,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--model', type=Path, default=DEFAULT_MODEL)
     parser.add_argument('--source', type=Path, default=DEFAULT_SOURCE)
+    parser.add_argument('--share-checks', type=Path, help='同批股本证据暂存路径')
     parser.add_argument('--chart-quotes', type=Path, help='同花顺成交量额暂存路径')
     parser.add_argument('--official', type=Path, default=DEFAULT_OFFICIAL)
     parser.add_argument('--cache-dir', type=Path, default=DEFAULT_CACHE)
@@ -569,6 +616,8 @@ def main():
         session.headers.update({'User-Agent': 'Mozilla/5.0'})
         print(f'目标交易日 {asof}；当前快照 {source["asof"]}')
         new_source, market_info = update_market_snapshot(model, source, asof, session, delay=args.delay, workers=args.workers)
+        from collect_market_checks import refresh_shares
+        checks = refresh_shares(session, new_source, workers=args.workers, delay=args.delay)
         new_official, pending, official_info = update_official_snapshot(
             model, official, new_source, asof, session, args.cache_dir, delay=max(args.delay, 0.12), workers=args.workers
         )
@@ -580,6 +629,8 @@ def main():
         return
     outputs = [(path, (json.dumps(data, ensure_ascii=False, allow_nan=False, indent=2) + '\n').encode('utf-8'))
                for path, data in ((args.official, new_official), (args.source, new_source))]
+    if args.share_checks:
+        outputs.append((args.share_checks, json.dumps(checks, allow_nan=False).encode()))
     if args.chart_quotes:
         # 复用本次区间查询，仅在原始档案完整、交易日连续衔接时增量归集。
         from collect_dividend_history import DEFAULT_RAW, advance_raw

@@ -51,7 +51,7 @@ async function collapse() {
   await nextTick()
   expandButton.value?.focus({preventScroll:true})
 }
-watch([()=>props.stock, ()=>props.date, retry], async ([stock, day], _, cleanup) => {
+watch([()=>props.stock, ()=>props.date, retry, ()=>props.references], async ([stock, day], _, cleanup) => {
   let cancelled=false
   cleanup(()=>{cancelled=true})
   notice.value=''
@@ -69,7 +69,7 @@ watch([()=>props.stock, ()=>props.date, retry], async ([stock, day], _, cleanup)
 }, { immediate:true })
 
 // 只预取顺序浏览时相邻的一家。预取失败时，点击会重新请求。
-watch([()=>props.neighbor,()=>props.date],([neighbor,day])=>{
+watch([()=>props.neighbor,()=>props.date,()=>props.references],([neighbor,day])=>{
   if (neighbor && !navigator.connection?.saveData) chartEntry(neighbor,day)
 },{immediate:true})
 

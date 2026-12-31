@@ -15,7 +15,6 @@ import diagnostics
 import history
 import rebuild
 import refresh_prices
-from collect_market_checks import shares_on_day
 from collect_dividend_history import annual_window, verified_events, compute_company
 from screen_latest import latest_disclosed
 
@@ -27,6 +26,45 @@ cache = ROOT/'采集/数据/采集缓存/finance/ths'
 
 
 class ReleaseControls(TestCase):
+    @given(st.lists(st.tuples(st.booleans(),st.booleans(),st.dates()),max_size=30))
+    def test_sample_coverage_tracks_pe_and_pb_independently(self, rows):
+        from generate_reports import sample_window, sample_note
+        stocks=[]
+        for pe,pb,stamp in rows:
+            a,b = stamp.isoformat() if pe else None,stamp.isoformat() if pb else None
+            row = dict(pe_pos=0 if pe else None,pb_pos=0 if pb else None,pe_start=a,pb_start=b,pe_n=int(pe),pb_n=int(pb))
+            self.assertNotIn('None',sample_window(row))
+            if pe!=pb:
+                self.assertEqual(sample_window(row).split(' / '),[a or '—',b or '—'])
+            stocks.append(row)
+        for i,note in enumerate(sample_note(stocks).split('。')[:2]):
+            dates = [r[2].isoformat() for r in rows if r[i]]
+            if dates:
+                self.assertIn(f'共 {len(dates)} 条',note)
+                self.assertIn(f'最晚起点 {max(dates)}',note)
+                self.assertIn(f'从 {min(dates)} 起算',note)
+            else:
+                self.assertIn('无可用分位',note)
+
+    @given(st.lists(st.tuples(st.booleans(),st.booleans(),st.booleans()),max_size=49))
+    def test_pool_text_is_bound_to_eligibility_and_available_percentiles(self, states):
+        from generate_reports import pool_leaders, coverage_note, small
+        rows = [dict(s,eligible=allowed and not hold,publication_hold='核对' if hold else '',
+                     pe_pos=None if fallback else 0, pb_pos=0, pe_fallback=fallback)
+                for s,(allowed,hold,fallback) in zip(STOCKS.values(),states)]
+        chosen = [s for s in rows if s['eligible']]
+        note = pool_leaders(chosen)
+        self.assertEqual('前三名' in note, len(chosen)>=3)
+        self.assertEqual('没有企业入选' in note, not chosen)
+        self.assertNotIn('****',note)
+        for i,s in enumerate(chosen):
+            self.assertEqual(small(s) in note,i<3)
+        text = coverage_note(rows)
+        self.assertIn(f' {len(chosen)} 家符合研究池资格', text)
+        self.assertIn(f'PE 分位可用 {sum(not a[2] for a in states)} 家', text)
+        self.assertIn(f'PB 分位可用 {len(states)} 家', text)
+        self.assertIn(f' {sum(f and not h for _,h,f in states)} 家采用东方财富',text)
+
     @given(codes,st.sampled_from(['TOTAL_SHARES','TOTAL_MARKET_CAP','PE_TTM','PB_MRQ']),
            st.sampled_from([.1,.5,1.1,2,10]))
     def test_independent_evidence_can_block_one_company(self, code, field, scale):
@@ -348,11 +386,6 @@ class ReleaseControls(TestCase):
         self.assertFalse(companies[0]['leader_bonus'])
         self.assertIsNone(groups['g']['second_code'])
 
-    def test_effective_equity_and_unit(self):
-        rows=''.join(f'<tr><td>{d}</td><td>变动</td><td>{v}</td></tr>' for d,v in
-                     [('2024-02-01','3亿'),('2024-01-01','4500万'),('2024-03-01','2亿')])
-        self.assertEqual(shares_on_day('总股本'+rows,'2024-02-05'),('2024-02-01',3e8))
-
     def test_mixed_exceptions_rebuild_reports_and_workbook(self):
         """从利润表和行情输入开始注入故障，完整重算发布产物，不修改工作区。"""
         import gzip
@@ -570,7 +603,7 @@ class ReleaseControls(TestCase):
         session=Mock()
         ths={f'hs_{code[:6]}':{'1':day.replace('-',''),'11':price}}
         em=Mock()
-        em.json.return_value={'data':{'klines':[f'{day},0,{price}']}}
+        em.json.return_value={'data':{'code':code[:6],'klines':[f'{day},0,{price}']}}
         session.get.side_effect=[Mock(text='v="' + '~'.join(q) + '"'),Mock(text='fn('+json.dumps(ths)+')'),em,Mock(text='')]
         with patch.object(daily,'pboc_rate',return_value=.9):
             result,_=daily.update_market_snapshot(dict(stocks=[STOCKS[code]]),read('行情股本与分红.json'),

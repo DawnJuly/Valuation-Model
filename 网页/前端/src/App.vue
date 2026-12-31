@@ -4,9 +4,9 @@ import { LayoutDashboard, Settings2, Layers3, BookOpen, Download, CalendarDays, 
   Star, X, ArrowDown, ArrowUp, ChevronsUpDown, Building2, BookmarkCheck, ChartNoAxesCombined,
   ArrowUpRight, RefreshCw, Columns2, Sun, Moon } from '@lucide/vue'
 import Detail from './Detail.vue'
-import { chartEntry } from './kline'
+import { chartEntry, invalidateCharts } from './kline'
 import ColumnEditor from './ColumnEditor.vue'
-import { defaults, headers as makeHeaders, cleanColumns, preferenceKey, dashboardStock } from './columns'
+import { defaults, headers as makeHeaders, cleanColumns, restoreColumns, preferenceKey, dashboardStock } from './columns'
 import Updates from './Updates.vue'
 import Comparison from './Comparison.vue'
 import { num, pct, status, industryStats, orderedFactors, ranking, sortRows } from './format'
@@ -41,7 +41,7 @@ const visibleKeys = ref([...defaults])
 try {
   const stored = localStorage.getItem(preferenceKey)
   if (stored) {
-    visibleKeys.value=cleanColumns(JSON.parse(stored))
+    visibleKeys.value=restoreColumns(JSON.parse(stored))
     const normalized=JSON.stringify(visibleKeys.value)
     if (stored!==normalized) localStorage.setItem(preferenceKey,normalized)
   }
@@ -136,8 +136,9 @@ async function load(afterUpdate = false) {
     const res = await (window.valuationRequest || fetch('/api/model', { cache:'no-store', headers }))
     if (res.status === 304 && model.value) {
       error.value = ''
-      // 快照未变时，日线仍可能有同日量额更正。换用独立的缓存键。
-      model.value={...model.value,references,stocks:stocks.value.map(s=>({...s}))}
+      // 日线可能单独更正。沿用榜单对象，避免重排和丢失滚动位置。
+      invalidateCharts()
+      model.value={...model.value,references}
       notify('快照没有变化')
       return
     }
@@ -195,8 +196,8 @@ const rows = computed(() => {
   return sortRows(filtered, key.value, direction.value, board.value.rank)
 })
 const active = computed(()=>rows.value.find(s=>s.code===current.value) || rows.value[0])
-watch(rows,items=>{
-  if (table.value) table.value.scrollTop=0
+watch(rows,(items,previous)=>{
+  if (table.value && (items.length!==previous.length || items.some((s,i)=>s!==previous[i]))) table.value.scrollTop=0
   if (mobile.value && !items.some(s=>s.code===current.value)) mobile.value=false
 })
 function sort(k) {
@@ -339,14 +340,15 @@ function setFilter(label) {
         <p>涨跌幅 =（本期收盘价 ÷ 可比前收 − 1）× 100%。可比前收取上一交易周期收盘价，跨除权除息时按因子折算。日线参考价按分取整。首根无前收或缺少可靠因子时显示「—」。核心指标使用标注日期的快照，不随光标回溯。</p>
         <h3>数据更新与排名</h3>
         <p>「排名」在研究池显示研究池排名，在样本池和自选中显示样本池排名。选择行业、搜索、筛选和点击表头排序都不会重新编号。</p>
-        <p>「更新最新收盘价」调用采集脚本，抓取并核对 A/H 股最近共同收盘行情、汇率、分红和估值序列。市值、PE、PB 和股息率使用当日收盘价、生效股本及已核验的财报和分红数据。模型按历史序列计算分位，并据此更新情景估值。审计通过后按行业名额确定入选企业，计算样本池和研究池排名，并自动载入。手工排序和筛选条件保留。</p>
+        <p>「更新最新收盘价」调用采集脚本，抓取并核对 A/H 股最近共同收盘行情、汇率、分红和估值序列。市值、PE、PB 和股息率使用当日收盘价、生效股本及已核验的财报和分红数据。历史分位影响评分，行业模型根据经营假设计算三种情景价格。审计通过后按行业名额确定入选企业，计算样本池和研究池排名，并自动载入。手工排序和筛选条件保留。</p>
         <p>「更新全部财报」先扫描归档，再核对公告、三表和比较工作簿。按收盘日逐家选取已披露的完整三表，重算 ROE、毛利率和排名。未披露新一期时标明沿用的报告期。</p>
         <h3>估值区间</h3>
         <p>压力、中性和修复情景来自行业模型。蓝色带表示估值区间，竖线表示中性价，菱形表示收盘价。区间不代表统计置信水平。中性价空间 = 中性价 ÷ 收盘价 − 1。正空间标红，负空间标绿。缺失或不适用显示为「—」。十年分位仅用同花顺。同花顺 PE 缺失时用已核对的东方财富同日倍数，PE 分位留空。归母亏损、倍数非正或重大差异无法解释时单独暂停该企业估值。</p>
         <p v-if="model.percentileSource">{{ model.percentileSource.publisher }} · {{ model.percentileSource.method }}</p>
         <p>先按企业质量和综合得分确定研究顺序，再结合估值区间判断价格。低于区间不代表自动入选。暂停估值的公司保留收盘行情和核验原因。</p>
         <h3>入选规则</h3>
-        <p>综合得分结合有效因子、长期表现、A/H 价差、龙头地位、回购与风险，限制在 0 至 100。样本池按未舍入得分降序、代码升序排列。得分至少 {{ model.selection.min_score }} 且通过资格核查的企业，按行业名额依次入选。红利未达标扣 {{ model.risk_settings.dividend_penalty }} 分，待核不入选。</p>
+        <p>基础分为各项有效因子得分与权重乘积之和除以有效权重之和。再计入长期盈利、A/H 价差、龙头与回购加分，减去风险和红利扣分，综合得分限定在 0 至 100。展示保留两位小数，合计用原值。样本池按未舍入得分降序、代码升序排列。得分至少 {{ model.selection.min_score }} 且通过资格核查的企业，按行业名额依次入选。红利未达标扣 {{ model.risk_settings.dividend_penalty }} 分，待核不入选。</p>
+        <p>入选要求总市值至少 500 亿元，近一年股息率至少 2.5%，每股经营现金流非负。非金融企业还须满足毛利率至少 25%。估值不完整或暂停发布的企业保留样本池排名，不占行业名额。</p>
         <p>按同花顺 F10 行业对比可见成员排名，同行不占用研究名额。任一家披露年报或中报即切换，上一期为 {{ model.leader_policy.period }}，季报不触发。至少两家且同期扣非净利润可比，前两名均为正时给第一名加分。第一名为第二名的 3 倍至不足 5 倍加 1 分，5 倍至不足 7 倍加 2 分，7 倍及以上加 3 分。同行不足两家或比较期证据不齐时不加分。</p>
         <p>行业合格企业不超过 {{ model.selection.small_threshold }} 家时，最多入选 {{ model.selection.small_limit }} 家。其余按合格企业数的 {{ pct(model.selection.ratio) }} 向上取整，最多 {{ model.selection.cap }} 家。</p>
         <h3>护城河评分</h3>

@@ -132,43 +132,62 @@ def _data_sheet(ws, title, meta, note, headers, rows, widths, formats=None,
     return last_row
 
 
+# 表头、快照键、列宽与数字格式一起定义，移动列时保留原始数值和显示精度。
+IDENTITY = (('公司', 'name', 14, None), ('证券代码', 'code', 13, None), ('行业', 'sector', 14, None))
+MARKET = ('总市值 亿元', 'market', 15, '#,##0.00')
+PE = ('PE TTM', 'pe', 12, '0.00')
+PB = ('PB MRQ', 'pb', 12, '0.00')
+PEG = ('PEG', 'peg', 10, '0.00')
+ROE = ('ROE TTM', 'roe', 12, '0.00%')
+GROSS = ('销售毛利率 TTM', 'gross', 16, '0.00%')
+FCF = ('自由现金流 TTM 亿元', 'fcf', 20, '#,##0.00')
+GAP = ('中性价空间', 'central_gap', 15, '+0.00%;-0.00%;0.00%')
+PRIORITY = (
+    ('排名', 'global_rank', 9, '0'), *IDENTITY, ('综合得分', 'score', 12, '0.00'),
+    MARKET, ('收盘价', 'price', 11, '0.00'), ('中性价', 'val_central_final', 11, '0.00'),
+    GAP, PE, PB, PEG, ROE, GROSS, FCF,
+)
+VALUATIONS = (
+    *IDENTITY, ('全样本名次', 'full_rank', 14, '0'), MARKET, ('收盘价 元', 'price', 12, '0.00'),
+    ('压力价 元', 'val_stress', 12, '0.00'), ('中性价 元', 'val_central_final', 12, '0.00'),
+    ('修复价 元', 'val_recovery', 12, '0.00'), GAP, ('估值状态', 'price_status', 13, None),
+    PE, PB, PEG, ('PE TTM 十年分位', 'pe_pos', 16, '0.00%'),
+    ('PB MRQ 十年分位', 'pb_pos', 16, '0.00%'), ROE, ('ROA TTM', 'roa', 12, '0.00%'),
+    GROSS, ('归母净利润 TTM 亿元', 'parent', 20, '#,##0.00'),
+    ('扣非净利润 TTM 亿元', 'adj', 20, '#,##0.00'), FCF,
+    ('经营现金流 TTM 亿元', 'cfo', 20, '#,##0.00'), ('股息率 TTM', 'div_yield', 14, '0.00%'),
+    ('估值方法与说明', 'val_note', 100, None),
+)
+PEG_NOTE = 'PEG 为市盈率 TTM 除以近三年扣非净利润复合增速的百分点数，两者均为正时才列示。'
+CASH_NOTE = '自由现金流为经营现金流净额减购建长期资产支付的现金，证券公司数据仅供参考。'
+
+
+def _stock_sheet(ws, title, meta, note, fields, stocks):
+    labels, keys, widths, formats = zip(*fields)
+    rows = []
+    for stock in stocks:
+        values = [valuation_note(stock) if key == 'val_note' else stock.get(key) for key in keys]
+        rows.append(['—' if v is None else v for v in values])
+    align = {i: 'right' for i, fmt in enumerate(formats, 1) if fmt}
+    for i, key in enumerate(keys, 1):
+        if key in ('global_rank', 'full_rank', 'code', 'price_status'):
+            align[i] = 'center'
+    wrap = {keys.index('val_note') + 1} if 'val_note' in keys else set()
+    _data_sheet(ws, title, meta, note, labels, rows, widths, formats,
+                wrap_cols=wrap, row_height=30 if wrap else 20, align_cols=align,
+                freeze='C6', autofilter=True)
+
+
 def _add_priority(wb, data):
-    ws = wb.create_sheet('投资优先级')
     stocks = data['stocks']
     ordered = sorted((s for s in stocks if s.get('selected')), key=lambda s: s['full_rank'])
-    headers = (
-        '研究池名次', '公司', '证券代码', '行业', '得分', '收盘价',
-        'PE TTM', 'PE TTM 十年分位', 'PB MRQ', 'PB MRQ 十年分位', 'ROE TTM', '全样本名次',
-    )
-    rows = []
-    for stock in ordered:
-        def show(value):
-            return '—' if value is None else value
-
-        rows.append((
-            stock['global_rank'], stock['name'], stock['code'], stock['sector'],
-            stock['score'], stock['price'], show(stock.get('pe')),
-            show(stock.get('pe_pos')), show(stock.get('pb')),
-            show(stock.get('pb_pos')), show(stock.get('roe')), stock['full_rank'],
-        ))
-    formats = ['0', None, None, None, '0.00', '0.00', '0.0', '0.00%',
-               '0.00', '0.00%', '0.0%', '0']
-    align = {1: 'center', 3: 'center', 12: 'center'}
-    align.update({i: 'right' for i in range(5, 12)})
-    _data_sheet(
-        ws, '投资优先级：入选公司', (
-            f"数据日期：{data['asof']}　|　财务数据截至：{data['periods']['ttm']}　|　"
-            f"入选：{len(ordered)} 家　|　全样本：{len(stocks)} 家公司 / {len(data['sectors'])} 个行业"
-        ),
-        '首列为研究池名次，末列为全样本名次。得分已含全部加分和风险扣分。'
-        'PE TTM、ROE TTM 为滚动十二个月口径，PB MRQ 为当期报告期归母普通股口径；'
-        '分位采用同花顺官方数据。全样本与完整口径见「企业估值」「红利质量」「权重」和「模型/说明」。'
-        + ('东财同日 PE 替代，十年 PE 分位留空的公司为' + '、'.join(s['name'] for s in ordered if s.get('pe_fallback'))
-           if any(s.get('pe_fallback') for s in ordered) else ''),
-        headers, rows,
-        [14, 13, 12, 13, 9, 10, 10, 18, 10, 18, 10, 14],
-        formats, row_height=20, align_cols=align,
-        freeze='C6', autofilter=True,
+    _stock_sheet(
+        wb.create_sheet('投资优先级'), '投资优先级：入选公司',
+        f"数据日期：{data['asof']}　|　财务数据截至：{data['periods']['ttm']}　|　"
+        f"入选：{len(ordered)} 家　|　全样本：{len(stocks)} 家公司 / {len(data['sectors'])} 个行业",
+        '排名按研究池综合得分排列，已含加分和风险扣分。中性价空间 = 中性价 ÷ 收盘价 − 1。'
+        + PEG_NOTE + CASH_NOTE + '全样本名次、十年分位和财务明细见「企业估值」。',
+        PRIORITY, ordered,
     )
 
 
@@ -223,47 +242,15 @@ def _add_industries(wb, data):
 
 
 def _add_valuations(wb, data):
-    ws = wb.create_sheet('企业估值')
-    headers = (
-        '公司', '证券代码', '行业', '收盘价 元', '压力价 元', '中性价 元',
-        '修复价 元', '中性价空间', '估值状态', 'PE TTM', 'PE TTM 十年分位',
-        'PB MRQ', 'PB MRQ 十年分位', 'ROE TTM', '销售毛利率 TTM', '股息率 TTM',
-        '总市值 亿元', '估值方法与说明',
-    )
-    rows = []
-    for stock in sorted(data['stocks'], key=lambda s: s['full_rank']):
-        def show(value, fallback='—'):
-            return fallback if value is None else value
-
-        rows.append((
-            stock['name'], stock['code'], stock['sector'], stock['price'],
-            show(stock['val_stress']), show(stock['val_central_final']), show(stock['val_recovery']),
-            show(stock['central_gap']), stock['price_status'], show(stock.get('pe')),
-            show(stock.get('pe_pos')), show(stock.get('pb')), show(stock.get('pb_pos')),
-            show(stock.get('roe')), show(stock.get('gross')),
-            show(stock.get('div_yield')), show(stock.get('market')),
-            valuation_note(stock),
-        ))
-    formats = [None, None, None, '0.00', '0.00', '0.00', '0.00', '0.0%', None,
-               '0.0', '0.00%', '0.00', '0.00%', '0.0%', '0.0%', '0.0%', '#,##0.0', None]
-    align = {2: 'center', 9: 'center'}
-    align.update({i: 'right' for i in range(4, 18) if i != 9})
-    _data_sheet(
-        ws, '企业估值：三档情景与核心指标', (
-            f"样本：{len(data['stocks'])} 家　|　股价日期：{data['asof']}　|　"
-            f"财务数据截至：{data['periods']['ttm']}　|　"
-            f"PE TTM、ROE、毛利率、股息率均为 TTM；PB MRQ 为当期报告期归母普通股口径"
-        ),
-        '压力价、中性价、修复价是三种情景下的每股股权价值，不是目标价。“中性价空间”='
-        '中性价÷收盘价−1，按未舍入的价格计算。'
-        'PE TTM、PB MRQ 的十年历史分位采用同花顺 F10 官方日度序列，'
-        '不足十年从上市后首个可得交易日起算；“销售毛利率 TTM”对银行、保险、证券不适用，显示“—”。'
-        '最后一列保留各公司的估值方法、关键假设与边界；'
-        '反向 DCF、银行 DDM 与保险 NBV 复核不另设表，详见「模型/研究」。',
-        headers, rows,
-        [13, 12, 13, 10, 10, 10, 10, 11, 11, 9, 11, 8, 10, 9, 10, 10, 12, 100],
-        formats, wrap_cols={18}, row_height=30, align_cols=align,
-        freeze='C6', autofilter=True,
+    _stock_sheet(
+        wb.create_sheet('企业估值'), '企业估值：三档情景与核心指标',
+        f"样本：{len(data['stocks'])} 家　|　股价日期：{data['asof']}　|　"
+        f"财务数据截至：{data['periods']['ttm']}　|　TTM 为滚动十二个月，MRQ 为最近报告期",
+        '三档价格反映情景价值。中性价空间 = 中性价 ÷ 收盘价 − 1，按未舍入价格计算。'
+        + PEG_NOTE + '十年分位取自同花顺 F10，采用同日东财替代 PE 时留空 PE 分位。'
+        'ROA 为合并净利润除以期初期末平均总资产。金融企业不列毛利率。'
+        + CASH_NOTE + '估值假设与交叉诊断见末列和「模型/研究」。',
+        VALUATIONS, sorted(data['stocks'], key=lambda s: s['full_rank']),
     )
 
 
@@ -278,7 +265,9 @@ def _add_cross_listing(wb, data):
     rows = []
     for row in data.get('cross_listing', []):
         values = list(row)
-        values[12] = '—' if values[12] is None else values[12]
+        for idx in (10, 12):
+            if values[idx] is None:
+                values[idx] = '—'
         rows.append(tuple(values))
     formats = [None, None, None, None, None, '0.00', '0.00', '0.00000', '0.00',
                '0.00%', '0.00', '0', '0.0%', None, None, '0']
@@ -361,10 +350,10 @@ def _add_weights(wb, data):
     formats.append('0')
     selection = data['selection']
     for label, key, fmt, desc in (
-        ('大组入选比例', 'ratio', '0%', '关注公司数高于小组门槛时，按关注公司数乘以此比例并向上取整，再受单行业上限约束。'),
+        ('大组入选比例', 'ratio', '0%', '行业合格公司数高于小组门槛时，按行业合格公司数乘以此比例并向上取整，再受单行业上限约束。'),
         ('单行业最多入选', 'cap', '0', '大组和小组共用这一上限。'),
-        ('小组公司数门槛', 'small_threshold', '0', '关注公司数小于或等于该门槛时使用小组名额。'),
-        ('小组入选名额', 'small_limit', '0', '小组公司数不超过门槛时最多入选家数。'),
+        ('小组公司数门槛', 'small_threshold', '0', '行业合格公司数小于或等于该门槛时使用小组名额。'),
+        ('小组入选名额', 'small_limit', '0', '行业合格公司数不超过门槛时的入选家数上限。'),
         ('总榜最低得分', 'min_score', '0.0', '按所有加减分后的未四舍五入最终得分比较。'),
     ):
         rows.append(('选股规则', label, selection[key], desc))
@@ -377,7 +366,7 @@ def _add_weights(wb, data):
     risk = data['risk_settings']
     rows.extend((
         ('加分规则', '十年加分上限', risk['long_bonus'],
-         '上市满十年且历史盈利为正的公司可获加分，加分计入最终得分。'),
+         '近十年须有至少八份扣非净利润有效的年报。正盈利年份占比达到 80%、90% 时分别取上限的三分之一、三分之二，十年全部为正取全额。'),
         ('加分规则', '回购注销规模分档', '1%–2%：+2；2%–3%：+3；≥3%：+4',
          '近半年单次已实施的市场回购实际注销股份，占注销前总股本达到 1% 时适用；按单次最高档。'
          '仅回购、拟注销或激励股回收不加分。'),
@@ -386,10 +375,10 @@ def _add_weights(wb, data):
     ))
     formats.extend(['0.0', None, None])
     for label, key, fmt, desc in (
-        ('盈利骤降最高扣分', 'earnings_penalty', '0.0', '当期滚动期及最近年报的扣非同比降幅触发；取最严重档。'),
+        ('盈利骤降最高扣分', 'earnings_penalty', '0.0', '滚动期与近三份年报的扣非利润同比降幅按严重程度和时间权重计算，取最大扣分。'),
         ('重大会计更正扣分', 'correction_penalty', '0.0', '以已核实会计更正公告认定；与盈利骤降取较重项。'),
         ('红利质量未达标扣分', 'dividend_penalty', '0.0', '五年内2次及以上支付率超过100%、任一年达到103%或为负、平均或累计支付率越界、连续分红不足3年，按最严一档扣分；单年低于103%且仅1次可容忍；待核不入选。'),
-        ('盈利骤降起扣线', 'earnings_cutoff', '0%', '超过起扣线的降幅每增加一单位扣分；与最高扣分联动。'),
+        ('盈利骤降起扣线', 'earnings_cutoff', '0%', '同比增速低于起扣线时，超出部分除以饱和宽度并限制到 0 至 1，再乘时间权重和最高扣分。'),
         ('发债扣分上限', 'bond_penalty', '0.0', '按发债规模分档；与高位减持、普通股权事项合计封顶。'),
         ('高位减持扣分上限', 'reduction_penalty', '0.0', '按核实的高位成交占股本比例分档，按参数比例缩放。'),
         ('披露数据更正扣分上限', 'disclosure_penalty', '0.0', '年报数据错误、公告笔误、业绩预告修正等披露质量问题。'),
@@ -467,7 +456,7 @@ def _add_readme(wb, data):
     _cell(ws, 2, 1, (
         f"数据日期：{data['asof']}　|　财务数据截至：{data['periods']['ttm']}　|　"
         f"样本：{len(data['stocks'])} 家公司 / {len(data['sectors'])} 个行业　|　"
-        f"入选：{sum(1 for s in data['stocks'] if s.get('selected'))} 家"
+        f"合格：{sum(s['eligible'] for s in data['stocks'])} 家　|　入选：{sum(1 for s in data['stocks'] if s.get('selected'))} 家"
     ), META_FONT)
     ws.row_dimensions[2].height = 20
     row = 4
@@ -485,9 +474,9 @@ def _add_readme(wb, data):
 
     sections = [
         ('工作表', '内容', [
-            ('投资优先级', f"仅列 {sum(1 for s in data['stocks'] if s.get('selected'))} 家入选公司，按研究池名次展示得分、收盘价、PE TTM、PE TTM 十年分位、PB MRQ、PB MRQ 十年分位和 ROE TTM。"),
+            ('投资优先级', f"仅列 {sum(1 for s in data['stocks'] if s.get('selected'))} 家入选公司，按研究池排名列出综合得分、总市值、收盘价、中性价及空间、PE、PB、PEG、ROE、毛利率和自由现金流。"),
             ('行业估值', f"{len(data['sectors'])} 个行业的估值方法、要求回报与增长区间、压力/修复调整、核心驱动、跟踪变量和权威方法来源。"),
-            ('企业估值', '每家公司收盘价、压力价、中性价、修复价、中性价空间、估值状态、PE TTM、PE TTM 十年分位、PB MRQ、PB MRQ 十年分位、ROE TTM、销售毛利率 TTM、股息率 TTM、总市值及完整估值说明。'),
+            ('企业估值', '全样本名次、估值情景与十年分位、ROE 与 ROA、毛利率、归母净利润与扣非净利润、自由现金流与经营现金流、股息率及估值说明。'),
             ('红利质量', '每家公司五年累计现金分红、五年平均支付率、五年累计支付率、连续现金分红年数、五年累计股息率、红利质量分、达标状态和说明。'),
             ('两地定价', f"{len(data.get('cross_listing', []))} 对 A+H 公司同日价格、港元折算、A股相对H股折溢价、A股中性价、近三年历史分位、估值提示和 A/H 加分。"),
             ('权重', f"{len(data['factors'])} 个评分因子及权重、扩容预留的扩展因子、行业名额规则、加分规则（十年、回购注销、A/H、真龙头）和风险扣分参数。"),

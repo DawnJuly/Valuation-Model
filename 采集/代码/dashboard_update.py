@@ -311,12 +311,12 @@ def update_market(stage, day):
         raise ValueError('目标日早于已发布快照，已取消。')
     chart_quotes = 'chart-quotes.json'
     run(stage, 8, '抓取共同交易日收盘、分红和同花顺分位', CODE+'update_daily_market.py',
-        '--asof', day, '--chart-quotes', chart_quotes)
+        '--asof', day, '--share-checks', 'share-checks.json', '--chart-quotes', chart_quotes)
     # 两支只读同一收盘日，分别写独立行情和辅助分位。下游须等两支全部完成。
     progress(37, '核对独立股本、市值、倍数和历史分位')
     with ThreadPoolExecutor(max_workers=2) as pool:
         checks = pool.submit(run, stage, 37, '读取同日独立股本、市值与倍数',
-                             CODE+'collect_market_checks.py', emit=lambda *_: None)
+                             CODE+'collect_market_checks.py', '--share-checks', 'share-checks.json', emit=lambda *_: None)
         run(stage, 40, '核对东方财富估值分位', CODE+'validate_valuation_percentiles_em.py')
         checks.result()
     source = MODEL.with_name('行情股本与分红.json')

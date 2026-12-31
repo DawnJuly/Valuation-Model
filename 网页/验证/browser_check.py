@@ -65,8 +65,8 @@ with sync_playwright() as pw:
     expect(page.locator('.rank-summary')).to_contain_text(f"研究池第 {len(pool)} 名")
     expect(page.locator('.rank-summary')).to_contain_text(f"样本池第 {last['full_rank']} 名")
     expect(page.locator('.rank-summary span')).to_have_count(2)
-    expect(page.locator('.list th')).to_have_text(['排名','企业 / 行业','综合得分','收盘价','总市值 / 亿',
-        '中性价','中性价空间','市盈率 TTM','市净率 MRQ','ROE TTM','股息率 TTM','毛利率 TTM'])
+    expect(page.locator('.list th')).to_have_text(['排名','企业 / 行业','综合得分','总市值 / 亿','收盘价',
+        '中性价','中性价空间','市盈率 TTM','市净率 MRQ','PEG','ROE TTM','毛利率 TTM','自由现金流 TTM / 亿'])
     expect(page.get_by_text('历史收盘价',exact=False)).to_have_count(0)
     expect(page.locator('.list tbody polyline, .list tbody svg:not(.lucide)')).to_have_count(0)
     page.screenshot(path=CACHE/'pool-ranks.png')
@@ -92,27 +92,33 @@ with sync_playwright() as pw:
     edit=page.get_by_role('button',name='编辑表头')
     edit.click()
     assert set(editor.locator('.column-catalog h3').all_text_contents())=={'研究','估值','财务','分红'}
-    expect(editor).not_to_contain_text(re.compile('中值空间|红利质量|财报期|披露日|涨跌|开盘价|最高价|最低价|成交额|成交量|基础分|加分|扣分|行业排名|自选排名'))
+    expect(editor).not_to_contain_text(re.compile('每股股息|每股净资产|每股经营现金流|中值空间|红利质量|财报期|披露日|涨跌|开盘价|最高价|最低价|成交额|成交量|基础分|加分|扣分|行业排名|自选排名'))
     page.screenshot(path=CACHE/'columns.png')
     editor.locator('[data-key="pb"]').drag_to(editor.locator('[data-key="score"]'))
     expect(editor.locator('.chosen>div').nth(1)).to_have_attribute('data-key','pb')
     editor.get_by_text('恢复默认').click()
-    editor.get_by_label('搜索指标').fill('每股净资产')
-    editor.get_by_role('checkbox',name='每股净资产').check()
-    editor.get_by_label('上移每股净资产').click()
+    for label in ('归母净利润 TTM / 亿','扣非净利润 TTM / 亿'):
+        editor.get_by_role('checkbox',name=label).check()
+    editor.get_by_label('搜索指标').fill('ROA TTM')
+    editor.get_by_role('checkbox',name='ROA TTM').check()
+    editor.get_by_label('上移ROA TTM').click()
     editor.get_by_label('移除中性价',exact=True).click()
     editor.get_by_text('保存表头').click()
     page.reload(wait_until='networkidle')
     expect(page.locator('th[data-column=val_central_final]')).to_have_count(0)
-    expect(page.locator('.list th').nth(-2)).to_contain_text('每股净资产')
-    page.locator('th[data-column=bps] button').click()
-    expect(rows.first.locator('.name')).to_have_text(max(pool,key=lambda s:s['bps'])['name'])
+    expect(page.locator('.list th').nth(-2)).to_contain_text('ROA TTM')
+    for key in ('peg','roa','parent','adj','fcf'):
+        cells=rows.locator(f'td[data-column={key}]').all_text_contents()
+        expected=['—' if s[key] is None else (f"{s[key]:.2%}" if key=='roa' else f"{s[key]:,.2f}") for s in pool]
+        assert cells==expected,(key,cells,expected)
+    page.locator('th[data-column=roa] button').click()
+    expect(rows.first.locator('.name')).to_have_text(max(pool,key=lambda s:s['roa'])['name'])
     edit.click()
     editor.get_by_label('移除总市值 / 亿').click()
     editor.get_by_text('取消').click()
     expect(page.locator('th[data-column=market]')).to_have_count(1)
     page.evaluate("""localStorage.setItem('valuation-columns',JSON.stringify(
-        ['fair_gap','period','centralGap','notice','dividend_quality_label','price']))""")
+        ['fair_gap','dps','bps','cfo_per_share','period','centralGap','notice','dividend_quality_label','price']))""")
     page.reload(wait_until='networkidle')
     expect(page.locator('.list th')).to_have_count(3)
     expect(page.locator('.list th').nth(1)).to_have_attribute('data-column','central_gap')
@@ -121,7 +127,7 @@ with sync_playwright() as pw:
     editor.get_by_text('恢复默认').click()
     editor.get_by_text('保存表头').click()
     expect(page.locator('th[data-column=val_central_final]')).to_have_count(1)
-    expect(page.locator('th[data-column=bps]')).to_have_count(0)
+    expect(page.locator('th[data-column=roa]')).to_have_count(0)
     page.locator('nav button').first.click()
     page.locator('th button').nth(3).click()
     check_board('研究池排名',[(s,i) for i,s in enumerate(pool,1)])
@@ -275,6 +281,10 @@ with sync_playwright() as pw:
     expect(page.locator('.factor').nth(4)).to_contain_text('分红收益')
     expect(page.locator('.factor').nth(5)).to_contain_text('红利质量')
     focused = next(s for s in STOCKS.values() if s['name']==page.locator('.company h2').inner_text())
+    extra=sum(focused[k] for k in ('bonus','ah_bonus','buyback_bonus','leader_bonus'))
+    expect(page.locator('.score-equation b')).to_have_text([
+        f"{focused['score_base']:.2f}", f'{extra:+.2f}' if extra else '0.00',
+        f"−{focused['penalty']:.2f}" if focused['penalty'] else '0.00', f"{focused['score']:.2f}"])
     for factor, (label,weight,*_) in zip(MODEL['factor_ids'], MODEL['factors']):
         row = page.locator('.factor').filter(has=page.get_by_text(label,exact=True))
         value = focused['factor'+str(factor)]
@@ -283,6 +293,17 @@ with sync_playwright() as pw:
         width = row.locator('.track i').evaluate('el=>parseFloat(el.style.width)')
         assert abs(width-(value or 0)) < .001, (label, width, value)
     page.locator('.detail').screenshot(path=CACHE/'score-detail.png')
+    scroller=page.locator('.list .scroll')
+    for position in (72,310,10000):
+        before=scroller.evaluate('''(el,y)=>{el.scrollTop=y; el.scrollLeft=y; return [el.scrollTop,el.scrollLeft]}''', position)
+        assert before[0]>0 and before[1]>0
+        with page.expect_response('**/api/model') as refresh:
+            page.get_by_label('重新载入快照').click()
+        assert refresh.value.status==304
+        expect(page.get_by_role('status')).to_have_text('快照没有变化')
+        assert scroller.evaluate('el=>[el.scrollTop,el.scrollLeft]')==before
+        expect(page.locator('.company h2')).to_have_text(focused['name'])
+    scroller.evaluate('el=>el.scrollTo(0,0)')
     page.locator('.scopes button').first.click() # selected
     expect(rows).to_have_count(sum(s['selected'] for s in STOCKS.values()))
     page.locator('.scopes button').last.click()
@@ -387,7 +408,7 @@ with sync_playwright() as pw:
     dialog=page.get_by_role('dialog')
     expect(dialog).to_be_visible()
     expect(dialog.locator('thead th')).to_have_count(3)
-    expect(dialog).not_to_contain_text(re.compile('中值空间|红利质量|财报期|披露日'))
+    expect(dialog).not_to_contain_text(re.compile('每股股息|每股净资产|每股经营现金流|中值空间|红利质量|财报期|披露日'))
     expect(dialog.locator('tbody th').filter(has_text='中性价空间')).to_have_count(1)
     compare_stocks=sorted((qingdao, STOCKS['601318.SH']),key=lambda s:s['full_rank'])
     for i,stock in enumerate(compare_stocks):

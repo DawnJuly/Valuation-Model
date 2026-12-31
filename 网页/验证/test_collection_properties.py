@@ -21,6 +21,7 @@ import pdf_validation as pdf
 import ths_valuation_percentiles as ths
 import update_daily_market as daily
 import cross_listing as ah
+import collect_market_checks as checks
 import validate_valuation_percentiles_em as em
 from market_batch import fetch_ordered
 from screen_latest import verify_quotes, latest_disclosed
@@ -32,6 +33,91 @@ day='2026-12-24'
 
 
 class CollectionProperties(unittest.TestCase):
+    @given(st.integers(0,3), st.sampled_from([502,503,504,429,400,None]))
+    def test_market_retry_is_bounded_and_never_bypasses_an_invalid_response(self, failures, status):
+        session, reply = Mock(), Mock()
+        reply.json.return_value = dict(success=True, result=dict(pages=1, count=1, data=[{}]))
+        error = requests.Timeout() if status is None else requests.HTTPError(response=Mock(status_code=status))
+        session.get.side_effect = [error]*failures + [reply]
+        attempts = 3 if status in (None,502,503,504) else 1
+        with patch.object(checks.time,'sleep') as delay:
+            if failures < attempts:
+                self.assertEqual(checks.request_rows(session),[{}])
+            else:
+                with self.assertRaises(type(error)):
+                    checks.request_rows(session)
+            self.assertEqual(session.get.call_count,min(failures+1,attempts))
+            self.assertEqual(delay.call_count,session.get.call_count-1)
+
+    @given(positive)
+    def test_ambiguous_share_counts_do_not_contaminate_other_issuers(self, n):
+        bad, good = '600000.SH','600001.SH'
+        def page(*values):
+            body = '总股本'+''.join(f'<tr><td>{day}</td><td>变动</td><td>{v}万</td></tr>' for v in values)
+            return Mock(content=body.encode('gb18030'))
+        session = Mock()
+        session.get.side_effect = [page(n,n+1),page(n)]
+        source = dict(asof=day, shares={bad:{},good:{}})
+        result = checks.refresh_shares(session,source,workers=1,delay=0)
+        self.assertEqual(set(result['share_errors']),{bad})
+        self.assertIsNone(result['ths_shares'][bad])
+        self.assertEqual(source['shares'],{bad:{},good:{day:n*10000}})
+
+    @given(positive, st.permutations([0,1,2,3]), st.booleans())
+    def test_disclosures_ignore_order_and_future_corrections(self, amount, order, conflict):
+        code = '600000.SH'
+        def entry(stamp, value):
+            return dict(SECURITY_CODE=code[:6], REPORTDATE='2026-09-30', NOTICE_DATE=stamp, PARENT_NETPROFIT=value)
+        rows = [entry('2026-10-01',amount), entry(day,amount+1), entry('2026-12-25',amount+2),
+                entry(day,amount+1+conflict)]
+        result = checks.disclosures([rows[i] for i in order], [code], day)
+        self.assertEqual(result[code[:6]], None if conflict else rows[1])
+        with self.assertRaises(ValueError):
+            checks.disclosures(rows, ['600001.SH'], day)
+
+    @given(st.integers(1,100), st.sampled_from(['count','pages','success']))
+    def test_incomplete_market_batches_are_rejected(self, count, key):
+        reply = Mock()
+        body = dict(success=True, result=dict(pages=1, count=count, data=[{}]*count))
+        reply.json.return_value = body
+        self.assertEqual(len(checks.checked_rows(reply)), count)
+        if key == 'success':
+            body[key] = False
+        else:
+            body['result'][key] += 1
+        with self.assertRaises(ValueError):
+            checks.checked_rows(reply)
+
+    @given(positive, st.booleans(), st.sampled_from([('亿',100000000), ('万',10000), ('',1)]))
+    def test_equity_date_and_units_ignore_invalid_rows(self, shares, reverse, unit):
+        rows = [('2024-02-01',str(shares)+unit[0]), ('2024-03-01','2亿'), ('2024-01-11','100'),
+                ('2024-02-31','1万'), ('2024-02-04','1..2万'), ('2024-02-05','0')]
+        def parse(items):
+            return checks.shares_on_day('总股本'+''.join(
+                f'<tr><td>{d}</td><td>变动</td><td>{n}</td></tr>' for d,n in items), '2024-02-29')
+        self.assertEqual(parse(rows[::-1] if reverse else rows), ('2024-02-01', shares*unit[1]))
+        with self.assertRaises(ValueError):
+            parse(rows + [('2024-02-01',str(shares+1)+unit[0])])
+
+    @given(positive, st.sampled_from(['code','market','duplicate','date','invalid']))
+    def test_wrong_security_or_ambiguous_quotes_never_confirm_a_close(self, price, fault):
+        line = f'{day},0,{price}'
+        data = dict(code='600000',market=1,klines=[line])
+        if fault in ('code','market'):
+            data[fault] = '000001'
+        else:
+            data['klines'] = {'duplicate':[line,line], 'date':['1999-12-31,0,1'], 'invalid':[None]}[fault]
+        reply, session = Mock(), Mock()
+        reply.json.return_value = dict(data=data)
+        fields = ['']*33
+        fields[3],fields[30] = str(price),day
+        wrong = Mock(text='var hq_str_sz600000="' + ','.join(fields) + '";')
+        session.get.side_effect = [requests.ConnectionError(),reply,wrong]
+        row = verify_quotes(session, ['600000.SH'], day, {'600000':dict(price=price)}, delay=0)['600000']
+        self.assertFalse(row['quote_verified'])
+        self.assertIsNone(row['eastmoney_close'])
+        self.assertNotIn('sina_close',row)
+
     @given(st.integers(60,130), st.integers(-400,400))
     @example(100, -300)
     @example(100, 300)
@@ -101,6 +187,61 @@ class CollectionProperties(unittest.TestCase):
                 row = result['stocks'][code]['pe']
                 self.assertEqual(row['missing'],expected)
                 self.assertEqual(row['error'] is None,expected)
+
+    @given(st.integers(1, 200), st.integers(1, 50), positive, positive, st.booleans())
+    def test_pb_extension_applies_share_change_once(self, count, issue, first, last, repeated):
+        period, anchor, end = '2025-12-31','2026-03-25','2026-03-26'
+        stock = dict(code='600001.SH',name='样本',sector='银行',period=period,notice='2026-03-20',
+                     bps=10,shares=count)
+        # 生成已登记但估值走势尚未切换股本的情形。股本的存档顺序不影响采用日。
+        code = stock['code']
+        source = dict(asof=end,shares={code:{'2026-03-27':1e12,period:count*1e8}},
+                      prices={code:{'20260325':first,'20260326':last}})
+        event = dict(effective='2026-03-24',shares=(count+issue)*1e8)
+        with patch.object(checks,'fetch_shares',return_value=(code,event)):
+            self.assertEqual(checks.refresh_shares(None,source,workers=1,delay=0)['ths_shares'][code],event)
+        base = first / 10
+        target = last * (count+issue) / (10*count)
+        series = [('2026-03-23',base/2),(anchor,base)]
+        if repeated:
+            series.append((end,base))
+        record = dict(value=base,quantile_points=100,observations=len(series),sample_end=series[-1][0])
+        prices, stamps = source['prices'][code], source['shares'][code]
+        change = daily.pb_share_change(stock,stamps,anchor,base,first,end)
+        self.assertIsNotNone(change)
+        payload = dict(data=dict(trend_list=[{} for _ in series]))
+        out = daily.extend_official_record(record,payload,prices,end,history=series,change=change)
+        out = daily.align_terminal(out,payload,series,prices,end,change=change)
+        self.assertAlmostEqual(out['value'],target,places=8)
+        self.assertEqual(out['observations'],3)
+        self.assertAlmostEqual(out['quantile_points'],float(daily.server_quantile([base/2,base,target],target)))
+        self.assertIsNone(daily.pb_share_change(stock,stamps,anchor,base*(count+issue)/count,first,end))
+        self.assertIsNone(daily.pb_share_change(stock,stamps,anchor,base*.8,first,end))
+        self.assertIsNone(daily.pb_share_change(dict(stock,notice=end),stamps,anchor,base,first,end))
+        self.assertIsNone(daily.pb_share_change(stock,dict(stamps,**{'2026-03-22':count*1.001e8}),anchor,base,first,end))
+
+    @given(st.integers(1,250),st.booleans())
+    @settings(max_examples=10)
+    def test_full_close_refreshes_fx_without_rewriting_history(self, bp, partial):
+        rate = 1+bp/10000
+        codes = ['600001.SH','600002.SH']
+        earlier = '2026-11-30'
+        model = dict(asof=day,stocks=[dict(code=c,name=c) for c in codes],
+                     history=[(c,None,t,10) for c in codes for t in (earlier,day)])
+        def quotes(url,params):
+            symbol,kind,_,stop,*_ = params['param'].split(',')
+            return {'data':{symbol:{kind:[[stop,0,12,0,0,1]],'qt':{symbol:[None,'港股']}}}}
+        with TemporaryDirectory() as folder, patch.object(ah,'FILE',Path(folder)/'pairs.csv'), patch.object(
+                ah,'PAIRS',{'600001':'00001','600002':'00002'}),patch.object(ah,'fx_reference',return_value=1),patch.object(
+                ah,'fx_rates',return_value={day:{'CNY':rate},earlier:{'CNY':1.01}}),patch.object(ah,'request',side_effect=quotes):
+            ah.FILE.write_text('A代码,港股代码,A简称,港股简称,日期,A股元,港股港元,元每港元\n'+''.join(
+                f'{c},0000{i},样本,样本,{t},10,12,{v}\n' for i,c in enumerate(codes,1)
+                for t,v in [(earlier,.94),(day,1)]),encoding='utf8')
+            ah.collect(model,['600001'] if partial else None)
+            rows = list(ah.observations())
+            self.assertEqual(len(rows),4)
+            for row,_,_,used,_ in rows:
+                self.assertEqual(used,.94 if row['日期']==earlier else (1 if partial else rate))
 
     def test_same_day_fx_checked_during_scoring_and_reporting(self):
         code = '600000.SH'
@@ -355,7 +496,7 @@ class CollectionProperties(unittest.TestCase):
         quoted = price + .003 if ths else price
         primary = Mock(text='response(' + json.dumps({'hs_600000': {'1':'20261224', '11':quoted, '13':500, '19':'5010.00'}}) + ')')
         em_quote = Mock()
-        em_quote.json.return_value = {'data':{'klines':[f'{day},0,{price}']}}
+        em_quote.json.return_value = {'data':{'code':'600000','market':1,'klines':[f'{day},0,{price}']}}
         fields = [''] * 33
         fields[3], fields[30] = str(price), day
         reply = Mock(text='var hq_str_sh600000="' + ','.join(fields) + '";')
@@ -378,7 +519,7 @@ class CollectionProperties(unittest.TestCase):
         session = Mock()
         primary = Mock(text='response(' + json.dumps({'hs_600000': {'1':'20261224', '11':True}}) + ')')
         em_quote = Mock()
-        em_quote.json.return_value = {'data':{'klines':[day+',0' if malformed else f'{day},0,{price+1}']}}
+        em_quote.json.return_value = {'data':{'code':'600000','market':1,'klines':[day+',0' if malformed else f'{day},0,{price+1}']}}
         session.get.side_effect = [primary, em_quote, requests.ConnectionError()]
         result = verify_quotes(session, ['600000.SH'], day, {'600000':dict(price=price)}, delay=0)
         self.assertIsNone(result['600000']['ths_close'])
@@ -501,6 +642,20 @@ class CollectionProperties(unittest.TestCase):
         for args in [(day,ref(x*2),pack(x)),(day,ref(x),pack(2*x))]:
             self.assertGreater(json.loads(em.replay_entry(symbol,*args))['pe']['relative_value_gap_vs_ths'],.0005)
         with self.assertRaises(ValueError): em.replay_entry(symbol,'2026-12-25',ref(x),pack(x))
+
+    @given(st.integers(2,8))
+    def test_slow_first_reply_does_not_idle_the_remaining_workers(self, n):
+        from threading import Event
+        advanced = Event()
+        def fetch(client, i):
+            if i == 0:
+                self.assertTrue(advanced.wait(3))
+            elif i == n:
+                advanced.set()
+            return i
+        with requests.Session() as session:
+            jobs = range(n*3)
+            self.assertEqual(list(fetch_ordered(session,jobs,fetch,n)),list(jobs))
 
     @settings(max_examples=15)
     @given(st.integers(1,8),st.lists(positive,max_size=30))

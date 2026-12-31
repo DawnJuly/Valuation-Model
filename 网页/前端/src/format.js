@@ -53,6 +53,26 @@ export function orderedFactors({ factors, factor_ids }) {
   return rows
 }
 
+// 用模型原值拆解加减分，只在界面排版时舍入。红利扣分已包含在总扣分内。
+export function scoreBreakdown(s) {
+  const additions = [['长期盈利',s.bonus], ['A/H 价差',s.ah_bonus],
+    ['回购',s.buyback_bonus], ['行业龙头',s.leader_bonus]]
+  const extra = additions.reduce((total,[,v])=>total+v,0)
+  const raw = s.score_base + extra - s.penalty
+  if (![s.score_base,extra,s.penalty,s.dividend_penalty,raw].every(Number.isFinite)) return null
+  const cents = n=>Math.round(n*100)
+  const rounded = cents(s.score_base)+cents(extra)-cents(s.penalty)
+  const clipped = raw<0 || raw>100
+  return {extra, clipped, rounding:!clipped && rounded!==cents(s.score), items:[...additions,['红利质量',-s.dividend_penalty],
+    ['其他风险',s.dividend_penalty-s.penalty]].filter(([,n])=>n!==0)}
+}
+
+export function percentileSource(stock, key) {
+  if (key==='pe' && stock.pe_fallback) return '东方财富（仅倍数）'
+  if (stock[key+'_pos']==null) return '无可用分位'
+  return stock[key+'_pos_source'] || '同花顺'
+}
+
 export function quota(n, s) {
   return Math.min(n, s.cap, n <= s.small_threshold ? s.small_limit : Math.ceil(n * s.ratio))
 }

@@ -20,12 +20,13 @@ final class SnapshotStore {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final List<String> FIELDS = List.of(("""
             code name sector track date period notice price market pe pb em_pe em_pb pe_pos pb_pos pe_start pb_start
-            pe_n pb_n roe gross div_yield dps shares leverage bps cfo cfo_per_share fcf rev parent score full_rank
+            pe_n pb_n peg roe roa gross div_yield dps shares leverage bps cfo cfo_per_share fcf rev parent adj score full_rank
             selected rank global_rank price_status fair_plo fair_phi val_stress val_central_final val_recovery val_note
             valuation_conflict valuation_disagreement dividend_quality_label dividend_quality_note
             dividend_5y payout_avg payout_cum dividend_streak dividend_cash_yield_5y
             ah_spread ah_tier leader_status risk_note
             cycle_reason moat moat_dimensions pe_fallback valuation_source weight_present pdf val_partial period_status publication_hold
+            score_base bonus ah_bonus leader_bonus buyback_bonus penalty dividend_penalty
             eligible eligibility_reasons dividend_window pe_pos_source pb_pos_source pe_end pb_end
             """).trim().split("\\s+"));
 
@@ -97,6 +98,52 @@ final class SnapshotStore {
             if (source.get("selected").booleanValue() || !source.path("rank").isNull())
                 throw new IOException("不合格公司占用行业名额");
         }
+    }
+
+    private static int[] factorWeights(JsonNode model) throws IOException {
+        var ids = model.get("factor_ids");
+        int[] weights = new int[ids.size()];
+        Arrays.fill(weights, -1);
+        long total = 0;
+        for (int i = 0; i < ids.size(); i++) {
+            var key = ids.get(i);
+            int id = key.asInt(-1);
+            var definition = model.get("factors").path(i);
+            var weight = definition.path(1);
+            if (!key.isInt() || id < 0 || id >= weights.length || weights[id] != -1
+                    || !weight.isInt() || weight.intValue() < 0 || !definition.path(0).isTextual())
+                throw new IOException("评分因子编号或权重无效");
+            weights[id] = weight.intValue();
+            total += weights[id];
+        }
+        if (total != 100) throw new IOException("因子权重合计不为 100");
+        return weights;
+    }
+
+    private static void validateScore(JsonNode s, int[] weights) throws IOException {
+        int present = 0;
+        double sum = 0;
+        for (int i = 0; i < weights.length; i++) {
+            var value = s.path("factor" + i);
+            if (value.isNull() || value.isMissingNode()) continue;
+            if (!finite(value) || value.doubleValue() < 0 || value.doubleValue() > 100)
+                throw new IOException("因子得分无效 " + s.get("code"));
+            sum += weights[i] * value.doubleValue();
+            present += weights[i];
+        }
+        if (present == 0 || !s.path("weight_present").isInt() || present != s.get("weight_present").intValue()
+                || !finite(s.path("score_base")) || Math.abs(sum / present - s.get("score_base").asDouble()) > 1e-10)
+            throw new IOException("加权得分与因子不符 " + s.get("code"));
+        double score = sum / present;
+        for (String key : List.of("bonus", "ah_bonus", "buyback_bonus", "leader_bonus", "penalty")) {
+            if (!meetsFloor(s, key, 0)) throw new IOException("无效加减分 " + key);
+            score += ("penalty".equals(key) ? -1 : 1) * s.get(key).asDouble();
+        }
+        if (!meetsFloor(s, "dividend_penalty", 0)
+                || s.get("dividend_penalty").asDouble() > s.get("penalty").asDouble()
+                || !Double.isFinite(score)
+                || Math.abs(Math.max(0, Math.min(100, score)) - s.get("score").asDouble()) > 1e-10)
+            throw new IOException("综合得分与调整项不符 " + s.get("code"));
     }
 
     private static boolean meetsFloor(JsonNode stock, String key, double floor) {
@@ -186,6 +233,7 @@ final class SnapshotStore {
                 || !model.path("periods").isObject() || !model.path("risk_settings").isObject()
                 || model.path("factors").size() != model.path("factor_ids").size())
             throw new IOException("快照结构不完整");
+        int[] weights = factorWeights(model);
         for (JsonNode s : model.get("stocks")) {
             String code = s.required("code").asText();
             int rank = s.required("full_rank").asInt();
@@ -198,6 +246,7 @@ final class SnapshotStore {
                     || !model.path("industry_valuation").path(s.path("sector").asText()).isObject()
                     || rank < 1 || rank > size || !ranks.add(rank))
                 throw new IOException("快照公司、日期或排名异常 " + code);
+            validateScore(s, weights);
             validateEvidence(s, asof);
             ObjectNode row = stocks.addObject();
             for (String key : FIELDS) row.set(key, s.path(key));

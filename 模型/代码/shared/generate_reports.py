@@ -88,7 +88,7 @@ def scenarios(data):
                 for assumption in scenario['sectors'].values():
                     assumption[1]+=value
                     assumption[2]+=value
-        selected = update_prices_and_scores(scenario, cutoff)
+        selected = update_prices_and_scores(scenario, cutoff, sensitivity=True)
         yield label, selected
 
 
@@ -151,6 +151,27 @@ def table(head,rows,lines):
         lines.append('| '+' | '.join(str(x).replace('|',r'\|').replace('\n',' ') for x in row)+' |')
     lines.append('')
 
+def sample_window(s):
+    """两个序列分开核对，缺少 PE 时也可展示 PB 的起点。"""
+    pe, pb = (s.get(k+'_start') or '—' for k in ('pe','pb'))
+    return pe if pe == pb else f'{pe} / {pb}'
+
+
+def sample_note(stocks):
+    notes = []
+    for k in ('pe','pb'):
+        rows = [s for s in stocks if s.get(k+'_pos') is not None and s.get(k+'_start') and s.get(k+'_n')]
+        if not rows:
+            notes.append(f'{k.upper()} 无可用分位')
+            continue
+        starts = [s[k+'_start'] for s in rows]
+        counts = [s[k+'_n'] for s in rows]
+        first, last = min(starts), max(starts)
+        notes.append(f'{k.upper()} 共 {len(rows)} 条，{starts.count(first)} 条从 {first} 起算，'
+                     f'最晚起点 {last}，有效样本 {min(counts)} 至 {max(counts)} 日')
+    return '。'.join(notes) + '。起点相同不保证每日都有有效观测，缺失历史不补值。'
+
+
 def small(s):
     return s['name']+'（'+s['code'][:6]+'）'
 
@@ -177,7 +198,7 @@ def sensitivity():
             if index==6:
                 factor[1]=0
         cutoff=ago(date.fromisoformat(scenario['asof']),5).isoformat()
-        _SENSITIVITY={s['code'] for s in update_prices_and_scores(scenario,cutoff)}
+        _SENSITIVITY={s['code'] for s in update_prices_and_scores(scenario, cutoff, sensitivity=True)}
     return _SENSITIVITY
 
 def emit(target,lines):
@@ -285,10 +306,10 @@ def sector_report(ind, ctx):
     lines.extend(['',('把模型估值余量因子的权重设为 0、其余因子与加减分不变后，入选状态变化的公司有 **'+'、'.join(changed)+'**。') if changed else
         '把模型估值余量因子的权重设为 0、其余因子与加减分不变后，本行业入选名单不变。','',
         '## 估值、分红与十年历史分位','',
-        'PE TTM与PB分位采用同花顺F10近十年日度走势，末日同日取quantile，晚于估值日按截止日截取计算，早于估值日时 PE 分位留空，PB 按收盘比例延伸并标记；原值0–100百分位点除以100转为项目0–1比例。表内分别统计官方有效日样本数，上市不足十年者从可得日期起算。官方分位同时计入历史估值位置因子（权重6%）：每项有效指标得100×(1−分位)，PE、PB均适用时等权平均。'])
-    table(['公司','总市值','PE 动','PE TTM','PE 静','PB','PE 历史分位','PB 历史分位','股息率 TTM','历史 PEG','官方样本起点','有效日 PE/PB'],
+        'PE TTM与PB分位采用同花顺F10近十年日度走势，末日同日取quantile，晚于估值日按截止日截取计算，早于估值日时 PE 分位留空，PB 按收盘比续算，核实末点仍用旧股本时从生效日起再乘股本比；原值0–100百分位点除以100转为项目0–1比例。表内分别统计官方有效日样本数，上市不足十年者从可得日期起算。官方分位同时计入历史估值位置因子（权重6%）：每项有效指标得100×(1−分位)，PE、PB均适用时等权平均。'])
+    table(['公司','总市值','PE 动','PE TTM','PE 静','PB','PE 历史分位','PB 历史分位','股息率 TTM','历史 PEG','样本起点 PE/PB','有效日 PE/PB'],
         ([small(s),n(s['market'],1),n(s['pe_dyn']),n(s['pe']),n(s['pe_static']),n(s['pb']),p(s['pe_pos']),p(s['pb_pos']),
-          p(s['div_yield']),n(s['peg']),s['pe_start'] or s.get('pb_start') or '—',f"{s['pe_n']} / {s['pb_n']}"] for s in items),lines)
+          p(s['div_yield']),n(s['peg']),sample_window(s),f"{s['pe_n']} / {s['pb_n']}"] for s in items),lines)
     for s in items:
         if s.get('pe_fallback') or s.get('publication_hold'):
             parts = [s['valuation_source'] if s.get('pe_fallback') else '', s.get('publication_hold', '')]
@@ -305,9 +326,9 @@ def sector_report(ind, ctx):
     else:
         lines.append('同花顺官方分位计入历史估值位置因子；东方财富日度估值分位仅作独立辅助核验，不计入该因子；本行业可比项目的差异均小于5.00个百分点，缺失项目不作比较。')
     earliest=(DATA.get('valuation_percentiles') or {}).get('official',{}).get('coverage',{}).get('earliest_sample_start','')
-    short=[s for s in items if earliest and s['pe_start'] and s['pe_start']!=earliest]
+    short = [small(s) for s in items if earliest and any((s.get(k+'_start') or '') > earliest for k in ('pe','pb'))]
     if short:
-        lines.extend(['', '官方日度样本不足十年的公司：'+'；'.join(f"{small(s)}（{s['pe_start']}起，{s['pe_n']}个有效日）" for s in short)+'。较短样本不补造历史，阈值比较需考虑起点差异。', ''])
+        lines.extend(['', f'部分或全部分位样本晚于全池最早起点 {earliest} 的公司有'+'、'.join(short)+'。比较分位时需考虑样本长度。', ''])
     lines.extend(['## 盈利质量、现金与资产负债',''])
     table(['公司','营收 TTM','归母 TTM','扣非 TTM','ROE','ROA','毛利率','净利率','资产负债率','经营现金流','资本开支','自由现金流','FCF 收益率'],
         ([small(s),n(s['rev'],1),n(s['parent'],1),n(s['adj'],1),p(s['roe']),p(s['roa']),p(s['gross']),p(s['net_margin']),p(s['leverage']),
@@ -453,6 +474,23 @@ def diagnostic_report_lines(data):
     return out
 
 
+def pool_leaders(chosen):
+    if not chosen:
+        return '本期没有企业入选研究池。'
+    prefix = '默认参数下的前三名' if len(chosen) >= 3 else '入选企业'
+    return f"{prefix}为 **{'、'.join(small(s) for s in chosen[:3])}**。"
+
+
+def coverage_note(stocks):
+    eligible = sum(s['eligible'] for s in stocks)
+    held = sum(bool(s.get('publication_hold')) for s in stocks)
+    fallback = sum(bool(s.get('pe_fallback')) and not s.get('publication_hold') for s in stocks)
+    pe, pb = (sum(s.get(k) is not None for s in stocks) for k in ('pe_pos','pb_pos'))
+    return (f'全样本中 {eligible} 家符合研究池资格，{held} 家暂停估值。'
+            f'同花顺 PE 分位可用 {pe} 家，PB 分位可用 {pb} 家。'
+            f'发布估值中 {fallback} 家采用东方财富同日 PE，替代倍数不补算 PE 分位。')
+
+
 def summary():
     industry=DATA.get('industry_valuation')
     chosen=sorted([s for s in STOCKS if s['selected']],key=lambda s:s['global_rank'])
@@ -460,17 +498,17 @@ def summary():
     hist=DATA['history']
     pe_gaps=[abs(s['em_primary_pe_gap_pp']) for s in STOCKS if s['em_primary_pe_gap_pp'] is not None]
     pb_gaps=[abs(s['em_primary_pb_gap_pp']) for s in STOCKS if s['em_primary_pb_gap_pp'] is not None]
-    vp=(DATA.get('valuation_percentiles') or {}).get('official',{}).get('coverage',{})
-    observations=[value for s in STOCKS for key in ('pe_n','pb_n') if (value:=s.get(key))]
+    sources = [s[k+'_pos_source'] for s in STOCKS for k in ('pe','pb') if s.get(k+'_pos') is not None]
     def gap_note(name,gaps):
         return (f'{name} 可比 {len(gaps)} 家，平均绝对差 {sum(gaps)/len(gaps):.2f}、最大 {max(gaps):.2f} 个百分点'
                 if gaps else f'{name} 无可比样本')
     lines=['# A 股行业均衡研究池（未回测）','',
            f'**{len(SECTORS)} 个行业 · {len(STOCKS)} 家公司 · {len(chosen)} 家入选**','',
            f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。按合格人数分配名额，7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。最终得分至少 {SELECTION["min_score"]} 分，含全部加减分。同分按代码。','',
-           local('可编辑的投资优先级与估值模型 Excel',EXCEL),'',
+           coverage_note(STOCKS),'',
+           local('投资优先级与估值模型 Excel（静态快照）',EXCEL),'',
            '## 行业均衡研究池','',
-           f'默认参数下的前三名为 **{"、".join(small(x) for x in chosen[:3])}**。研究池中 **{above} 家高于各自估值上限**。行业配额和分数决定研究顺序，价格位置单列供定价判断。价格区间单位为元。']
+           pool_leaders(chosen) + f'研究池中 **{above} 家高于各自估值上限**。行业配额和分数决定研究顺序，价格位置单列供定价判断。价格区间单位为元。']
     table(['研究池次序','公司','行业','行业名次','分数','收盘／模型价格区间','中性价空间','估值状态','PE／PB十年分位','股息率 TTM'],
           ([s['global_rank'],small(s),s['sector'],s['rank'],n(s['score'],2),n(s['price'])+' / '+interval(s['fair_plo'],s['fair_phi']),
             p(s['central_gap']),
@@ -582,8 +620,8 @@ def summary():
       f"四项合计 24%。{sum(bool(s.get('moat_report')) for s in STOCKS)} 家有分维度的年报记录。A 为直接证据，B 为部分支持，C 为间接线索，D 未证明竞争优势。对相对中性值 50 的偏差依次保留 100%、50%、25%、0%。"+web(*DATA['macro_sources'][-1]),'',
 
       '## 估值历史、财报和分红核验','',
-      f'- **主分位来源。** PE TTM、PB MRQ 均来自同花顺 F10 十年日度走势（period=10）。截至 {DATA["asof"]}，{DATA["valuation_percentiles"]["official"]["source"].get("cutoff_count",0)} 条按估值日截断后用含等值公式计算，{DATA["valuation_percentiles"]["official"]["source"].get("extended_metric_count",0)} 条按同花顺收盘比续算（含重复末点的替换）' + (f'，{DATA["valuation_percentiles"]["official"]["source"].get("missing_metric_count",0)} 条 PE 当日缺失改用东方财富同日 PE 且 PE 分位留空' if DATA["valuation_percentiles"]["official"]["source"].get("missing_metric_count") else '') + '，其余直接采用接口 quantile。东方财富分位不参与计分。',
-      f'- **样本覆盖。** {int(vp.get("full_window_count",0))}家从{vp.get("earliest_sample_start","")}起有完整窗口，共{int(vp.get("instrument_count",50))*2}条PE/PB序列；另{len(vp.get("shorter_history",[]))}家从上市可得日起算（最早起点{vp.get("latest_sample_start","")}），有效日样本{min(observations,default=0)}–{max(observations,default=0)}个。较短历史不补值。',
+      f'- **主分位来源。** 同花顺 F10 十年日度走势（period=10）。有效序列中 {sum("截取" in label for label in sources)} 条按估值日截取，{sum("延伸" in label for label in sources)} 条按收盘比续算，其中 {sum("生效股本" in label for label in sources)} 条同时按股本比调整。其余采用接口 quantile。东方财富辅助分位不计分。',
+      '- **样本覆盖。** ' + sample_note(STOCKS),
       f"- **辅助核验。** 东方财富分位不计分。同花顺 PE 缺失时可按同日东财倍数和归母口径核对，PE 分位留空。{gap_note('PE',pe_gaps)}。{gap_note('PB',pb_gaps)}。",
       f'- **本地回算的用途。** 按同花顺及腾讯收盘、同花顺股本及披露后可用财报只回算本地月线 **{len(hist):,} 个公司月**，用于相对估值的历史倍数锚P25/P75及交叉核验；这些回算值不作为主分位。历史回算可能使用后来追溯修订的财报口径，缺数据月份不补值。',
       '- 同花顺三表与分季度指标为主。合并口径追溯调整时，经营分析分段合计原报单季和当期累计，非合并后全年备考数。PE 核验保留供应商比较期。ROE 和 ROA 用两期平均权益与资产，毛利率按营业收入加权，偏差采用同口径三表。股息率为近 12 个月已除息的税前 A 股股息除以当期收盘价。',

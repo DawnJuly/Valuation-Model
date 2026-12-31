@@ -70,8 +70,27 @@ def daily_cache():
             compare('日线及除权参考 全量校验与摘要复用',lambda:sync(True),sync,repeat=5)
 
 
+def financial_evidence():
+    """复现逐指标读取季度依据的文件操作。两条路径在进程内均复用已解析的 JSON。"""
+    import history
+    names = ['季度披露口径.json', '同花顺财务指标.json'] * (len(STOCKS) * 16)
+    @lru_cache(maxsize=2)
+    def parsed(path, modified):
+        return json.loads(path.read_bytes())
+    def repeated():
+        result = []
+        for name in names:
+            path = Path(history.__file__).resolve().parents[2]/'数据'/name
+            result.append(parsed(path, path.stat().st_mtime_ns))
+        return result
+    def batch():
+        with history.evidence_batch():
+            return [history.evidence(name) for name in names]
+    compare(f'财务证据 {len(names)} 次读取，逐次检查路径与整批核对内容',repeated,batch,5)
+
+
 def statements():
-    # Match the original 96-entry cache and the repository's current 150-key workload.
+    # Use the same statement keys for both cache capacities.
     # A temp copy makes the time-based disk TTL irrelevant to a future offline run.
     src=ROOT/'采集/数据/采集缓存/finance/ths'
     keys=[(code,t) for code in STOCKS for t in finance.TABLES]
@@ -257,6 +276,7 @@ if __name__=='__main__':
     archive_index()
     raw_processing()
     statements()
+    financial_evidence()
     auxiliary()
     continuation()
     daily_cache()

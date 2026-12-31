@@ -258,6 +258,12 @@ def verify_replay(data, rebuilt):
 
 
 def audit(data,cache):
+    from history import evidence_batch
+    with evidence_batch():
+        return _audit(data,cache)
+
+
+def _audit(data,cache):
     if not __debug__:
         raise RuntimeError('发布审计禁止在关闭断言的 Python 模式下运行')
     from history import table_cache
@@ -266,20 +272,22 @@ def audit(data,cache):
     from refresh_prices import ago, update_prices_and_scores
     from valuation_engines import prepare
     from valuation_percentiles import valuation_position
-    from controls import verify_market, reasons
+    from controls import verify_market, reasons, score_weights, weighted_score
     from relative_valuation import METHOD_NAMES, load_specs
     verify_market(data)
     relative = load_specs()
     stocks=data['stocks']
     assert len(stocks)==len({s['code'] for s in stocks})
-    assert sum(x[1] for x in data['factors'])==100
-    assert all(isinstance(x[1],int) and x[1]>=0 for x in data['factors'])
+    weights = score_weights(data)
     assert len(data['history'])==len({(r[0],r[2][:7]) for r in data['history']})
     assert all(r[9] and r[9]<=r[2]<=data['asof'] for r in data['history'])
     assert all(math.isclose(leader_award(r),expected) for r,expected in
                zip((None,1.99,2,2.99,3,3.5,10),(0,0,0,0,1,1,3)))
     for s in stocks:
         assert s['date']==data['asof']
+        base, present = weighted_score(s, weights)
+        assert present == s['weight_present'] and s['weight_coverage'] == present / 100, s['code']
+        assert math.isclose(base, s['score_base'], abs_tol=1e-10, rel_tol=0), s['code']
         if not s.get('publication_hold'):
             method = (s.get('forecast_inputs') or {}).get('method')
             expected = relative.get(s['code'], {}).get('method')

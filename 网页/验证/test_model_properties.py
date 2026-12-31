@@ -30,6 +30,39 @@ source = read('行情股本与分红.json')
 
 
 class ModelProperties(unittest.TestCase):
+    @given(codes, st.permutations(MODEL['factor_ids']), st.sets(st.integers(0,13),max_size=13))
+    def test_factors_are_a_bijection_and_missing_values_renormalize(self, code, order, missing):
+        definitions = dict(zip(MODEL['factor_ids'], MODEL['factors']))
+        model = dict(factor_ids=order, factors=[definitions[i] for i in order])
+        weights = controls.score_weights(model)
+        row = dict(STOCKS[code])
+        for i in missing:
+            row[f'factor{i}'] = None
+        valid = [(row[f'factor{i}'], f[1]) for i,f in definitions.items() if row.get(f'factor{i}') is not None]
+        if valid:
+            base, present = controls.weighted_score(row, weights)
+            self.assertEqual(present, sum(w for _,w in valid))
+            self.assertAlmostEqual(base, math.fsum(x*w for x,w in valid)/present)
+        for ids in [order[:-1], [order[1],*order[1:]], [True,*order[1:]], [99,*order[1:]]]:
+            with self.assertRaises(ValueError):
+                controls.score_weights(dict(model, factor_ids=ids))
+        for value in [False, -1, 101, float('inf'), float('nan'), '50', None]:
+            with self.assertRaises(ValueError):
+                controls.weighted_score({weights[0][0]:value}, weights)
+
+    @given(st.integers(1,99), st.integers(0,100))
+    def test_experimental_weights_cannot_be_published(self, w, value):
+        spec = dict(factor_ids=[0,1],factors=[['收益',w],['估值',0]])
+        with self.assertRaises(ValueError):
+            controls.score_weights(spec)
+        self.assertEqual(controls.weighted_score(dict(factor0=value, factor1=100), controls.score_weights(spec, sensitivity=True)),(value,w))
+
+    @given(ratio, st.booleans(), st.sampled_from(['pe','pb','parent','pe_pos','pb_pos']))
+    def test_boolean_is_not_a_percentile_or_multiple(self, p, flag, field):
+        row = dict(parent=1, pe=1, pb=1, pe_pos=p, pb_pos=p)
+        row[field] = flag
+        self.assertEqual(vp.valuation_position(row), (100*(1-p), 'PE' if field.startswith('pb') else 'PB'))
+
     @given(codes,positive,positive)
     @example('999996.SZ',11,21)
     def test_issuer_code_cannot_override_profit_basis_or_engine(self,code,adj,parent):
@@ -135,6 +168,23 @@ class ModelProperties(unittest.TestCase):
         q=dq.assess(source['dividend_history']['companies'][code],cap)
         self.assertEqual(q['dividend_quality_label'],'待核')
         self.assertIsNone(q['factor13'])
+
+    @given(positive, positive, st.sampled_from([0, -1, None, True, math.inf, math.nan]))
+    def test_peg_requires_positive_finite_pe_and_growth(self, pe, points, invalid):
+        self.assertAlmostEqual(vp.trailing_peg(pe,points/100),pe/points)
+        self.assertIsNone(vp.trailing_peg(invalid,points/100))
+        self.assertIsNone(vp.trailing_peg(pe,invalid))
+
+    @given(st.sampled_from([None,0,1.25]), st.sampled_from([None,0,.5]))
+    def test_cross_listing_missing_values_do_not_mask_zero(self, price, percentile):
+        from build_workbook import Workbook, _add_cross_listing
+        row = [0]*16
+        row[10],row[12] = price,percentile
+        book = Workbook()
+        _add_cross_listing(book,dict(asof=MODEL['asof'],cross_listing=[row]))
+        for col, x in [(11,price),(13,percentile)]:
+            self.assertEqual(book['两地定价'].cell(6,col).value,'—' if x is None else x)
+        book.close()
 
     @given(codes, st.sampled_from([0,None,1,-1]),ratio)
     def test_zero_pe_and_auxiliary_isolation(self, code, pe, other):
@@ -323,10 +373,21 @@ class ModelProperties(unittest.TestCase):
         if s['sector']=='航运': self.assertNotIn('nav_floor',s['forecast_inputs'])
         row=self.sheet[s['full_rank']+5]
         self.assertEqual(row[1].value,code)
-        self.assertTrue(row[17].value.endswith(s['val_note']))
-        self.assertIn(s['period'],row[17].value)
+        by_label = {h.value: cell for h, cell in zip(self.sheet[5],row)}
+        note = by_label['估值方法与说明'].value
+        self.assertTrue(note.endswith(s['val_note']))
+        peg = s['pe']/(100*s['growth3']) if (s['pe'] or 0)>0 and (s['growth3'] or 0)>0 else None
+        self.assertEqual(s['peg'],peg)
+        for label,key in [('PEG','peg'),('ROA TTM','roa'),('归母净利润 TTM 亿元','parent'),
+                          ('扣非净利润 TTM 亿元','adj'),('自由现金流 TTM 亿元','fcf'),('经营现金流 TTM 亿元','cfo')]:
+            actual = by_label[label].value
+            if s[key] is None:
+                self.assertEqual(actual,'—')
+            else:
+                self.assertAlmostEqual(actual,s[key],places=8)
+        self.assertIn(s['period'],note)
         self.assertTrue(all(c.data_type!='f' and len(str(c.value))<=32767 for c in row))
-        for c in (row[10],row[12]):
+        for c in (by_label['PE TTM 十年分位'],by_label['PB MRQ 十年分位']):
             if c.value!='—': self.assertIn('0.00%',c.number_format)
 
     @classmethod

@@ -25,6 +25,14 @@ HISTORY_WEIGHT = 6
 VALUATION_WEIGHT = 10
 
 
+def trailing_peg(pe, growth):
+    """用最终发布的 PE TTM 和三年扣非净利润复合增速（小数）计算历史 PEG。"""
+    if not all(valid_number(x) and x > 0 for x in (pe, growth)):
+        return None
+    result = pe / (100 * growth)
+    return result if math.isfinite(result) and result > 0 else None
+
+
 def valuation_position(stock):
     """返回历史估值位置得分（0–100）和实际计分口径。
 
@@ -34,13 +42,13 @@ def valuation_position(stock):
     """
     parts = {}
     parent, pe, pe_pos = stock.get("parent"), stock.get("pe"), stock.get("pe_pos")
-    if (parent is not None and math.isfinite(parent) and parent > 0
-            and pe is not None and math.isfinite(pe) and pe > 0
-            and pe_pos is not None and math.isfinite(pe_pos) and 0 <= pe_pos <= 1):
+    if (valid_number(parent) and parent > 0
+            and valid_number(pe) and pe > 0
+            and valid_number(pe_pos) and 0 <= pe_pos <= 1):
         parts["PE"] = 100 * (1 - pe_pos)
     pb, pb_pos = stock.get("pb"), stock.get("pb_pos")
-    if (pb is not None and math.isfinite(pb) and pb > 0
-            and pb_pos is not None and math.isfinite(pb_pos) and 0 <= pb_pos <= 1):
+    if (valid_number(pb) and pb > 0
+            and valid_number(pb_pos) and 0 <= pb_pos <= 1):
         parts["PB"] = 100 * (1 - pb_pos)
     if not parts:
         return None, None
@@ -121,6 +129,7 @@ def apply_percentiles(data, official_path=OFFICIAL, auxiliary_path=AUXILIARY):
             stock[metric+'_start'] = row.get('sample_start') if pos is not None else None
             stock[metric+'_end'] = row.get('sample_end') if pos is not None else None
             stock[metric+'_pos_source'] = ('无可用同花顺分位' if pos is None else
+                '同花顺F10日度走势按收盘和生效股本延伸' if row.get('extension',{}).get('share_change') else
                 '同花顺F10日度走势按收盘延伸' if row.get('extension',{}).get('extended') else
                 '同花顺F10日度走势按截止日截取' if row.get('cutoff') else '同花顺F10官方估值走势')
             stock[metric+'_em_pct'] = extra

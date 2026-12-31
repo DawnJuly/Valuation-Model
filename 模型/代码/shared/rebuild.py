@@ -24,7 +24,7 @@ from batch_xlsx import atomic_path
 from build_workbook import SHEETS, build as build_workbook
 from cross_listing import DEFAULT_AH_POLICY, PAIRS, snapshot as cross_listing_snapshot
 from generate_reports import generate
-from build_workbook import valuation_note
+from build_workbook import PRIORITY, VALUATIONS, valuation_note
 from refresh_prices import ago, industry_quota, update_prices_and_scores
 from registry import apply_score_rules
 
@@ -61,34 +61,21 @@ def verify_snapshot(book, snapshot):
     selection = snapshot['selection']
     top = sorted((s for s in stocks if s['selected']), key=lambda s: s['full_rank'])
 
-    # 投资优先级：仅列入选公司，按全样本名次核对得分和核心市场指标。
-    priority = book['投资优先级']
-    columns = heading(priority)
-    expected_priority = [
-        '研究池名次', '公司', '证券代码', '行业', '得分', '收盘价',
-        'PE TTM', 'PE TTM 十年分位', 'PB MRQ', 'PB MRQ 十年分位', 'ROE TTM', '全样本名次',
-    ]
-    assert list(columns) == expected_priority, list(columns)
-    assert priority.max_column == len(expected_priority), priority.max_column
-    assert priority.max_row == len(top) + 5, (priority.max_row, len(top))
-    for row, stock in enumerate(top, 6):
-        assert priority.cell(row, columns['证券代码']).value == stock['code']
-        assert priority.cell(row, columns['公司']).value == stock['name']
-        assert priority.cell(row, columns['行业']).value == stock['sector']
-        assert priority.cell(row, columns['研究池名次']).value == stock['global_rank'] == row-5, stock['code']
-        assert priority.cell(row, columns['全样本名次']).value == stock['full_rank'], stock['code']
-        for label, key in (
-            ('得分', 'score'), ('收盘价', 'price'), ('PE TTM', 'pe'),
-            ('PE TTM 十年分位', 'pe_pos'), ('PB MRQ', 'pb'),
-            ('PB MRQ 十年分位', 'pb_pos'), ('ROE TTM', 'roe'),
-        ):
-            actual = priority.cell(row, columns[label]).value
-            expected = stock.get(key)
-            if expected is None:
-                assert actual == '—', (stock['code'], label, actual)
-            else:
-                assert math.isclose(actual, expected, abs_tol=1e-7), (stock['code'], label, actual, expected)
-    assert len(top) == sum(1 for s in stocks if s['selected'])
+    def check_stocks(sheet, fields, ordered):
+        assert [c.value for c in sheet[5]] == [field[0] for field in fields], sheet.title
+        assert sheet.max_row == len(ordered) + 5, sheet.title
+        for row, stock in enumerate(ordered, 6):
+            for col, (label, key, _, fmt) in enumerate(fields, 1):
+                cell = sheet.cell(row, col)
+                value = valuation_note(stock) if key == 'val_note' else stock[key]
+                if key == 'global_rank':
+                    assert value == row - 5, stock['code']
+                assert same_value(cell.value, '—' if value is None else value, 1e-7), (stock['code'], label, cell.value, value)
+                if fmt and value is not None:
+                    assert cell.number_format == fmt, (sheet.title, label, cell.number_format)
+
+    check_stocks(book['投资优先级'], PRIORITY, top)
+    check_stocks(book['企业估值'], VALUATIONS, sorted(stocks, key=lambda s: s['full_rank']))
 
     # 行业估值：核对每个行业的公司数、名额、入选名单、参数与方法。
     industries = book['行业估值']
@@ -112,42 +99,6 @@ def verify_snapshot(book, snapshot):
         assert industries.cell(row, 13).value == profile.get('drivers', '—')
         assert industries.cell(row, 14).value == (raw[7] if len(raw) > 7 and raw[7] else '—')
         assert industries.cell(row, 15).value == (profile.get('source_name') or profile.get('source') or '—')
-
-    # 企业估值：按全样本名次核对每家公司核心数值与说明。
-    valuation = book['企业估值']
-    valuation_columns = heading(valuation)
-    expected_valuation = [
-        '公司', '证券代码', '行业', '收盘价 元', '压力价 元', '中性价 元',
-        '修复价 元', '中性价空间', '估值状态', 'PE TTM', 'PE TTM 十年分位',
-        'PB MRQ', 'PB MRQ 十年分位', 'ROE TTM', '销售毛利率 TTM', '股息率 TTM',
-        '总市值 亿元', '估值方法与说明',
-    ]
-    assert list(valuation_columns) == expected_valuation, list(valuation_columns)
-    assert valuation.max_column == len(expected_valuation), valuation.max_column
-    assert valuation.max_row == len(stocks) + 5, valuation.max_row
-    for row, stock in enumerate(sorted(stocks, key=lambda s: s['full_rank']), 6):
-        assert valuation.cell(row, valuation_columns['证券代码']).value == stock['code']
-        for label, key, tol in (
-            ('收盘价 元', 'price', 1e-7), ('压力价 元', 'val_stress', 1e-7),
-            ('中性价 元', 'val_central_final', 1e-7), ('修复价 元', 'val_recovery', 1e-7),
-            ('中性价空间', 'central_gap', 1e-7), ('PE TTM', 'pe', 1e-7),
-            ('PE TTM 十年分位', 'pe_pos', 1e-7), ('PB MRQ', 'pb', 1e-7),
-            ('PB MRQ 十年分位', 'pb_pos', 1e-7), ('ROE TTM', 'roe', 1e-7),
-            ('股息率 TTM', 'div_yield', 1e-7), ('总市值 亿元', 'market', 1e-7),
-        ):
-            actual = valuation.cell(row, valuation_columns[label]).value
-            expected = stock.get(key)
-            if expected is None:
-                assert actual == '—', (stock['code'], key, actual)
-            else:
-                assert math.isclose(actual, expected, abs_tol=tol), (stock['code'], key, actual, expected)
-        gross_cell = valuation.cell(row, valuation_columns['销售毛利率 TTM']).value
-        if stock.get('gross') is None:
-            assert gross_cell == '—', (stock['code'], gross_cell)
-        else:
-            assert math.isclose(gross_cell, stock['gross'], abs_tol=1e-7), (stock['code'], gross_cell, stock['gross'])
-        assert valuation.cell(row, valuation_columns['估值状态']).value == stock['price_status']
-        assert valuation.cell(row, valuation_columns['估值方法与说明']).value == valuation_note(stock)
 
     # 红利质量：五年支付率、连续分红、累计现金回报与状态逐一核对。
     quality = book['红利质量']
@@ -189,8 +140,8 @@ def verify_snapshot(book, snapshot):
         assert len(expected) == 16, expected
         values = [prices.cell(row, col).value for col in range(1, 17)]
         for col, value in enumerate(expected, 0):
-            if col == 12:
-                assert (values[col] == '—' and value is None) or same_value(values[col], value, tol=1e-7), (row, col, values[col], value)
+            if col in (10, 12) and value is None:
+                assert values[col] == '—', (row, col, values[col])
             elif isinstance(value, str):
                 assert values[col] == value, (row, col, values[col], value)
             else:

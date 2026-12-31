@@ -176,6 +176,28 @@ def specs():
     latest, goal, future = Ints('latest goal future')
     prove('截止日之后的观测不能替代目标日或改变既有截止日期',
           And(latest<=goal,goal<future),If(future<=goal,future,latest)==latest)
+    equity, n0, n1, p0, p1 = Reals('common_equity n0 n1 p0 p1')
+    conditions = And(equity>0, n0>0, n1>0, p0>0, p1>0)
+    anchor = p0*n0/equity
+    direct = p1*n1/equity
+    price_only = anchor*p1/p0
+    prove('普通股权益固定时，收盘比与股本比各用一次等价于直接重算 PB',
+          conditions, price_only*n1/n0==direct)
+    prove('增发后只按收盘续算必然低估 PB，股本比重复使用则必然高估',
+          And(conditions,n1>n0), And(price_only<direct,price_only*n1*n1/(n0*n0)>direct))
+    score_sum, w, value, added = Reals('score_sum weight value added')
+    prove('补齐一项正权重因子时，基础分的变化方向只取决于该因子与原均分的关系',
+          And(w>0,added>0,0<=score_sum,score_sum<=100*w,0<=value,value<=100),
+          ((score_sum+added*value)/(w+added)>score_sum/w)==(value>score_sum/w))
+    reward, cost, dividend = Reals('reward cost dividend')
+    prove('把总扣分拆成红利与其余风险不改变封顶后的得分',
+          And(cost>=dividend,dividend>=0,reward>=0),
+          clip(base+reward-cost)==clip(base+reward-dividend-(cost-dividend)))
+    a,b,c = Reals('a b c')
+    def close(u,v):
+        return And(100*(u-v)<=v,100*(v-u)<=v)
+    prove('三方中两方各自通过与同一来源的百分之一核对，仍可能彼此不符',
+          And(a==99,b==100,c==101), And(close(a,b),close(c,b),Not(close(a,c))))
     print(len(proved),'个取反不可满足的命题')
 
 

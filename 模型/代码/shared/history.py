@@ -1,4 +1,7 @@
 """Financial statement cache, rolling metrics, price history and valuation inputs."""
+from contextlib import contextmanager
+from contextvars import ContextVar
+from functools import lru_cache
 import csv
 import gzip
 import json
@@ -81,20 +84,56 @@ def blend(*pairs):
     return sum(v*w for v,w in valid)/sum(w for _,w in valid) if valid else None
 
 
-from functools import lru_cache
+DATA = Path(__file__).resolve().parents[2] / '数据'
+_batch = ContextVar('financial_inputs', default=None)
+
+
+@contextmanager
+def evidence_batch():
+    """同一计算使用同一份只读证据，退出时复核字节，阻止混用两次采集结果。"""
+    if _batch.get() is not None:
+        yield
+        return
+    files = {}
+    token = _batch.set(files)
+    try:
+        yield
+        for path, (raw, _) in files.items():
+            if path.read_bytes() != raw:
+                raise ValueError(f'计算期间财务底稿发生变化：{path.name}')
+    finally:
+        _batch.reset(token)
+
+
+def _load(path, decode, *args):
+    files = _batch.get()
+    if files is None:
+        return decode(path.read_bytes(), *args)
+    if path not in files:
+        raw = path.read_bytes()
+        files[path] = raw, decode(raw, *args)
+    return files[path][1]
 
 
 def table_cache(cache, code, kind):
-    path = cache / f'{code}-{kind}.json.gz'
-    stat = path.stat()
-    return _read_table(path, stat.st_mtime_ns, stat.st_size)
+    return _load(cache / f'{code}-{kind}.json.gz', _read_table, code)
 
 
 @lru_cache(maxsize=200)
-def _read_table(path, modified, size):
-    """同一次运行复用只读三表，文件变化后自动失效。"""
-    with gzip.open(path, 'rt', encoding='utf-8') as stream:
-        return {row['REPORT_DATE'][:10]:row for row in json.load(stream)}
+def _read_table(raw, code):
+    """按压缩内容复用三表，拒绝串号、无效报告期和同一报告期的重复行。"""
+    records = json.loads(gzip.decompress(raw))
+    if not isinstance(records, list) or not records:
+        raise ValueError(f'{code} 三表记录为空或结构错误')
+    result = {}
+    for row in records:
+        period = row.get('REPORT_DATE') if isinstance(row, dict) else None
+        if not isinstance(period, str) or date.fromisoformat(period).isoformat() != period:
+            raise ValueError(f'{code} 三表报告期无效 {period}')
+        if row.get('SECUCODE') != code or period in result:
+            raise ValueError(f'{code} 三表证券错配或报告期重复 {period}')
+        result[period] = row
+    return result
 
 
 def field(rows, period, key):
@@ -102,13 +141,17 @@ def field(rows, period, key):
 
 
 @lru_cache(maxsize=2)
-def _read_basis(path, stamp):
-    return json.loads(path.read_bytes())
+def _read_basis(raw):
+    return json.loads(raw)
+
+
+@lru_cache(maxsize=4)
+def _evidence_path(folder, name):
+    return folder / name
 
 
 def evidence(name):
-    path = Path(__file__).resolve().parents[2]/'数据'/name
-    return _read_basis(path, path.stat().st_mtime_ns)
+    return _load(_evidence_path(DATA, name), _read_basis)
 
 
 def quarter_basis(rows, period):
@@ -450,7 +493,6 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
             # 本地回算月线只提供相对估值的 P25/P75 倍数锚；官方日度分位由 valuation_percentiles 写入。
             stock[key+'25'],stock[key+'75']=(q(values,cut) for cut in (.25,.75))
         stock['fcfy'],stock['earn_yield']=ratio(stock['fcf'],stock['market']),ratio(stock['parent'],stock['market'])
-        stock['peg']=ratio(stock['pe'],100*stock['growth3']) if pos(stock['growth3']) else None
         events=data['dividends_ths'][symbol]
         if events is None:
             stock['dps']=stock['div_yield']=stock['div_count']=None

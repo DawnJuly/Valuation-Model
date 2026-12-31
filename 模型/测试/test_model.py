@@ -117,7 +117,7 @@ class WorkbookLayoutTest(unittest.TestCase):
         priority = self.book['投资优先级']
         self.assertEqual(priority.max_row - 5, len(selected))
         self.assertEqual(priority.cell(6, 2).value, selected[0]['name'])
-        self.assertEqual([c.value for c in priority[5]][:5], ['研究池名次', '公司', '证券代码', '行业', '得分'])
+        self.assertEqual([c.value for c in priority[5]][:5], ['排名', '公司', '证券代码', '行业', '综合得分'])
         valuation = self.book['企业估值']
         self.assertEqual(valuation.max_row - 5, len(data['stocks']))
         self.assertEqual([c.value for c in valuation[5]][-1], '估值方法与说明')
@@ -136,11 +136,9 @@ class WorkbookLayoutTest(unittest.TestCase):
         priority = self.book['投资优先级']
         p_header = [c.value for c in priority[5]]
         self.assertEqual(p_header, [
-            '研究池名次', '公司', '证券代码', '行业', '得分', '收盘价',
-            'PE TTM', 'PE TTM 十年分位', 'PB MRQ', 'PB MRQ 十年分位', 'ROE TTM', '全样本名次',
+            '排名', '公司', '证券代码', '行业', '综合得分', '总市值 亿元', '收盘价', '中性价',
+            '中性价空间', 'PE TTM', 'PB MRQ', 'PEG', 'ROE TTM', '销售毛利率 TTM', '自由现金流 TTM 亿元',
         ])
-        for removed in ('入选状态', '基础分', '加分合计', '风险扣分', '行业名次', '中性价空间'):
-            self.assertNotIn(removed, p_header)
         valuation = self.book['企业估值']
         v_header = [c.value for c in valuation[5]]
         self.assertIn('中性价空间', v_header)
@@ -154,7 +152,7 @@ class WorkbookLayoutTest(unittest.TestCase):
                           key=lambda s: s['full_rank'])
         statuses = {name: sum(1 for s in selected if s['price_status'] == name)
                     for name in ('低于区间', '区间内', '高于区间')}
-        below = sum(1 for s in data['stocks'] if s['price'] and s['val_central_final'] / s['price'] - 1 > 0)
+        below = sum(1 for s in data['stocks'] if s['price'] and s['val_central_final'] is not None and s['val_central_final'] > s['price'])
         picked_below = sum(1 for s in selected if s['val_central_final'] / s['price'] - 1 > 0)
         summary = self.book['说明']['A5'].value
         self.assertIn(f'{len(data["stocks"])} 家样本中 {len(selected)} 家入选研究池', summary)
@@ -166,12 +164,13 @@ class WorkbookLayoutTest(unittest.TestCase):
         self.assertEqual([row[p_header.index('证券代码')] for row in body], [s['code'] for s in selected])
         self.assertEqual([r[0] for r in body], list(range(1, len(selected)+1)))
         for row, stock in zip(body, selected):
-            self.assertEqual(row[p_header.index('研究池名次')], stock['global_rank'])
-            self.assertEqual(row[p_header.index('全样本名次')], stock['full_rank'])
+            self.assertEqual(row[p_header.index('排名')], stock['global_rank'])
+            self.assertEqual(by_code[stock['code']][v_header.index('全样本名次')], stock['full_rank'])
             for label, key in (
-                ('得分', 'score'), ('收盘价', 'price'), ('PE TTM', 'pe'),
-                ('PE TTM 十年分位', 'pe_pos'), ('PB MRQ', 'pb'),
-                ('PB MRQ 十年分位', 'pb_pos'), ('ROE TTM', 'roe'),
+                ('综合得分','score'), ('总市值 亿元','market'), ('收盘价','price'),
+                ('中性价','val_central_final'), ('中性价空间','central_gap'), ('PE TTM','pe'),
+                ('PB MRQ','pb'), ('PEG','peg'), ('ROE TTM','roe'), ('销售毛利率 TTM','gross'),
+                ('自由现金流 TTM 亿元','fcf'),
             ):
                 expected = stock.get(key)
                 actual = row[p_header.index(label)]
@@ -381,12 +380,23 @@ class ActiveUniverseTest(unittest.TestCase):
         self.assertEqual(len(rows), 49)
         for r in rows:
             self.assertEqual(r['pb_basis'], '普通股权益（归母权益扣除其他权益工具）')
-            self.assertLess(abs(r['pb'] / by_code[r['code']]['pb'] - 1), .001)
+            stock = by_code[r['code']]
+            self.assertAlmostEqual(r['pb'],r['market']/r['common_equity'],places=8)
+            self.assertLess(abs(r['pb'] / stock['pb_calc'] - 1), .001)
+            if abs(stock['pb']/stock['pb_calc'] - 1) > .01:
+                self.assertIn('PB',stock['publication_hold'])
+                self.assertFalse(stock['eligible'])
     def test_all_valuations_and_workbook(self):
         from rebuild import verify_snapshot, cross_listing_snapshot
         data=load()
         for s in data['stocks']:
-            self.assertIsNotNone(s['val_central_final'])
+            if s['publication_hold']:
+                self.assertEqual(s['price_status'],'暂停估值')
+                self.assertFalse(s['selected'])
+                for k in ('val_stress','val_central_final','val_recovery','central_gap'):
+                    self.assertIsNone(s[k])
+            else:
+                self.assertIsNotNone(s['val_central_final'])
         data['cross_listing']=cross_listing_snapshot(data)
         registry.apply_score_rules(data)
         book=load_workbook(WORKBOOK,data_only=True)
@@ -520,11 +530,13 @@ class LeaderVerificationTest(unittest.TestCase):
             # 龙头加分进入最终得分，但企业估值页只保留估值相关字段，不再单列核验过程。
             by_code = {s['code']: s for s in data['stocks']}
             for row in valuation.iter_rows(min_row=6, values_only=True):
-                stock = by_code[row[1]]
+                cells = dict(zip(header, row))
+                stock = by_code[cells['证券代码']]
+                gap = cells['中性价空间']
                 if stock.get('publication_hold') or stock.get('val_partial'):
-                    self.assertEqual(row[7], '—')
+                    self.assertEqual(gap, '—')
                 else:
-                    self.assertAlmostEqual(row[7], row[5] / row[3] - 1, places=10)
+                    self.assertAlmostEqual(gap, cells['中性价 元'] / cells['收盘价 元'] - 1, places=10)
         finally:
             book.close()
 
@@ -687,8 +699,9 @@ class DiagnosticModelsTest(unittest.TestCase):
         issues={x['code'] for x in self.diag['issues'] if '反向DCF' in x['reason']}
         self.assertFalse(actual & issues)
         self.assertEqual(actual | issues,expected)
-        self.assertEqual(len(self.diag['bank_ddm']), 12)
-        self.assertEqual(len(self.diag['insurance_nbv']), 5)
+        for sector, key in [('银行','bank_ddm'),('保险','insurance_nbv')]:
+            expected = {code for code,s in self.stocks.items() if s['sector']==sector and not s['publication_hold']}
+            self.assertCountEqual([x['code'] for x in self.diag[key]],expected)
         eligible = {x['code'] for x in self.diag['insurance_nbv'] if x['eligible_for_group_target']}
         self.assertEqual(eligible, {'601318.SH', '601628.SH', '601336.SH', '601601.SH'})
         self.assertIn('主排名保持各行业主法', self.diag['policy'])
@@ -723,6 +736,11 @@ class DiagnosticModelsTest(unittest.TestCase):
             self.assertAlmostEqual(stock['val_stress'], stock['ev_per_share'] * row['target_pev_low'], places=8)
             self.assertAlmostEqual(stock['val_central_final'], stock['ev_per_share'] * row['target_pev_mid'], places=8)
             self.assertAlmostEqual(stock['val_recovery'], stock['ev_per_share'] * row['target_pev_high'], places=8)
+        if self.stocks['601319.SH']['publication_hold']:
+            self.assertNotIn('601319.SH',rows)
+            self.assertIsNone(self.stocks['601319.SH']['val_central_final'])
+            self.assertNotIn('nbv_layer', self.stocks['601319.SH'])
+            return
         picc = rows['601319.SH']
         self.assertFalse(picc['eligible_for_group_target'])
         self.assertIsNone(picc['target_mid'])
@@ -730,9 +748,9 @@ class DiagnosticModelsTest(unittest.TestCase):
         self.assertGreater(self.stocks['601319.SH']['val_central_final'], 0)
         self.assertAlmostEqual(picc['memo_human_life_target_price_mid'], 2.7739, places=4)
 
-    def test_bank_ddm_uses_annual_payout_and_all_twelve_pass_consistency(self):
+    def test_bank_ddm_uses_annual_payout_and_agrees_with_published_values(self):
         rows = {x['code']: x for x in self.diag['bank_ddm']}
-        self.assertEqual(len(rows), 12)
+        self.assertEqual(set(rows),{code for code,s in self.stocks.items() if s['sector']=='银行' and not s['publication_hold']})
         self.assertEqual(
             {x['name'] for x in rows.values() if x['price_zone'] == '低于压力值'},
             {x['name'] for x in rows.values() if x['price'] < x['ddm_low']},
@@ -770,10 +788,10 @@ class DiagnosticModelsTest(unittest.TestCase):
             headers = [cell.value for cell in sheet[5]]
             notes_col = headers.index('估值方法与说明') + 1
             notes = {sheet.cell(row, 2).value: sheet.cell(row, notes_col).value or '' for row in range(6, sheet.max_row + 1)}
-            self.assertEqual(sum('银行DDM交叉' in note for note in notes.values()), 12)
+            self.assertEqual({k for k,v in notes.items() if '银行DDM交叉' in v}, {x['code'] for x in self.diag['bank_ddm']})
             self.assertEqual(sum('反向DCF复核' in note for note in notes.values()), 2)
             self.assertIn('P/EV 法', notes['601318.SH'])
-            self.assertIn('剩余收益代理', notes['601319.SH'])
+            self.assertIn(self.stocks['601319.SH']['publication_hold'] or '剩余收益代理', notes['601319.SH'])
             self.assertIn('银行DDM交叉（仅诊断，不计分）', notes['600036.SH'])
             for code in ('600406.SH', '002415.SZ'):
                 self.assertIn('反向DCF复核（仅诊断，不计分）', notes[code])
@@ -1029,7 +1047,7 @@ class HistoricalValuationScoreTest(unittest.TestCase):
         for s in data['stocks']:
             self.assertEqual(s['factor5'],valuation_percentiles.valuation_position(s)[0])
 
-    def test_weights_and_priority_sheet_match_model(self):
+    def test_weights_sheet_matches_model(self):
         book = load_workbook(WORKBOOK, data_only=True)
         try:
             self.assertEqual(len(book.sheetnames), 7)
@@ -1039,34 +1057,6 @@ class HistoricalValuationScoreTest(unittest.TestCase):
             self.assertIn(('历史估值位置', 6), rows)
             self.assertIn(('模型估值余量', 10), rows)
             self.assertEqual(sum(w for _, w in rows), 100)
-            ws = book['投资优先级']
-            header = [c.value for c in ws[5]]
-            body = list(ws.iter_rows(min_row=6, values_only=True))
-            by_code = {s['code']: s for s in self.model['stocks']}
-            selected = sorted((s for s in self.model['stocks'] if s.get('selected')),
-                              key=lambda s: s['full_rank'])
-            self.assertEqual(header, [
-                '研究池名次', '公司', '证券代码', '行业', '得分', '收盘价',
-                'PE TTM', 'PE TTM 十年分位', 'PB MRQ', 'PB MRQ 十年分位', 'ROE TTM', '全样本名次',
-            ])
-            self.assertEqual(len(body), len(selected))
-            self.assertEqual([r[1] for r in body], [s['name'] for s in selected])
-            for row, stock in zip(body, selected):
-                self.assertIs(by_code[row[2]], stock)
-                self.assertEqual(row[header.index('全样本名次')], stock['full_rank'])
-                self.assertAlmostEqual(row[header.index('得分')], stock['score'], places=9)
-                for label, key in (
-                    ('收盘价', 'price'), ('PE TTM', 'pe'), ('PE TTM 十年分位', 'pe_pos'),
-                    ('PB MRQ', 'pb'), ('PB MRQ 十年分位', 'pb_pos'), ('ROE TTM', 'roe'),
-                ):
-                    expected = stock.get(key)
-                    actual = row[header.index(label)]
-                    if expected is None:
-                        self.assertEqual(actual, '—', (stock['code'], label))
-                    else:
-                        self.assertAlmostEqual(actual, expected, places=9, msg=(stock['code'], label))
-            for removed in ('入选状态', '基础分', '加分合计', '风险扣分', '行业名次', '中性价空间'):
-                self.assertNotIn(removed, header)
             self.assertEqual(book['权重']['C21'].value, 100)
         finally:
             book.close()
@@ -1150,7 +1140,7 @@ class PipelineContinuityTest(unittest.TestCase):
                   for prefix in diagnostics.NOTE_PREFIXES}
         self.assertEqual(counts, {
             '反向DCF复核（仅诊断，不计分）：': 2,
-            '银行DDM交叉（仅诊断，不计分）：': 12,
+            '银行DDM交叉（仅诊断，不计分）：': len(self.stored['diagnostics']['bank_ddm']),
         })
 
     def test_replace_company_note_replaces_instead_of_stacking(self):
