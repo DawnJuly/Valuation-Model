@@ -1,8 +1,8 @@
 """Industry valuation and audit rules indexed by sector."""
 from financials import Banks, Insurance
-from infrastructure import ElectricPower, Shipping, Telecom
+from infrastructure import ElectricPower, Expressways, Telecom
 from materials import Chemicals, Coal, OilGas
-from manufacturing import Computer, Autos, Electrical, HomeAppliances
+from manufacturing import Computer, Autos, HomeAppliances
 from consumer import FoodBeverage
 from specialized import NonFerrousMetals, Ports, Securities
 
@@ -12,7 +12,7 @@ MODELS = {model.sector: model for model in (
     Insurance(),
     ElectricPower(),
     Computer(),
-    Shipping(),
+    Expressways(),
     Chemicals(),
     HomeAppliances(),
     Coal(),
@@ -20,7 +20,6 @@ MODELS = {model.sector: model for model in (
     FoodBeverage(),
     Telecom(),
     OilGas(),
-    Electrical(),
     NonFerrousMetals(),
     Securities(),
     Ports(),

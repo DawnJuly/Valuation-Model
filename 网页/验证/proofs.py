@@ -1,6 +1,6 @@
 """Check the mathematical specification by refutation, then exhaust the published finite domains."""
 import math
-from z3 import And, Bool, If, Implies, Int, Ints, Not, Or, Real, Reals, Solver, Sum, unsat, sat
+from z3 import And, Bool, If, Implies, Int, Ints, Not, Or, Real, RealVal, Reals, Solver, Sum, unsat, sat
 
 from context import MODEL, STOCKS, read
 from refresh_prices import industry_quota, model_ranks
@@ -52,9 +52,21 @@ def specs():
     prove('最终分封顶且增加非负扣分不会提高得分',extra>=0,
           And(score>=0,score<=100,clip(base+plus-risk-extra)<=score))
     x,y=Reals('x y')
-    def income(v):return clip((v*1000-25)*100/55)
+    def income(v):return clip((v*100-3)*20)
     prove('分红映射单调并在两端饱和',x<=y,
-          And(income(x)<=income(y),Implies(x*1000<=25,income(x)==0),Implies(y*1000>=80,income(y)==100)))
+          And(income(x)<=income(y),Implies(x*100<=3,income(x)==0),Implies(y*1000>=80,income(y)==100)))
+    cap,mid,end,cash,rate=Reals('cap mid final cash rate')
+    prove('分红线性段的斜率为每百分点20分', And(100*x>=3,x<=y,100*y<=8),
+          income(y)-income(x)==2000*(y-x))
+    prove('同财年各笔现金可加，百分之三门槛等价于交叉相乘',
+          And(cap>0,mid>=0,end>=0),And((mid+end)/cap==mid/cap+end/cap,
+          ((mid+end)/cap>=3/RealVal(100))==(100*(mid+end)>=3*cap)))
+    bank,other_financial=Bool('bank'),Bool('other_financial')
+    passes=If(bank,cap>2000,If(other_financial,cap>1000,cap>=500))
+    prove('金融行业市值恰好等于门槛时不合格，普通行业等于门槛时合格',
+          cap==If(bank,2000,If(other_financial,1000,500)), passes==Not(Or(bank,other_financial)))
+    prove('无终值的整年现值递推对剩余非负现金流单调',And(cash>=0,rate>0,x>=0,y>=x),
+          And((cash+y)/(1+rate)>=(cash+x)/(1+rate),(cash+x)/(1+rate)>=0))
     prove('历史分位越高，单项分越低',And(0<=x,x<=y,y<=1),
           And(100*(1-x)>=100*(1-y),100*(1-y)>=0,100*(1-x)<=100))
     n,k=Ints('n k')
@@ -146,8 +158,8 @@ def specs():
     prove('不完整样本不得计分，分档有界',True,And(award>=0,award<=3,Implies(Not(full),award==0),
           (award>0)==And(full,ratio>=3)))
     y,m,op,margin=Reals('yield market ocf margin')
-    qualified=And(y>=.025,m>=500,op>=0,margin>=.25,complete,known,score>=60)
-    prove('非金融硬门槛不可由高分抵消',Or(y<.025,m<500,op<0,margin<.25),Not(qualified))
+    qualified=And(y>=.03,m>=500,op>=0,margin>=.25,complete,known,score>=60)
+    prove('非金融硬门槛不可由高分抵消',Or(y<.03,m<500,op<0,margin<.25),Not(qualified))
     prove('总股本翻倍必定超出独立容差',shares>0,2*shares-shares>shares*.0005)
     # 终值的隐含假设为下一期正现金流与固定增长率。
     cash, rate, higher, growth, faster = Reals('cf rate higher growth faster')
@@ -217,7 +229,7 @@ def finite_domains():
         quota=min(size,3 if size<=6 else min((size+1)//2,5))
         assert quota==industry_quota(size,selection)
         for score,pending,partial in product((59.9999,60,60.0001), (True,False),(True,False)):
-            stocks=[dict(code=f'{i:06d}',sector='test',gross=.25,market=500,div_yield=.025,ocf_per_share=0,score=score,fair_plo=10,fair_phi=20,val_central_final=15,price=15,
+            stocks=[dict(code=f'{i:06d}',sector='test',gross=.25,market=500,div_yield=.03,ocf_per_share=0,score=score,fair_plo=10,fair_phi=20,val_central_final=15,price=15,
                          val_partial=partial,dividend_quality_label='待核' if pending else '未达标',
                          factor13=None if pending else 25) for i in range(size)]
             chosen=model_ranks(dict(stocks=list(reversed(stocks)),selection=selection,review_policy=True))

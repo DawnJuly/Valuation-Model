@@ -20,7 +20,7 @@ final class SnapshotStore {
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
     private static final List<String> FIELDS = List.of(("""
             code name sector track date period notice price market pe pb em_pe em_pb pe_pos pb_pos pe_start pb_start
-            pe_n pb_n peg roe roa gross div_yield dps shares leverage bps cfo cfo_per_share fcf rev parent adj score full_rank
+            pe_n pb_n peg roe roa gross div_yield div_year div_cash div_count div_yield_3y dps shares leverage bps cfo cfo_per_share fcf rev parent adj score full_rank
             selected rank global_rank price_status fair_plo fair_phi val_stress val_central_final val_recovery val_note
             valuation_conflict valuation_disagreement dividend_quality_label dividend_quality_note
             dividend_5y payout_avg payout_cum dividend_streak dividend_cash_yield_5y
@@ -150,6 +150,25 @@ final class SnapshotStore {
         return finite(stock.path(key)) && stock.get(key).asDouble() >= floor;
     }
 
+    private static boolean financialBuffer(JsonNode s) {
+        if (!s.path("financial_pass").isBoolean() || !s.path("financial_pass").asBoolean()) return false;
+        return switch(s.path("sector").asText()) {
+            case "银行" -> meetsFloor(s,"capital",.08) && meetsFloor(s,"provision",1.5)
+                    && meetsFloor(s,"npl",0) && s.get("npl").asDouble() <= .02;
+            case "保险" -> meetsFloor(s,"core_solvency",1) && meetsFloor(s,"f2_solvency",1.5)
+                    && meetsFloor(s,"f2_group_solvency",1.5);
+            case "证券" -> {
+                var ratios = s.path("broker_ratios");
+                boolean ok = ratios.isArray() && ratios.size()==4;
+                for (int i=0; ok && i<4; i++) {
+                    ok = finite(ratios.get(i)) && ratios.get(i).asDouble() >= (i==1 ? .08 : 1);
+                }
+                yield ok;
+            }
+            default -> false;
+        };
+    }
+
     private static void validateEvidence(JsonNode s, String asof) throws IOException {
         if (!s.path("publication_hold").asText("").isEmpty()) return;
         String code = s.get("code").asText();
@@ -158,8 +177,27 @@ final class SnapshotStore {
             throw new IOException("披露日期越界 " + code);
         boolean eligible = s.path("eligible").asBoolean();
         boolean financial = Set.of("银行", "保险", "证券").contains(s.path("sector").asText());
-        if (eligible && (!meetsFloor(s, "market", 500) || !meetsFloor(s, "ocf_per_share", 0)
-                || (!financial && !meetsFloor(s, "gross", .25))))
+        double cap = s.path("market").asDouble(-1);
+        if (s.hasNonNull("div_yield")) {
+            double yield = s.path("div_yield").asDouble();
+            int end = s.path("div_year").asInt();
+            int year = Integer.parseInt(asof.substring(0, 4));
+            double points = Math.min(100, Math.max(0, (yield - .03) * 2000));
+            if (!meetsFloor(s, "div_cash", 0) || !(cap > 0) || !finite(s.path("market"))
+                    || !finite(s.path("div_yield")) || !finite(s.path("factor4"))
+                    || !s.path("div_year").isInt() || end >= year || end < year - 2
+                    || Math.abs(s.get("div_cash").asDouble() / cap - yield) > 1e-12
+                    || Math.abs(s.get("factor4").asDouble() - points) > 1e-9)
+                throw new IOException("年度现金分红、收益率或评分不一致 " + code);
+        }
+        boolean capOk = finite(s.path("market")) && switch (s.path("sector").asText()) {
+            case "银行" -> cap > 2000;
+            case "保险", "证券" -> cap > 1000;
+            default -> cap >= 500;
+        };
+        if (eligible && (!capOk || s.path("income_review").asBoolean()
+                || (financial ? !financialBuffer(s)
+                              : !meetsFloor(s, "ocf_per_share", 0) || !meetsFloor(s, "gross", .25))))
             throw new IOException("入选公司未通过财务门槛 " + code);
         if ("估值缺失".equals(s.path("price_status").asText()) && !eligible) return;
         double lo = s.path("fair_plo").asDouble(), hi = s.path("fair_phi").asDouble();
@@ -190,7 +228,7 @@ final class SnapshotStore {
                 if (!s.path("eligibility_reasons").isEmpty() || s.get("score").asDouble() < policy.get("min_score").asDouble()
                         || s.path("val_partial").asBoolean() || !finite(s.path("val_central_final"))
                         || !Set.of("达标", "未达标").contains(s.path("dividend_quality_label").asText(""))
-                        || !finite(s.path("factor13")) || !finite(s.path("div_yield")) || s.get("div_yield").asDouble() < .025)
+                        || !finite(s.path("factor13")) || !finite(s.path("div_yield")) || s.get("div_yield").asDouble() < .03)
                     throw new IOException("资格与估值或分红不符 " + s.get("code"));
                 totals.merge(s.get("sector").asText(), 1, Integer::sum);
             }

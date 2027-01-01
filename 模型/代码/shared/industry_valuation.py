@@ -112,6 +112,8 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
             stock['val_note']+='。合并现金项按归母占比估算'
         return review_flags(stock, cases_for(stock,profile,parameters))
     model = for_sector(stock['sector'])
+    if model.sector == '高速公路':
+        return review_flags(stock, model.scenarios(stock, profile, parameters, asof))
     start, normal, core_term, note = model.inputs(stock, profile, asof, conflict_review)
     # 控制显式期向中周期收敛速度，末年到达给定目标。不同于永久改变终值。
     path = None
@@ -209,7 +211,7 @@ def run_cases(stock, profile, parameters, asof, conflict_review=False):
     if family == 'roy' and None in cases:
         return [None] * 3
     if family == 'roy' and model.sector == '银行':
-        stock['val_note'] += '。银行主模型留存增长采用完整年度分红／年度归母的payout；TTM股息率仍是近12月已除息展示口径'
+        stock['val_note'] += '。银行主模型留存增长采用完整年度分红／年度归母的payout；年度股息率按同一报告年度派现总额除以当前总市值'
     if forecast and forecast['method']=='owner_cycle':
         stock['val_note'] += '。提示：显式期按三年审慎收敛到中周期，非券商一致预测；应补5至8年路径、海外及产品组合敏感性，不得把单点中心值当作目标价。'
     if terminal_shares:
@@ -297,7 +299,7 @@ def price_model(data, profiles, cache):
         if factor_id==13:
             factor[2]=factor[2].replace('（2021–2025）','（按公司已披露与实施分配情况结转）')
         if factor_id==2:
-            factor[2]='非金融看三年合并经营现金／合并净利及 FCF 正值率。银行看资本、不良及拨备，保险看寿险偿付率；证券经营现金流受客户资金与自营交易影响，按中性 50 计。'
+            factor[2]='非金融看三年合并经营现金／合并净利及 FCF 正值率。银行看资本、不良及拨备，保险看寿险偿付率；证券按风险覆盖、资本杠杆、流动性覆盖、净稳定资金相对缓冲等权计分。'
         if factor_id==6:
             factor[2]='基本面中性估值与收盘对比。行业历史倍数仅供参考；真龙头核验只加计分，不改变中性估值。'
     chosen = update_prices_and_scores(data, ago(date.fromisoformat(data['asof']), 5).isoformat())

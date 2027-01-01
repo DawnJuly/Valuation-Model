@@ -30,7 +30,7 @@ const reason = computed(()=>{
 })
 const scenarios = [['压力价', 'val_stress'], ['中性价', 'val_central_final'], ['修复价', 'val_recovery']]
 const metrics = [['PE 十年分位','pe_pos',pct], ['PB 十年分位','pb_pos',pct]]
-const cash = [['每股股息 / 元','dps',num], ['股息率 TTM','div_yield',pct], ['连续分红 / 年','dividend_streak',n=>n??'—'], ['五年分红 / 亿元','dividend_5y',num], ['平均支付率','payout_avg',pct], ['累计支付率','payout_cum',pct], ['五年累计股息率','dividend_cash_yield_5y',pct], ['红利质量分','factor13',num]]
+const cash = [['派现所属年度','div_year',n=>n??'—'], ['派现次数','div_count',n=>n??'—'], ['年度派现 / 亿元','div_cash',num], ['按当前股本每股 / 元','dps',num], ['三年平均股息率','div_yield_3y',pct], ['年度股息率','div_yield',pct], ['连续分红 / 年','dividend_streak',n=>n??'—'], ['五年分红 / 亿元','dividend_5y',num], ['平均支付率','payout_avg',pct], ['累计支付率','payout_cum',pct], ['五年累计股息率','dividend_cash_yield_5y',pct], ['红利质量分','factor13',num]]
 </script>
 
 <template>

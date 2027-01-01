@@ -180,7 +180,16 @@ const byIndustry = computed(() => {
     return {name, info, group, ...industryStats(group,model.value.selection)}
   }).sort((a,b)=>b.group.length-a.group.length)
 })
-const counts = computed(()=>status.map(label=>stocks.value.filter(s=>s.price_status===label).length))
+const summary = computed(() => {
+  const totals = new Map()
+  let score = 0
+  for (const stock of stocks.value) {
+    totals.set(stock.price_status, (totals.get(stock.price_status) ?? 0) + 1)
+    score += stock.score
+  }
+  return {counts: status.map(label => totals.get(label) ?? 0), average: score / stocks.value.length}
+})
+const counts = computed(() => summary.value.counts)
 const searchIndex = computed(()=>new Map(stocks.value.map(s=>[s.code,[s.name,s.code,s.track,s.sector].join('\n').toLowerCase()])))
 const favoriteSet = computed(()=>new Set(favorites.value))
 const favoritesList = computed(()=>stocks.value.filter(s=>favoriteSet.value.has(s.code)).sort((a,b)=>a.full_rank-b.full_rank))
@@ -258,7 +267,7 @@ function setFilter(label) {
             <span class="icon indigo"><Layers3/></span><span>覆盖行业<b>{{ byIndustry.length }}<small>个</small></b></span>
           </button>
           <button class="stat average" @click="navigate(2)">
-            <span class="icon amber"><ChartNoAxesCombined/></span><span>样本平均分<b>{{ num(stocks.reduce((a,s)=>a+s.score,0)/stocks.length) }}</b></span>
+            <span class="icon amber"><ChartNoAxesCombined/></span><span>样本平均分<b>{{ num(summary.average) }}</b></span>
           </button>
           <div class="distribution">
             <div class="inline"><b>全样本估值分布</b><div class="segments">
@@ -348,7 +357,7 @@ function setFilter(label) {
         <p>先按企业质量和综合得分确定研究顺序，再结合估值区间判断价格。低于区间不代表自动入选。暂停估值的公司保留收盘行情和核验原因。</p>
         <h3>入选规则</h3>
         <p>基础分为各项有效因子得分与权重乘积之和除以有效权重之和。再计入长期盈利、A/H 价差、龙头与回购加分，减去风险和红利扣分，综合得分限定在 0 至 100。展示保留两位小数，合计用原值。样本池按未舍入得分降序、代码升序排列。得分至少 {{ model.selection.min_score }} 且通过资格核查的企业，按行业名额依次入选。红利未达标扣 {{ model.risk_settings.dividend_penalty }} 分，待核不入选。</p>
-        <p>入选要求总市值至少 500 亿元，近一年股息率至少 2.5%，每股经营现金流非负。非金融企业还须满足毛利率至少 25%。估值不完整或暂停发布的企业保留样本池排名，不占行业名额。</p>
+        <p>银行总市值须大于 2000 亿元，保险和证券须大于 1000 亿元，其他行业至少 500 亿元。最近完整财年已实施的税前现金分红合计除以当前总市值，低于 3% 不入选，3% 至 8% 线性计 0 至 100 分，超过 8% 按 100 分计。送转不计现金。非金融企业每股经营现金流须非负，毛利率至少 25%。金融企业核对行业风险缓冲。估值不完整或暂停发布的企业保留样本池排名，不占行业名额。</p>
         <p>按同花顺 F10 行业对比可见成员排名，同行不占用研究名额。任一家披露年报或中报即切换，上一期为 {{ model.leader_policy.period }}，季报不触发。至少两家且同期扣非净利润可比，前两名均为正时给第一名加分。第一名为第二名的 3 倍至不足 5 倍加 1 分，5 倍至不足 7 倍加 2 分，7 倍及以上加 3 分。同行不足两家或比较期证据不齐时不加分。</p>
         <p>行业合格企业不超过 {{ model.selection.small_threshold }} 家时，最多入选 {{ model.selection.small_limit }} 家。其余按合格企业数的 {{ pct(model.selection.ratio) }} 向上取整，最多 {{ model.selection.cap }} 家。</p>
         <h3>护城河评分</h3>

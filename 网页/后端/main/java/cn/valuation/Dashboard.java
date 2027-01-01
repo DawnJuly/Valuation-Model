@@ -21,6 +21,13 @@ public class Dashboard implements WebMvcConfigurer {
     private final SnapshotStore store;
     private final Path workbook;
     private final Path klines;
+    private record Chart(byte[] content, String tag) {}
+    private final java.util.Map<Path, Chart> charts = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<Path, Chart>(16, .75f, true) {
+                @Override protected boolean removeEldestEntry(java.util.Map.Entry<Path, Chart> entry) {
+                    return size() > 16;
+                }
+            });
 
     public Dashboard(@Value("${valuation.root}") String root) {
         Path base = Path.of(root).toAbsolutePath().normalize();
@@ -97,7 +104,13 @@ public class Dashboard implements WebMvcConfigurer {
         if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return ResponseEntity.noContent().build();
         // 文件可能在同一秒内被等长修订。用实际返回的压缩内容生成 ETag。
         byte[] body = Files.readAllBytes(path);
-        var tag = org.springframework.util.DigestUtils.md5DigestAsHex(body);
+        // 逐字节核对，等长、同时间戳、原地改写也不能沿用旧 ETag。
+        var chart = charts.get(path);
+        if (chart == null || !java.util.Arrays.equals(chart.content(), body)) {
+            chart = new Chart(body, org.springframework.util.DigestUtils.md5DigestAsHex(body));
+            if (body.length <= 1024 * 1024) charts.put(path, chart);
+        }
+        var tag = chart.tag();
         return ResponseEntity.ok().cacheControl(CacheControl.noCache())
                 .eTag(tag)
                 .header(HttpHeaders.CONTENT_ENCODING, "gzip")

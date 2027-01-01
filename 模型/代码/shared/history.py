@@ -1,4 +1,5 @@
 """Financial statement cache, rolling metrics, price history and valuation inputs."""
+from bisect import bisect_right
 from contextlib import contextmanager
 from contextvars import ContextVar
 from functools import lru_cache
@@ -20,7 +21,7 @@ SERIES = {
     '保险': (47,54,58,'看债券收益率、权益波动和新单价值。','看保障型需求、代理人产能和利差风险。','老龄化提供需求，长期回报受资本管理及产品定价约束。'),
     '电力': (57,66,70,'看用电负荷、水情、煤价和市场电价。','电网消纳、核水电在建容量和容量电价影响稳定回报。','电气化提高电力需求，增量回报看调度与价格机制。'),
     '计算机设备': (48,58,64,'看回款、政企订单和海外合规。','关注设备升级、边缘推理需求及其实际收入。','保有量与软硬件生态支撑更新，硬件同质化压缩溢价。'),
-    '航运': (46,51,49,'看运价、绕航时间与船舶交付。','新船交付与联盟调度影响供给，补库和贸易重构影响需求。','增长看跨境贸易，旧船更新和环保合规抬高资本开支。'),
+    '高速公路': (50,50,50,'核对车流、费率和施工分流。','比较养护开支与可分配股利。','收费期限与改扩建批文决定现金流持续期。'),
     '化工': (47,54,61,'看库存、开工率、补库及原料价差。','建筑通用化工消化产能，电子与能源材料取决于验证及订单。','电气化和算力带来材料增量，通用产能扩张约束利润。'),
     '家电': (48,52,54,'看以旧换新、终端动销和原材料。','新房交付处于较低中枢，更新需求和出口缓冲。','长期增长依赖存量更换、高端品类及全球渠道。'),
     '煤炭': (51,47,43,'看电厂库存、迎峰煤耗及长协兑现。','长协平滑现金流，风光替代和电煤需求增速放缓。','煤电承担保供和调峰，煤量与新增资本回报承压。'),
@@ -29,7 +30,6 @@ SERIES = {
     '通信': (55,63,67,'看算网项目验收与运营商资本开支。','算力网络、企业云和制造业连接带来增量，关注利用率。','网络与数据基础设施需求增长，回报取决于资本效率。'),
     '银行': (44,49,52,'关注中美利率、息差、信贷需求和资产质量。','地产及城投资产消化与信用需求结构变化决定拨备压力。','存量经济下，低成本负债、客户结构与资本纪律更重要。'),
     '油气与石化': (49,47,45,'关注实际装运、库存和炼化价差。','上下游受供需错配和电动化影响不同，关注低成本储量及装置。','交通燃料受替代，竞争力向低成本油气和差异化原料集中。'),
-    '电气设备': (59,68,74,'关注电网招标、海外交付和配电回款。','电网改造、并网和数据中心负荷带来配网与输变电需求。','电气化推动存量更新，设备认证与资本开支约束回报。'),
 }
 
 
@@ -312,6 +312,15 @@ def common_equity(debt, period):
     return equity-other if equity is not None else None
 
 
+def share_lookup(changes):
+    """每只证券建一次生效日索引，给定交易日取不晚于该日的股本。"""
+    days = sorted(changes)
+    def lookup(day):
+        index = bisect_right(days, day)
+        return changes[days[index-1]] if index else None
+    return lookup
+
+
 def share_count(shares, day):
     # JSON 对象顺序与生效日无关。同日或之前当期一笔才可用。
     return max(((label, value) for label, value in shares if label <= day),
@@ -395,11 +404,11 @@ def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserv
         if row:
             stock.update(em_close=row.get('CLOSE_PRICE'),em_pe=row.get('PE_TTM'),em_pb=row.get('PB_MRQ'),
                          em_shares=ratio(row.get('TOTAL_SHARES'),1e8))
-        if row and (dividend_events or target==previous):
-            records=[x for x in verification if x[0]==code]
-            distributions=[x for x in records if pos(x[5])]
-            per_share=sum(x[3]/10/math.prod(1+d[5]/10 for d in distributions if d[1]>=x[1]) for x in records)
-            stock['em_div_yield']=per_share/row['CLOSE_PRICE']
+        stock['em_div_yield'] = None
+        if row and pos(row.get('TOTAL_MARKET_CAP')):
+            from dividend_quality import annual_metrics
+            record = (ths.get('dividend_history') or {}).get('companies', {}).get(stock['code'])
+            stock['em_div_yield'] = annual_metrics(record, row['TOTAL_MARKET_CAP'] / 1e8, ths['asof'])['div_yield']
         for close in monthly_closes(ths['prices'][stock['code']], previous, target):
             if close >= window:
                 prior=prior_close.get(stock['code'])
@@ -434,7 +443,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
         if reason := source.get('quote_holds',{}).get(symbol):
             stock['quote_hold'] = reason
         pnl,debt=books[symbol]
-        shares=list(source['shares'][symbol].items())
+        shares_on = share_lookup(source['shares'][symbol])
         days=source['prices'][symbol]
         disclosures=sorted((period,stamp) for period,stamp in notices[symbol].items())
         original_rows=rows_by[symbol]
@@ -450,7 +459,7 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
                 continue
             # The same-day securities market and the financial statement have independent dates.
             period,notice=next(((p,n) for p,n in reversed(disclosures) if n<=day), (None,None))
-            share=share_count(shares,day)
+            share=shares_on(day)
             if current and stock.get('period') and stock.get('notice') and stock['period'] <= stock['notice'] <= day:
                 period, notice = stock['period'],stock['notice']
             if not share or not period:
@@ -493,16 +502,8 @@ def refresh_history(data, source, books, notices, *, preserve_history=False):
             # 本地回算月线只提供相对估值的 P25/P75 倍数锚；官方日度分位由 valuation_percentiles 写入。
             stock[key+'25'],stock[key+'75']=(q(values,cut) for cut in (.25,.75))
         stock['fcfy'],stock['earn_yield']=ratio(stock['fcf'],stock['market']),ratio(stock['parent'],stock['market'])
-        events=data['dividends_ths'][symbol]
-        if events is None:
-            stock['dps']=stock['div_yield']=stock['div_count']=None
-        else:
-            stock['dps']=cash_per_share(events)
-            stock['div_count']=sum(e['cash_per_ten']>0 for e in events)
-            stock['div_yield']=stock['dps']/price
         stock['div_source']=f'https://basic.10jqka.com.cn/{symbol[:6]}/bonus.html'
         stock['share_source']=f'https://basic.10jqka.com.cn/{symbol[:6]}/equity.html'
-        stock['factor4']=clip((stock['div_yield']-.025)/(.08-.025)*100) if stock['div_yield'] is not None else None
         from dividend_quality import attach as attach_dividend_quality
         history = (source.get('dividend_history') or {}).get('companies') or {}
         attach_dividend_quality(stock, history.get(stock['code']), data['asof'])

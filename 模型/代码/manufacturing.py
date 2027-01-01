@@ -34,23 +34,6 @@ class Autos(IndustryModel):
             assert inputs.get('anchor') is not None, stock['code']
 
 
-class Electrical(IndustryModel):
-    sector = '电气设备'
-    family = 'growth'
-    method = '收入/现金利润率 DCF'
-    forecast_sectors = ('电气设备',)
-
-    def forecast(self, env):
-        return forecast.revenue(env)
-
-    def audit(self, ctx):
-        for stock in ctx.sector(self.sector):
-            inputs = stock.get('forecast_inputs') or {}
-            assert inputs.get('method') == 'revenue', stock['code']
-
-
-
-
 class HomeAppliances(IndustryModel):
     sector = '家电'
     family = 'growth'

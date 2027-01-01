@@ -4,11 +4,6 @@
     "group": "保险Ⅲ",
     "url": "https://basic.10jqka.com.cn/601318/field.html"
   },
-  "601319.SH": {
-    "name": "中国人保",
-    "group": "保险Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601319/field.html"
-  },
   "601336.SH": {
     "name": "新华保险",
     "group": "保险Ⅲ",
@@ -18,11 +13,6 @@
     "name": "中国太保",
     "group": "保险Ⅲ",
     "url": "https://basic.10jqka.com.cn/601601/field.html"
-  },
-  "601628.SH": {
-    "name": "中国人寿",
-    "group": "保险Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601628/field.html"
   },
   "000408.SZ": {
     "name": "藏格矿业",
@@ -69,20 +59,10 @@
     "group": "动力煤",
     "url": "https://basic.10jqka.com.cn/601225/field.html"
   },
-  "601898.SH": {
-    "name": "中煤能源",
-    "group": "动力煤",
-    "url": "https://basic.10jqka.com.cn/601898/field.html"
-  },
   "002128.SZ": {
     "name": "电投能源",
     "group": "动力煤",
     "url": "https://basic.10jqka.com.cn/002128/field.html"
-  },
-  "600674.SH": {
-    "name": "川投能源",
-    "group": "水力发电",
-    "url": "https://basic.10jqka.com.cn/600674/field.html"
   },
   "600886.SH": {
     "name": "国投电力",
@@ -93,16 +73,6 @@
     "name": "长江电力",
     "group": "水力发电",
     "url": "https://basic.10jqka.com.cn/600900/field.html"
-  },
-  "600406.SH": {
-    "name": "国电南瑞",
-    "group": "电网自动化设备",
-    "url": "https://basic.10jqka.com.cn/600406/field.html"
-  },
-  "600026.SH": {
-    "name": "中远海能",
-    "group": "航运",
-    "url": "https://basic.10jqka.com.cn/600026/field.html"
   },
   "002415.SZ": {
     "name": "海康威视",
@@ -199,12 +169,6 @@
     "group": "软饮料",
     "url": "https://basic.10jqka.com.cn/605499/field.html"
   },
-  "601899.SH": {
-    "name": "紫金矿业",
-    "group": "贵金属",
-    "url": "https://basic.10jqka.com.cn/601899/field.html",
-    "level": 2
-  },
   "601600.SH": {
     "name": "中国铝业",
     "group": "铝",
@@ -214,11 +178,6 @@
     "name": "云铝股份",
     "group": "铝",
     "url": "https://basic.10jqka.com.cn/000807/field.html"
-  },
-  "600030.SH": {
-    "name": "中信证券",
-    "group": "证券Ⅲ",
-    "url": "https://basic.10jqka.com.cn/600030/field.html"
   },
   "601211.SH": {
     "name": "国泰海通",
@@ -240,9 +199,29 @@
     "group": "港口",
     "url": "https://basic.10jqka.com.cn/600018/field.html"
   },
-  "601298.SH": {
-    "name": "青岛港",
-    "group": "港口",
-    "url": "https://basic.10jqka.com.cn/601298/field.html"
+  "600236.SH": {
+    "name": "桂冠电力",
+    "group": "水力发电",
+    "url": "https://basic.10jqka.com.cn/600236/field.html"
+  },
+  "601688.SH": {
+    "name": "华泰证券",
+    "group": "证券Ⅲ",
+    "url": "https://basic.10jqka.com.cn/601688/field.html"
+  },
+  "000776.SZ": {
+    "name": "广发证券",
+    "group": "证券Ⅲ",
+    "url": "https://basic.10jqka.com.cn/000776/field.html"
+  },
+  "600377.SH": {
+    "name": "宁沪高速",
+    "group": "高速公路",
+    "url": "https://basic.10jqka.com.cn/600377/field.html"
+  },
+  "600350.SH": {
+    "name": "山东高速",
+    "group": "高速公路",
+    "url": "https://basic.10jqka.com.cn/600350/field.html"
   }
 }

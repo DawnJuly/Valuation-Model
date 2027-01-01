@@ -25,15 +25,24 @@ KLINE = 'https://web.ifzq.gtimg.cn/appstock/app/kline/kline'
 FX = 'https://api.frankfurter.dev/v1'
 PBOC_INDEX = 'https://www.pbc.gov.cn/zhengcehuobisi/125207/125217/125925/index.html'
 PBOC_ROOT = 'https://www.pbc.gov.cn'
-# Explicit pairs. Hong Kong incorporated and overseas issuers can have comparable
-# ordinary shares without issuing PRC H shares. Subsidiaries and ADRs are excluded.
-PAIRS = dict(item.split("/") for item in """
-601318/02318 601319/01339 601336/01336 601601/02601 601628/02628 000333/00300 600690/06690
-600660/03606 600938/00883 601088/01088 601898/01898 600941/00941 601728/00728 600036/03968
-601288/01288 601328/03328 601398/01398 601658/01658 601939/00939 601988/03988 601998/00998
-600600/00168 603288/03288 605499/09980 601600/02600 601298/06198 601899/02899
-600026/01138 601211/02611 600999/06099 601881/06881 600030/06030
-""".split())
+def ordinary_pairs(rows):
+    """按已核实的同一发行主体普通股清单配对，不从名称推断。"""
+    result = {}
+    seen = set()
+    for row in rows:
+        code, h = row['a_code'], row['h_code']
+        if (not re.fullmatch(r'[0-9]{6}\.(SH|SZ)',code) or not re.fullmatch(r'[0-9]{5}',h)
+                or code[:6] in result or h in seen):
+            raise ValueError('两地普通股代码无效或重复')
+        result[code[:6]] = h
+        seen.add(h)
+    return result
+
+
+with (DATA.parents[1]/'采集/代码/hk_reports/companies_h.csv').open(encoding='utf-8-sig', newline='') as stream:
+    PAIRS = ordinary_pairs(csv.DictReader(stream))
+
+
 DEFAULT_AH_POLICY = {
     'enabled': True,
     'discount': -0.03,

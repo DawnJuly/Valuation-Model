@@ -1,1 +1,469 @@
-{"银行": {"method": "剩余收益", "family": "roy", "growth": 0, "down": 0.01, "up": 0.003, "conversion": 0, "horizon": 0, "drivers": "可持续普通股回报、净息差、信用成本、核心资本", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/eqnotes/finsvc.pdf#page=14", "source_name": "Damodaran 金融企业估值"}, "保险": {"method": "P/EV 主估值＋剩余收益交叉", "family": "roy", "growth": 0, "down": 0.022, "up": 0.008, "conversion": 0, "horizon": 0, "drivers": "寿险内含价值、NBV、偿付能力；P/EV 目标区间；财险看综合成本率", "source": "https://www.cfoforum.eu/publications/embedded-value", "source_name": "CFO Forum 内含价值原则", "target_pev": [0.55, 0.95]}, "电力": {"method": "可分配现金流 DCF（扣非/现金代理）", "family": "cash", "growth": 0.02, "down": 0.17, "up": 0.12, "conversion": 0.82, "horizon": 0, "drivers": "水电来水与利用小时、核电机组和寿期、火电煤电价差；逐项目以 PPA 或合同核验", "source": "https://www.iea.org/reports/projected-costs-of-generating-electricity-2020", "source_name": "IEA／NEA 发电项目估值驱动"}, "计算机设备": {"method": "收入与现金利润率分阶段折现", "family": "growth", "growth": 0.055, "down": 0.18, "up": 0.16, "conversion": 0.8, "horizon": 0, "drivers": "分硬件、软件服务与 AI 产品；验证毛利、回款和研发资本效率", "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/lectures/val.html", "source_name": "Damodaran 多阶段估值"}, "航运": {"method": "中远海能：正常化 EV/EBITDA（油运周期）", "family": "cycle", "growth": 0.005, "down": 0.4, "up": 0.22, "conversion": 0.68, "horizon": 0, "drivers": "运价、船队规模与船龄、租约结构、正常化EBIT率、TTM折旧摊销与退出倍数", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=541", "source_name": "Damodaran 周期企业估值"}, "化工": {"method": "钾锂 FCFF＋参股铜矿权益有限期分红", "family": "cycle", "growth": 0.018, "down": 0.24, "up": 0.18, "conversion": 0.72, "horizon": 0, "drivers": "钾肥、锂盐价格与销量，巨龙铜业 30.78% 权益的产量、分红、折现率与有限期限", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=566", "source_name": "Damodaran 大宗原材料正常化"}, "家电": {"method": "盈利锚 DCF（未做内需/出口分部）", "family": "growth", "growth": 0.025, "down": 0.18, "up": 0.13, "conversion": 0.82, "horizon": 0, "drivers": "需求分换新、新房、外销；核验库存、净现金、汇率及海外渠道", "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/lectures/val.html", "source_name": "Damodaran 经营现金流与增长"}, "煤炭": {"method": "正常化营业利润 FCFF", "family": "cycle", "growth": 0, "down": 0.28, "up": 0.17, "conversion": 0.76, "horizon": 0, "drivers": "吨煤价、长协占比、现金成本、维持开支和剩余可采年限", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=566", "source_name": "Damodaran 资源企业估值"}, "汽车及零部件": {"method": "中周期净利率与股东现金流", "family": "cycle", "growth": 0.027, "down": 0.28, "up": 0.2, "conversion": 0.72, "horizon": 0, "drivers": "整车看单车利润和设备利用率；零部件看单车配套、订单与客户集中；金融子公司独估", "source": "https://siblisresearch.com/valuation-multiples-by-industry/automobiles-components/", "source_name": "Siblis 汽车及零部件倍数"}, "食品饮料": {"method": "经营现金流 DCF（按流动资产与负债证据桥接）", "family": "growth", "growth": 0.035, "down": 0.16, "up": 0.15, "conversion": 0.84, "horizon": 0, "drivers": "食品饮料品类需求、量价、渠道库存、原料成本和营销费用", "source": "https://www.sec.gov/Archives/edgar/data/1637459/000163745925000011/khc-20241228.htm", "source_name": "Kraft Heinz 品牌现金流假设"}, "通信": {"method": "资本开支后经营现金流 DCF", "family": "cash", "growth": 0.021, "down": 0.16, "up": 0.11, "conversion": 0.84, "horizon": 0, "drivers": "服务收入、ARPU、频谱、租赁、资本开支和股东可分配现金", "source": "https://www.vodafone.com/investors/performance-and-reports/key-performance-indicators", "source_name": "Vodafone 现金流及资本开支"}, "油气与石化": {"method": "正常化营业利润 FCFF", "family": "cycle", "growth": 0.005, "down": 0.28, "up": 0.16, "conversion": 0.73, "horizon": 0, "drivers": "上游按储量、开采成本和油价；炼化按裂解价差及完工投产", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=566", "source_name": "Damodaran 油价与资本回报"}, "电气设备": {"method": "收入/现金利润率 DCF", "family": "growth", "growth": 0.047, "down": 0.22, "up": 0.18, "conversion": 0.76, "horizon": 0, "drivers": "电网自动化与工业控制订单；关注合同资产、应收、研发资本化和经营现金流", "source": "https://www.abb.com/global/en/news/132985/q4-2025-results", "source_name": "ABB 电气设备订单与经营结果"}, "有色金属": {"method": "正常化归母盈利折现（分品种中周期价格锚）", "family": "cycle", "growth": 0.012, "down": 0.3, "up": 0.2, "conversion": 0.7, "horizon": 0, "drivers": "分品种中周期价格锚（稀土/锂/铜/金/钴/铝）；采矿与冶炼加工分开；正常化扣非、现金转化率、少数股东与权益法", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf", "source_name": "Damodaran 大宗商品与周期企业估值"}, "证券": {"method": "剩余收益（PB-ROE，正常化 ROE）", "family": "roy", "growth": 0, "down": 0.025, "up": 0.015, "conversion": 0, "horizon": 0, "drivers": "正常化 ROE（综合券商 8–10%／互联网券商 11–13%）、PB、留存收益与分红；成交额与两融高基数", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/eqnotes/finsvc.pdf", "source_name": "Damodaran 金融企业估值（PB-ROE）"}, "港口": {"method": "上港集团：核心经营 PE＋股权投资 NAV；青岛港：正常化营业利润 FCFF＋投资组合", "family": "cash", "growth": 0.02, "down": 0.14, "up": 0.1, "conversion": 0.82, "horizon": 0, "drivers": "港口吞吐量与费率、核心净利润、长期股权投资账面与折扣、投资收益剔除", "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf", "source_name": "Damodaran 基础设施与港口估值"}}
+{
+  "银行": {
+    "method": "剩余收益",
+    "family": "roy",
+    "growth": 0,
+    "down": 0.01,
+    "up": 0.003,
+    "conversion": 0,
+    "horizon": 0,
+    "drivers": "可持续普通股回报、净息差、信用成本、核心资本",
+    "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/eqnotes/finsvc.pdf#page=14",
+    "source_name": "Damodaran 金融企业估值"
+  },
+  "保险": {
+    "method": "P/EV 主估值＋剩余收益交叉",
+    "family": "roy",
+    "growth": 0,
+    "down": 0.022,
+    "up": 0.008,
+    "conversion": 0,
+    "horizon": 0,
+    "drivers": "寿险内含价值、NBV、偿付能力；P/EV 目标区间；财险看综合成本率",
+    "source": "https://www.cfoforum.eu/publications/embedded-value",
+    "source_name": "CFO Forum 内含价值原则",
+    "target_pev": [
+      0.55,
+      0.95
+    ]
+  },
+  "电力": {
+    "method": "可分配现金流 DCF（扣非/现金代理）",
+    "family": "cash",
+    "growth": 0.02,
+    "down": 0.17,
+    "up": 0.12,
+    "conversion": 0.82,
+    "horizon": 0,
+    "drivers": "水电来水与利用小时、核电机组和寿期、火电煤电价差；逐项目以 PPA 或合同核验",
+    "source": "https://www.iea.org/reports/projected-costs-of-generating-electricity-2020",
+    "source_name": "IEA／NEA 发电项目估值驱动"
+  },
+  "计算机设备": {
+    "method": "收入与现金利润率分阶段折现",
+    "family": "growth",
+    "growth": 0.055,
+    "down": 0.18,
+    "up": 0.16,
+    "conversion": 0.8,
+    "horizon": 0,
+    "drivers": "分硬件、软件服务与 AI 产品；验证毛利、回款和研发资本效率",
+    "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/lectures/val.html",
+    "source_name": "Damodaran 多阶段估值"
+  },
+  "化工": {
+    "method": "钾锂 FCFF＋参股铜矿权益有限期分红",
+    "family": "cycle",
+    "growth": 0.018,
+    "down": 0.24,
+    "up": 0.18,
+    "conversion": 0.72,
+    "horizon": 0,
+    "drivers": "钾肥、锂盐价格与销量，巨龙铜业 30.78% 权益的产量、分红、折现率与有限期限",
+    "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=566",
+    "source_name": "Damodaran 大宗原材料正常化"
+  },
+  "家电": {
+    "method": "盈利锚 DCF（未做内需/出口分部）",
+    "family": "growth",
+    "growth": 0.025,
+    "down": 0.18,
+    "up": 0.13,
+    "conversion": 0.82,
+    "horizon": 0,
+    "drivers": "需求分换新、新房、外销；核验库存、净现金、汇率及海外渠道",
+    "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/lectures/val.html",
+    "source_name": "Damodaran 经营现金流与增长"
+  },
+  "煤炭": {
+    "method": "正常化营业利润 FCFF",
+    "family": "cycle",
+    "growth": 0,
+    "down": 0.28,
+    "up": 0.17,
+    "conversion": 0.76,
+    "horizon": 0,
+    "drivers": "吨煤价、长协占比、现金成本、维持开支和剩余可采年限",
+    "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=566",
+    "source_name": "Damodaran 资源企业估值"
+  },
+  "汽车及零部件": {
+    "method": "中周期净利率与股东现金流",
+    "family": "cycle",
+    "growth": 0.027,
+    "down": 0.28,
+    "up": 0.2,
+    "conversion": 0.72,
+    "horizon": 0,
+    "drivers": "整车看单车利润和设备利用率；零部件看单车配套、订单与客户集中；金融子公司独估",
+    "source": "https://siblisresearch.com/valuation-multiples-by-industry/automobiles-components/",
+    "source_name": "Siblis 汽车及零部件倍数"
+  },
+  "食品饮料": {
+    "method": "经营现金流 DCF（按流动资产与负债证据桥接）",
+    "family": "growth",
+    "growth": 0.035,
+    "down": 0.16,
+    "up": 0.15,
+    "conversion": 0.84,
+    "horizon": 0,
+    "drivers": "食品饮料品类需求、量价、渠道库存、原料成本和营销费用",
+    "source": "https://www.sec.gov/Archives/edgar/data/1637459/000163745925000011/khc-20241228.htm",
+    "source_name": "Kraft Heinz 品牌现金流假设"
+  },
+  "通信": {
+    "method": "资本开支后经营现金流 DCF",
+    "family": "cash",
+    "growth": 0.021,
+    "down": 0.16,
+    "up": 0.11,
+    "conversion": 0.84,
+    "horizon": 0,
+    "drivers": "服务收入、ARPU、频谱、租赁、资本开支和股东可分配现金",
+    "source": "https://www.vodafone.com/investors/performance-and-reports/key-performance-indicators",
+    "source_name": "Vodafone 现金流及资本开支"
+  },
+  "油气与石化": {
+    "method": "正常化营业利润 FCFF",
+    "family": "cycle",
+    "growth": 0.005,
+    "down": 0.28,
+    "up": 0.16,
+    "conversion": 0.73,
+    "horizon": 0,
+    "drivers": "上游按储量、开采成本和油价；炼化按裂解价差及完工投产",
+    "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=566",
+    "source_name": "Damodaran 油价与资本回报"
+  },
+  "有色金属": {
+    "method": "正常化归母盈利折现（分品种中周期价格锚）",
+    "family": "cycle",
+    "growth": 0.012,
+    "down": 0.3,
+    "up": 0.2,
+    "conversion": 0.7,
+    "horizon": 0,
+    "drivers": "分品种中周期价格锚（稀土/锂/铜/金/钴/铝）；采矿与冶炼加工分开；正常化扣非、现金转化率、少数股东与权益法",
+    "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf",
+    "source_name": "Damodaran 大宗商品与周期企业估值"
+  },
+  "证券": {
+    "method": "剩余收益（PB-ROE，正常化 ROE）",
+    "family": "roy",
+    "growth": 0,
+    "down": 0.025,
+    "up": 0.015,
+    "conversion": 0,
+    "horizon": 0,
+    "drivers": "正常化 ROE（综合券商 8–10%／互联网券商 11–13%）、PB、留存收益与分红；成交额与两融高基数",
+    "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/eqnotes/finsvc.pdf",
+    "source_name": "Damodaran 金融企业估值（PB-ROE）"
+  },
+  "港口": {
+    "method": "核心经营 PE＋股权投资 NAV",
+    "family": "cash",
+    "growth": 0.02,
+    "down": 0.14,
+    "up": 0.1,
+    "conversion": 0.82,
+    "horizon": 0,
+    "drivers": "港口吞吐量与费率、核心净利润、长期股权投资账面与折扣、投资收益剔除",
+    "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf",
+    "source_name": "Damodaran 基础设施与港口估值"
+  },
+  "高速公路": {
+    "method": "分路段通行费折现与归母净资产调整",
+    "family": "cash",
+    "growth": 0.01,
+    "down": 0.12,
+    "up": 0.08,
+    "conversion": 1,
+    "horizon": 0,
+    "drivers": "核对车流量、收费标准、养护与改扩建开支，按路段剩余月份折现。到期未获续期的路段不设终值。",
+    "source": "https://www.sse.com.cn/disclosure/fund/announcement/c/new/2023-03-31/508001_20230331_S8XY.pdf#page=12",
+    "source_name": "杭徽高速收费权益收益法评估",
+    "traffic_growth": [
+      -0.015,
+      0.01,
+      0.025
+    ],
+    "concessions": {
+      "600377.SH": {
+        "book": 404.565784106,
+        "amort": 10.200247,
+        "source": "https://www.chinamoney.org.cn/dqs/cm-s-notice-query/fileDownLoad.do?contentId=3360796&mode=save&priority=0#page=69",
+        "published": "2026-09-01",
+        "roads": [
+          {
+            "name": "沪宁江苏",
+            "receipts": 27.00960893,
+            "cost": 8.55384836,
+            "share": 1.0,
+            "end": "2032-06-30",
+            "group": "沪宁"
+          },
+          {
+            "name": "广靖",
+            "receipts": 1.69965872,
+            "cost": 0.46739537,
+            "share": 0.85,
+            "end": "2029-09-30",
+            "group": "广靖锡澄"
+          },
+          {
+            "name": "锡澄",
+            "receipts": 1.69965872,
+            "cost": 0.46739537,
+            "share": 0.85,
+            "end": "2029-09-30",
+            "group": "广靖锡澄"
+          },
+          {
+            "name": "宁常",
+            "receipts": 2.75692383,
+            "cost": 1.14625856,
+            "share": 1.0,
+            "end": "2032-09-30",
+            "group": "宁常镇溧"
+          },
+          {
+            "name": "镇溧",
+            "receipts": 2.75692383,
+            "cost": 1.14625856,
+            "share": 1.0,
+            "end": "2032-09-30",
+            "group": "宁常镇溧"
+          },
+          {
+            "name": "锡宜",
+            "receipts": 2.8083,
+            "cost": 1.40458,
+            "share": 0.85,
+            "end": null,
+            "group": "锡宜环太湖"
+          },
+          {
+            "name": "环太湖",
+            "receipts": 0.96786267,
+            "cost": 0.48403394,
+            "share": 0.85,
+            "end": "2031-10-31",
+            "group": "锡宜环太湖"
+          },
+          {
+            "name": "镇丹",
+            "receipts": 0.39653824,
+            "cost": 0.34582195,
+            "share": 0.7,
+            "end": "2043-10-31",
+            "group": "镇丹"
+          },
+          {
+            "name": "常宜",
+            "receipts": 0.89311059,
+            "cost": 0.72304178,
+            "share": 0.51,
+            "end": "2045-12-31",
+            "group": "常宜"
+          },
+          {
+            "name": "宜长",
+            "receipts": 0.58540603,
+            "cost": 0.60125927,
+            "share": 0.51,
+            "end": "2046-01-31",
+            "group": "宜长"
+          },
+          {
+            "name": "五峰山",
+            "receipts": 6.842181,
+            "cost": 2.28282744,
+            "share": 0.645,
+            "end": "2046-06-30",
+            "group": "五峰山"
+          },
+          {
+            "name": "宁扬及北接线",
+            "receipts": 0.28008595,
+            "cost": 0.64707953,
+            "share": 0.638,
+            "end": null,
+            "group": "宁扬"
+          }
+        ]
+      },
+      "600350.SH": {
+        "book": 794.921745064,
+        "amort": 11.17805193,
+        "source": "https://static.cninfo.com.cn/finalpage/2026-04-04/1225079916.PDF#page=14",
+        "published": "2026-09-01",
+        "roads": [
+          {
+            "name": "济青",
+            "receipts": 14.41051002,
+            "cost": 5.99187848,
+            "share": 1.0,
+            "end": "2044-12-31",
+            "group": "鲁"
+          },
+          {
+            "name": "德齐",
+            "receipts": 4.38317507,
+            "cost": 1.82252067,
+            "share": 1.0,
+            "end": "2046-07-15",
+            "group": "鲁"
+          },
+          {
+            "name": "齐济",
+            "receipts": 1.0549794,
+            "cost": 0.43865959,
+            "share": 1.0,
+            "end": "2050-12-25",
+            "group": "鲁"
+          },
+          {
+            "name": "济泰",
+            "receipts": 2.85921457,
+            "cost": 1.18885912,
+            "share": 1.0,
+            "end": "2047-12-29",
+            "group": "鲁"
+          },
+          {
+            "name": "济青连接线",
+            "receipts": 0.0,
+            "cost": 0.0,
+            "share": 1.0,
+            "end": "2025-01-18",
+            "group": "鲁"
+          },
+          {
+            "name": "济莱",
+            "receipts": 2.58213393,
+            "cost": 1.07364921,
+            "share": 1.0,
+            "end": "2034-10-21",
+            "group": "鲁"
+          },
+          {
+            "name": "泰曲",
+            "receipts": 0.01230655,
+            "cost": 0.00511705,
+            "share": 1.0,
+            "end": "2026-02-02",
+            "group": "鲁"
+          },
+          {
+            "name": "许禹",
+            "receipts": 0.60651481,
+            "cost": 0.2977006,
+            "share": 1.0,
+            "end": "2038-02-01",
+            "group": "豫"
+          },
+          {
+            "name": "威乳",
+            "receipts": 0.69870505,
+            "cost": 0.290521,
+            "share": 1.0,
+            "end": "2032-12-19",
+            "group": "鲁"
+          },
+          {
+            "name": "黄河二桥",
+            "receipts": 2.33492914,
+            "cost": 0.97086166,
+            "share": 1.0,
+            "end": "2050-12-25",
+            "group": "鲁"
+          },
+          {
+            "name": "潍莱",
+            "receipts": 4.85e-06,
+            "cost": 2.02e-06,
+            "share": 1.0,
+            "end": null,
+            "group": "鲁"
+          },
+          {
+            "name": "衡邵",
+            "receipts": 1.22533564,
+            "cost": 0.68089091,
+            "share": 0.7,
+            "end": "2041-03-18",
+            "group": "湘"
+          },
+          {
+            "name": "利津",
+            "receipts": 0.20405274,
+            "cost": 0.08484497,
+            "share": 0.65,
+            "end": "2029-09-25",
+            "group": "鲁"
+          },
+          {
+            "name": "济晋",
+            "receipts": 0.61359665,
+            "cost": 0.30117664,
+            "share": 0.9,
+            "end": "2038-09-09",
+            "group": "豫"
+          },
+          {
+            "name": "武荆",
+            "receipts": 5.48444254,
+            "cost": 2.10265089,
+            "share": 0.6,
+            "end": "2040-08-14",
+            "group": "鄂"
+          },
+          {
+            "name": "泸渝",
+            "receipts": 1.4587698,
+            "cost": 0.86185397,
+            "share": 1.0,
+            "end": "2043-06-27",
+            "group": "川"
+          },
+          {
+            "name": "菏宝",
+            "receipts": 0.52222443,
+            "cost": 0.25632767,
+            "share": 0.51,
+            "end": "2044-02-17",
+            "group": "豫"
+          },
+          {
+            "name": "济菏",
+            "receipts": 5.94463692,
+            "cost": 2.47177525,
+            "share": 0.3893,
+            "end": "2049-12-19",
+            "group": "鲁"
+          },
+          {
+            "name": "德上",
+            "receipts": 1.7299762,
+            "cost": 0.71932271,
+            "share": 0.3893,
+            "end": "2040-11-15",
+            "group": "鲁"
+          },
+          {
+            "name": "莘南",
+            "receipts": 0.20845883,
+            "cost": 0.08667701,
+            "share": 0.3893,
+            "end": "2043-09-27",
+            "group": "鲁"
+          }
+        ]
+      }
+    },
+    "debt_weight": 0.5,
+    "debt_cost": 0.03,
+    "tax": 0.25,
+    "reserve": 0.04
+  }
+}

@@ -9,6 +9,8 @@ import gzip
 import json
 import math
 from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+from decimal import Decimal
 from datetime import date
 from pathlib import Path
 
@@ -94,7 +96,7 @@ def _load_raw(path, codes, asof, refresh, *, pending=None):
         if payload.get('asof', '') < asof:
             raise ValueError('分红原始缓存早于目标日，请加 --refresh 重新采集')
         rows = payload['rows']
-        # 旧版缓存没有 query，只有出现过的证券能确认曾被查询。
+        # 缺失 query 时，只有出现过的证券能确认曾被查询。
         query = payload.get('query')
         if query is None:
             covered = {str(r.get('SECURITY_CODE')) for r in rows}
@@ -140,7 +142,8 @@ def _benefit_profit(cache, code):
 
 def compute_company(rows, profit_by_date, asof, window):
     """Aggregate implemented cash dividends and dividend-quality metrics."""
-    cash_year = defaultdict(float)
+    cash_year = defaultdict(Decimal)
+    counts = defaultdict(int)
     if not window or min(window) < START_YEAR:
         raise ValueError(f'分红历史从 {START_YEAR} 年起，无法覆盖所需年度')
     last_year = window[-1]
@@ -152,8 +155,12 @@ def compute_company(rows, profit_by_date, asof, window):
         shares = float(row.get('TOTAL_SHARES') or 0)
         ex_date = str(row.get('EX_DIVIDEND_DATE') or '')[:10]
         report = str(row.get('REPORT_DATE') or '')[:10]
-        if cash_per_ten <= 0 or shares <= 0 or not ex_date or not report or ex_date > asof:
+        if ex_date > asof or cash_per_ten == 0:
             continue
+        if not ex_date or not report or date.fromisoformat(report) > date.fromisoformat(ex_date):
+            raise ValueError('实施分红报告期或除息日无效')
+        if cash_per_ten < 0 or shares <= 0:
+            raise ValueError('实施分红金额为负或参与股本缺失')
         if not math.isfinite(cash_per_ten) or not math.isfinite(shares):
             raise ValueError('实施分红的金额或股本不是有限数值')
         # 接口分页可能重叠。不同报告期或不同除息日的分派仍须分别计入。
@@ -168,12 +175,14 @@ def compute_company(rows, profit_by_date, asof, window):
         seen[key] = amounts
         year = int(report[:4])
         if START_YEAR <= year <= last_year:
-            if declared is not None:
-                cash_year[year] += declared / 1e8
-            else:
-                cash_year[year] += (cash_per_ten / 10 * shares / 1e8
-                                    + other[0] / 10 * other[1] / 1e8)
-    cash = {str(year): round(cash_year.get(year, 0.0), 6)
+            counts[year] += 1
+            amount = (Decimal(str(declared)) if declared is not None else
+                      (Decimal(str(cash_per_ten)) * Decimal(str(shares))
+                       + Decimal(str(other[0])) * Decimal(str(other[1]))) / 10)
+            if not amount.is_finite() or amount <= 0:
+                raise ValueError(f'{key} 派现总额无效')
+            cash_year[year] += amount / 100_000_000
+    cash = {str(year): float(cash_year[year])
             for year in range(START_YEAR, last_year + 1)}
     years = [str(year) for year in window]
     profits = {str(year): (float(profit_by_date.get(f'{year}-12-31'))
@@ -212,6 +221,7 @@ def compute_company(rows, profit_by_date, asof, window):
             break
     return {
         'cash_dividend': {key: cash[key] for key in years},
+        'cash_count': {key: counts[int(key)] for key in years},
         'parent_profit': {key: profits[key] for key in years},
         'payout': {key: (round(payout[key], 10) if payout[key] is not None else None)
                    for key in years},
@@ -238,12 +248,14 @@ def verified_events(rows, notices, code, asof):
             required.extend((event.get('other_shares'), event.get('other_cash_per_ten')))
         if 'cash_total' in event:
             required.append(event['cash_total'])
-        if day in seen or not event.get('url') or any(
+        key = day, event['report']
+        if key in seen or not event.get('url') or any(
                 type(value) not in (int, float) or not math.isfinite(value) or value <= 0
                 for value in required):
             raise ValueError(f'{code} {day} 实施公告冲突或缺少证据')
-        seen.add(day)
-        same = [r for r in rows if str(r.get('EX_DIVIDEND_DATE'))[:10] == day]
+        seen.add(key)
+        same = [r for r in rows if (str(r.get('EX_DIVIDEND_DATE'))[:10],
+                                    str(r.get('REPORT_DATE'))[:10]) == key]
         allowed = {event['cash_per_ten'], event.get('em_cash_per_ten', event['cash_per_ten'])}
         if any(float(r.get('PRETAX_BONUS_RMB') or 0) not in allowed or
                str(r.get('REPORT_DATE'))[:10] != event['report'] for r in same):
@@ -254,13 +266,14 @@ def verified_events(rows, notices, code, asof):
             PRETAX_BONUS_RMB=event['cash_per_ten'], TOTAL_SHARES=event['shares'],
             BONUS_IT_RATIO=same[0].get('BONUS_IT_RATIO') if same else 0,
             DECLARED_CASH=event.get('cash_total'),
+            COMBINED_NOTICE='em_cash_per_ten' in event,
             OTHER_SHARES=event.get('other_shares', 0),
             OTHER_CASH_PER_TEN=event.get('other_cash_per_ten', 0)))
     return rows
 
 
-def annual_window(profit, rows, asof, disclosures=None):
-    """年报已披露且末期分派已实施才切换。无末期分派的年度在下半年结转。"""
+def annual_window(profit, rows, asof, disclosures=None, no_final=None):
+    """凭年报和末期除息或不派现决议结转。超过观察期仍缺证据即待核。"""
     year = int(asof[:4])
     settled = {str(r.get('REPORT_DATE'))[:10] for r in rows if r.get('ASSIGN_PROGRESS') == '实施分配'
                and '0' < str(r.get('EX_DIVIDEND_DATE') or '')[:10] <= asof}
@@ -274,17 +287,27 @@ def annual_window(profit, rows, asof, disclosures=None):
             return False
 
     for end in range(year-1, START_YEAR+3, -1):
+        if end < year-2 or (end < year-1 and asof[5:] >= '07-01'):
+            return []
         day = f'{end}-12-31'
-        if profit.get(day) is None or (day not in settled and asof < f'{end+1}-07-01'):
-            continue
         years = list(range(end-4, end+1))
-        # 已知公告日优先。历史比较期也不得读入已知尚未公开的更正。
-        if disclosures is None or all(available(f'{y}-12-31') for y in years):
+        if profit.get(day) is None or (disclosures is not None
+                and not all(available(f'{y}-12-31') for y in years)):
+            continue
+        decision = (no_final or {}).get(day) or {}
+        stamp = decision.get('notice')
+        confirmed = (bool(stamp) and bool(decision.get('url')) and
+                     day <= date.fromisoformat(stamp).isoformat() <= asof)
+        if confirmed and day in settled:
+            raise ValueError(f'{day} 不分派决议和实际分派记录冲突')
+        if day in settled or confirmed:
             return years
+        if asof >= f'{end+1}-07-01':
+            return []
     return []
 
 
-def collect(model, source, cache, raw, asof, refresh=False, *, dry_run=False, output=None, refresh_ths=False, verify_snapshot=False):
+def collect(model, source, cache, raw, asof, refresh=False, *, dry_run=False, output=None, refresh_ths=False, verify_snapshot=False, evidence=None):
     """Compute ``dividend_history`` payload for all model companies."""
     asof = asof or source['asof']
     if asof != source['asof']:
@@ -299,13 +322,23 @@ def collect(model, source, cache, raw, asof, refresh=False, *, dry_run=False, ou
     if len(codes) != len(set(codes)):
         raise ValueError('模型证券代码重复')
     pending = []
-    raw_rows = _load_raw(raw, codes, asof, refresh, pending=None if dry_run else pending)
     ths_path = Path(raw).with_name('ths_bonus.json.gz')
-    events = None
-    totals = {}
-    if refresh_ths or ths_path.is_file() or verify_snapshot or output is not None:
-        events = dividend_events.load(ths_path, codes, asof, refresh_ths,
-                                      None if dry_run else pending, totals=totals)
+    events, totals, proposals = None, {}, {}
+    def load_primary(target):
+        return dividend_events.load(ths_path, codes, asof, refresh_ths,
+                                    None if dry_run else target, totals=totals, proposals=proposals)
+    if refresh and refresh_ths:
+        # 两个独立站点并行读取。各自暂存，在全批逐笔一致后才一次提交。
+        primary = []
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(load_primary, primary)
+            raw_rows = _load_raw(raw, codes, asof, True, pending=None if dry_run else pending)
+            events = future.result()
+        pending.extend(primary)
+    else:
+        raw_rows = _load_raw(raw, codes, asof, refresh, pending=None if dry_run else pending)
+        if refresh_ths or ths_path.is_file() or verify_snapshot or output is not None:
+            events = load_primary(pending)
     if verify_snapshot and set(source.get('dividends') or {}) != set(codes):
         raise ValueError('行情快照分红明细的公司范围不一致')
     window = []
@@ -342,12 +375,15 @@ def collect(model, source, cache, raw, asof, refresh=False, *, dry_run=False, ou
             reference.extend(checked)
             if verify_snapshot and events[code] != source['dividends'][code]:
                 raise ValueError(f'{code} 分红明细与同花顺实施方案不一致，存在遗漏、重复或变更')
-        years = annual_window(profit, rows, asof, dates[code])
+        years = annual_window(profit, rows, asof, dates[code],
+                              (source.get('no_final_dividend') or {}).get(code))
         if not years:
             companies[code] = dict(window=[], invalid_reasons=['截至估值日无已披露且完成分派结转的年度'])
             continue
         record = compute_company(rows, profit, asof, years)
         record['window'] = years
+        if code in proposals:
+            record['proposals'] = proposals[code]
         fallback = {period: disclosure_deadline(date.fromisoformat(period)).isoformat()
                     for period in (f'{y}-12-31' for y in years)
                     if not (dates[code].get(period) or '').strip()}
@@ -379,6 +415,8 @@ def collect(model, source, cache, raw, asof, refresh=False, *, dry_run=False, ou
         'raw_cache': raw_cache,
         'companies': companies,
     }
+    if evidence is not None:
+        evidence.update(dividends=events, dividend_history=payload, dividend_verification=verification)
     if not dry_run:
         if output is not None:
             updated = dict(source, dividends=events, dividend_history=payload,

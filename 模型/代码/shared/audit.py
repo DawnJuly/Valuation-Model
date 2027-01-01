@@ -99,9 +99,6 @@ def cash_quality(data, cache, *, book_only=False):
         if s['sector'] in ('银行','保险','证券'):
             s['cover']=s['cfo3pct']=s['cfo5pct']=None
             if s['sector']=='证券':
-                # 券商经营现金流受客户资金、回购与自营交易影响，不能当现金质量；
-                # 财务缓冲按中性 50 计（与银行资本/保险偿付率不同，无同口径监管指标）。
-                s['factor2']=50
                 s['cash_parent_share']=None
                 s['cash_share_basis']=''
             continue
@@ -159,7 +156,7 @@ def cash_quality(data, cache, *, book_only=False):
 
 
 def dividend_check(s):
-    dps,earnings=s.get('dps'),s.get('parent')
+    dps,earnings=s.get('dps'),s.get('div_profit')
     s['payout_proxy']=None
     if dps is None:
         state='分红待核'
@@ -170,7 +167,7 @@ def dividend_check(s):
     elif earnings<=0:
         state='亏损期分红'
     else:
-        s['payout_proxy']=dps*s['shares']/earnings
+        s['payout_proxy']=s['div_cash']/earnings
         state='股息超过盈利' if s['payout_proxy']>1 else '盈利覆盖'
     s['payout_flag']=state
 
@@ -239,7 +236,7 @@ def verify_replay(data, rebuilt):
     exact = ('code','period','notice','price_status','eligible','eligibility_reasons','selected',
              'full_rank','rank','global_rank','dividend_quality_label','dividend_window','is_true_leader',
              'moat_scores','moat_report','moat_dimensions','pe_fallback','multiple_issues','quote_hold','publication_hold','valuation_source','leader_group','leader_status')
-    numeric = ('pe','pb','em_pe','em_pb','pe_pos','pb_pos','dps','div_yield','payout_avg','payout_cum','dividend_5y',
+    numeric = ('pe','pb','em_pe','em_pb','pe_pos','pb_pos','dps','div_yield','div_yield_3y','div_count','div_year','div_cash','div_profit','payout_avg','payout_cum','dividend_5y',
                'score','score_base','bonus','leader_bonus','ah_bonus','buyback_bonus','penalty','premium',
                'val_stress','val_central_final','val_recovery','fair_plo','fair_phi','central_gap')
     numeric += tuple(f'factor{i}' for i in data['factor_ids'])
@@ -321,11 +318,11 @@ def _audit(data,cache):
         if dist is not None:
             start = ago(date.fromisoformat(data['asof']), 1).isoformat()
             assert all(start < e['date'] <= data['asof'] for e in dist), s['code']
-            per_share=sum(event['cash_per_ten']*.1/math.prod(1+split['shares_per_ten']*.1 for split in dist
-                         if split['date']>=event['date']) for event in dist)
-            assert math.isclose(s['dps'], per_share, abs_tol=1e-9), s['code']
-            assert math.isclose(s['div_yield'], per_share / s['price'], abs_tol=1e-9), s['code']
-            assert math.isclose(s['factor4'],max(0,min(100,(per_share/s['price']-.025)/(.08-.025)*100)),abs_tol=1e-7)
+        if s['div_yield'] is not None:
+            value = s['div_cash'] / s['market']
+            assert math.isclose(s['dps'], s['div_cash'] / s['shares'], abs_tol=1e-9), s['code']
+            assert math.isclose(s['div_yield'], value, abs_tol=1e-12), s['code']
+            assert math.isclose(s['factor4'], min(100, max(0, 2000 * value - 60)), abs_tol=1e-8)
         if s['fcf'] is not None:
             assert math.isclose(s['fcf'],s['cfo']-s['capex'],abs_tol=1e-5),s['code']
         if s.get('cash_parent_share') is not None:

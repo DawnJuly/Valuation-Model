@@ -110,7 +110,7 @@ test('按日线快照复用各周期的均线和指标，同日修订不沿用�
 })
 
 test('拒绝与历史月价冲突、缺行、乱序或价格边界错误的日线',()=>{
-  const stock = {code:'601298.SH',price:8,history:[[bars[0][0],12],[bars[4][0],8]]}
+  const stock = {code:'600018.SH',price:8,history:[[bars[0][0],12],[bars[4][0],8]]}
   const valid = rows=>matchesSnapshot({code:stock.code,bars:rows},stock,bars.at(-1)[0])
   assert.ok(valid(bars))
   assert.ok(!valid(bars.slice(1)))

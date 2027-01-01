@@ -4,15 +4,14 @@
 `采集/代码/collect_dividend_history.py` 采集。因子做四件事：
 1. 要求最近五年年度支付率、五年平均支付率与五年累计支付率整体在 0–1 之间，
    仅容忍一次单年小幅超限（超过 100% 但低于 103%）；
-2. 最近五年累计现金分红金额进入因子，并按当前总市值折算为五年累计股息率；
+2. 五年支付率相邻变动衡量稳定性，股价仅进入分红收益；
 3. 2015 年以来连续现金分红年数进入因子，连续不足 3 年不达标；
 4. 任一指标缺失或口径不完整，则该股红利质量待核，不进入研究池。
 
 年度支付率允许一次小幅超限：五年内仅一年超过 100% 且低于 103%，不计为不达标；
 五年内出现两次及以上超过 100%、任一年达到 103% 或以上、任一年为负，均为年度
 支付率不达标。五年平均或累计支付率不在 0–1、连续分红不足 3 年同样不达标。
-未达标因子保留连续性、累计现金回报得分，但不再直接挡在池外，而是在总分中按
-最严一档风险扣分（`risk_settings.dividend_penalty`）。只有待核公司不进入研究池。
+超限与连续性只触发一次风险扣分，不在因子内重复扣除。
 
 支付率上限只能约束“分红不超过同期归母盈利”，不能单独证明没有举债分红；
 自由现金流覆盖和债务变化不进入本因子，读者应结合现金流与治理风险另行判断。
@@ -20,21 +19,55 @@
 
 from __future__ import annotations
 
-from math import isfinite
+from math import isfinite, fsum
 
 
 MIN_STREAK = 3
-STREAK_SCORE_CAP = 10
-CASH_YIELD_SCORE_CAP = 0.15
-PAYOUT_WEIGHT = 50.0
-STREAK_WEIGHT = 25.0
-CASH_YIELD_WEIGHT = 25.0
 MINOR_OVER_LIMIT = 1.03
 MAX_MINOR_OVER_YEARS = 1
 
 
 def _number(value):
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value) else None
+
+
+YIELD_FLOOR = .03
+YIELD_CAP = .08
+
+
+def yield_score(value):
+    if _number(value) is None:
+        return None
+    if value >= YIELD_CAP:
+        return 100.0
+    return max(0.0, (value - YIELD_FLOOR) * 100 / (YIELD_CAP - YIELD_FLOOR))
+
+
+def annual_metrics(record, market, asof):
+    """金额和总市值均为亿元。最近已结转报告年度作准入，三年平均只供对照。"""
+    result = dict(div_yield=None, div_yield_3y=None, div_cash=None, div_count=None,
+                  div_year=None, div_profit=None, div_cash_3y=None)
+    if not isinstance(record, dict) or not (_number(market) and market > 0):
+        return result
+    years = record.get('window') or []
+    if not years or type(years[-1]) is not int:
+        return result
+    end = years[-1]
+    if asof and (not int(asof[:4]) - 2 <= end < int(asof[:4])
+                 or (end == int(asof[:4])-2 and asof[5:] >= '07-01')):
+        return result
+    cash = record.get('cash_dividend') or {}
+    amounts = [_number(cash.get(str(y))) for y in range(end - 2, end + 1)]
+    last = amounts[-1]
+    if last is None or last < 0:
+        return result
+    result.update(div_year=end, div_cash=last, div_yield=last / market,
+                  div_count=record.get('cash_count', {}).get(str(end)),
+                  div_profit=_number(record.get('parent_profit', {}).get(str(end))))
+    if years[-3:] == list(range(end - 2, end + 1)) and all(x is not None and x >= 0 for x in amounts):
+        result['div_cash_3y'] = fsum(amounts) / 3
+        result['div_yield_3y'] = result['div_cash_3y'] / market
+    return result
 
 
 def assess(record, market, asof=None):
@@ -104,10 +137,10 @@ def assess(record, market, asof=None):
     payout_ok = annual_ok and 0 <= payout_avg <= 1 and 0 <= payout_cum <= 1
     streak_ok = streak >= MIN_STREAK
     ok = payout_ok and streak_ok
-    score = (PAYOUT_WEIGHT if payout_ok else 0.0) \
-        + STREAK_WEIGHT * min(streak, STREAK_SCORE_CAP) / STREAK_SCORE_CAP \
-        + CASH_YIELD_WEIGHT * (min(max(cash_yield or 0.0, 0.0), CASH_YIELD_SCORE_CAP)
-                               / CASH_YIELD_SCORE_CAP)
+    # 比较相邻财年的支付率变化，绝对变化达到一百个百分点的年度对子得零分。
+    ratios = list(annual_payout.values())
+    score = 25 * fsum(max(0,1-abs(a-b)) for a,b in zip(ratios,ratios[1:]))
+
     def _fmt(items):
         return '、'.join(f'{year}年 {100 * value:.1f}%' for year, value in items)
 
@@ -144,12 +177,17 @@ def assess(record, market, asof=None):
 def attach(stock, record, asof=None):
     """Attach dividend-quality fields to a stock before ranking."""
     result = assess(record, stock.get('market'), asof)
+    stock.update(annual_metrics(record, stock.get('market'), asof))
+    shares = _number(stock.get('shares'))
+    stock['dps'] = stock['div_cash'] / shares if shares and shares > 0 and stock['div_cash'] is not None else None
+    stock['factor4'] = yield_score(stock['div_yield'])
     if not result.get('dividend_window'):
         stock.pop('dividend_window', None)
     if not record or not record.get('window'):
         stock.pop('dividend_fiscal_year', None)
         stock.pop('annual_payout', None)
     stock.update(result)
+    stock['div_proposals'] = (record or {}).get('proposals')
     if record and record.get('window'):
         year = record['window'][-1]
         stock.update(dividend_fiscal_year=year, annual_payout=record['payout'].get(str(year)))

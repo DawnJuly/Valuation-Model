@@ -178,7 +178,7 @@ class Ports(IndustryModel):
     sector = '港口'
     family = 'cash'
     roe_cap = .15
-    method = '上港集团：核心经营 PE＋股权投资 NAV；青岛港：正常化营业利润 FCFF＋投资组合'
+    method = '核心经营 PE＋股权投资 NAV'
     forecast_sectors = ('港口',)
     legacy_range = (.085, .115)
 
@@ -208,7 +208,6 @@ class Ports(IndustryModel):
 
     def quality_note(self, ctx, lines, items):
         lines.extend(['', '### 港口主业 FCFF 与投资组合加回', '',
-                      '青岛港按正常化营业利润 FCFF 估值（营业利润已剔除投资净收益与公允价值变动），再按长期股权投资及其他权益工具投资账面价值的 0.70／0.85／1.00 情景加回投资组合；投资收益不进入永续现金流。'
                       '上港集团为核心经营PE＋股权投资组合NAV：先按正常化核心利润率计算税后核心归母（已剔除投资净收益和公允价值变动），给10／12／14倍，再加长期股权投资账面价值的0.55／0.70／0.85倍。两段避免重复计价，但投资账面价值与可回收价值、核心利润率正常化仍是主要不确定性。', ''])
         rows = []
         for stock in items:

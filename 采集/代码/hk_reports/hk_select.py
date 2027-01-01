@@ -13,7 +13,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
 WORK = ROOT / "采集" / "数据" / "采集缓存" / "hk_reports"
 OUT = WORK / "out"
-OUT.mkdir(parents=True, exist_ok=True)
 ASOF = datetime.now(timezone(timedelta(hours=8))).date().isoformat()
 YEAR_MIN, YEAR_MAX = 2016, int(ASOF[:4])
 KINDS = [("Q1", "一季报"), ("H1", "中报"), ("Q3", "三季报"), ("A", "年报")]
@@ -143,7 +142,7 @@ def classify(title, category):
     if not is_overseas(b, category):
         # Subsidiary results (e.g. PICC P&C / PICC Health) are not the listed
         # group's own periodic reports or results announcements.
-        if re.search(r"人保財險|人保健康|附屬公司|子公司", b):
+        if re.search(r"附屬公司|子公司", b):
             return None
         fin_kind = None
         if FINANCIAL_RESULTS_RE.search(b):
@@ -204,7 +203,13 @@ def write_csv(path, rows, cols):
             w.writerow({c: r.get(c, "") for c in cols})
 
 
-def main():
+def report_years(asof):
+    return range(YEAR_MIN, date.fromisoformat(asof).year + 1)
+
+
+def main(asof=ASOF):
+    years = report_years(asof)
+    OUT.mkdir(parents=True, exist_ok=True)
     companies = read_csv(HERE / "companies_h.csv")
     listing = {r["a_code"]: r for r in read_csv(HERE / "listing_dates.csv")}
     all_docs = []
@@ -222,6 +227,8 @@ def main():
             title = norm(r.get("TITLE") or r.get("title_clean") or "")
             cat = norm(r.get("LONG_TEXT") or r.get("SHORT_TEXT") or r.get("category") or "")
             date_iso = r.get("date_time_iso") or ""
+            if not date_iso or date_iso[:10] > asof:
+                continue
             url = r.get("file_url") or ""
             cls = classify(title, cat)
             if not cls:
@@ -295,7 +302,7 @@ def main():
         by_cp[(d["证券代码"], d["报告期代码"])].append(d)
     matrix = []
     for c in companies:
-        for year in range(YEAR_MIN, YEAR_MAX + 1):
+        for year in years:
             for kind, label in KINDS:
                 code = f"{year}{kind}"
                 docs = by_cp.get((c["a_code"], code), [])
@@ -316,7 +323,7 @@ def main():
                 end = date(year, *END[kind])
                 hd = listing[c["a_code"]]["h_listing_date"]
                 if status == "未发/未检索到":
-                    if end.isoformat() >= ASOF:
+                    if end.isoformat() >= asof:
                         reason = "尚未到披露期"
                     elif date.fromisoformat(hd) and end < date.fromisoformat(hd):
                         reason = f"H股上市前（H股{hd}上市）"
@@ -330,7 +337,6 @@ def main():
     write_csv(OUT / "修正与复核.csv", review, ["公司", "H股代码", "title", "date", "category", "url", "说明"])
 
     print("candidates:", len(out_rows), "to download:", sum(1 for x in out_rows if x["下载"] == "是"))
-    print("selected nature:", Counter((x["文档性质"], x["source"]) for x in []))
     print("selected counts:", Counter((x["文档性质"], x["来源偏好"]) for x in out_rows))
     print("matrix:", Counter(x["状态"] for x in matrix))
     print("review rows:", len(review), Counter(x["说明"][:20] for x in review).most_common(8))
@@ -338,4 +344,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--asof", default=ASOF)
+    main(parser.parse_args().asof)

@@ -224,6 +224,13 @@ def missing_report_rows(tables, periods, symbols, today):
     return gaps
 
 
+def scoped_exemptions(whitelist, symbols, periods, today):
+    """只核查本次请求中已到期、已过披露宽限期的代码和报告期。"""
+    scope = set(symbols)
+    due = {p.isoformat() for p in periods if p <= today and not period_needs_refresh(p, today)}
+    return {key: row for key, row in whitelist.items() if key[0] in scope and key[1] in due}
+
+
 def audit_missing_reports(gaps, whitelist):
     """Split gaps into allowed and blocked; an exemption must cover every missing table."""
     allowed, blocked, stale = [], [], []
@@ -348,6 +355,19 @@ def cache_records(path: Path, records: list[dict]):
             json.dump(records, stream, ensure_ascii=False, separators=(",", ":"))
 
 
+def checkpoint(path, symbol, now):
+    """只在中断重跑时复用十分钟内且证券、报告期均一致的批次。"""
+    try:
+        age = now - path.stat().st_mtime
+        rows = cached_records(path,False) if 0 <= age < 600 else None
+        if not rows or not all(isinstance(r,dict) and r.get("SECUCODE")==symbol for r in rows):
+            return None
+        periods = {date.fromisoformat(r["REPORT_DATE"]) for r in rows}
+        return rows if len(periods)==len(rows) else None
+    except (OSError,TypeError,KeyError,ValueError):
+        return None
+
+
 class Ths:
     def __init__(self, session, cache_dir, refresh, delay):
         self.session = session
@@ -358,7 +378,8 @@ class Ths:
         self.refreshed = set()
         self.refresh_symbols = set()
         self.errors = set()
-        # 50 家 × 三张报表须能完整驻留。只在本轮采集复用，强刷与普通读取共享同一个键。
+        self.restart = os.environ.get("VALUATION_RESUME")
+        # 同一采集进程内复用整张报表，强刷与普通读取共享同一个键。
         self._tables = OrderedDict()
 
     def fetch(self, symbol: str, table: str, force: bool = False) -> list[dict]:
@@ -374,7 +395,13 @@ class Ths:
         records = cached_records(cache, refresh)
         if records is None:
             try:
-                records = self.download(symbol, f"client_stock_{query}")
+                resume = Path(self.restart)/cache.name if self.restart else None
+                if resume and not self.refresh and symbol not in self.refresh_symbols:
+                    records = checkpoint(resume,symbol,time.time())
+                if not records:
+                    records = self.download(symbol, f"client_stock_{query}")
+                    if resume and records:
+                        cache_records(resume,records)
             except SourceError as exc:
                 LOG.warning("%s %s 同花顺采集失败：%s", symbol, table, exc)
                 self.errors.add(key)
@@ -641,7 +668,7 @@ def analysis_row(
     raw = (income, balance, cash)
     missing = [table for table, row in statements.items() if not row]
     period_date = date.fromisoformat(period)
-    if period_date > today:
+    if period_date >= today:
         status = "报告期未结束"
     else:
         status = ("三表齐全", "缺少报表", "缺少报表", "未查到报表")[len(missing)]
@@ -733,7 +760,7 @@ def summary_rows(tables, periods, codes, today, ths_failures, verification_error
         any_report = set.union(*keys)
         complete = set.intersection(*keys)
         total = len(codes) if codes is not None else len(any_report)
-        if period > today:
+        if period >= today:
             status = "报告期未结束"
         elif not any_report:
             status = "来源无记录"
@@ -746,8 +773,8 @@ def summary_rows(tables, periods, codes, today, ths_failures, verification_error
             "采集状态": status, "证券数": total,
             **{table: len(symbols) for table, symbols in zip(tables, keys)},
             "三表齐全数": len(complete), "缺表证券数": len(any_report - complete),
-            "未查到证券数": total - len(any_report) if codes is not None and period <= today else None,
-            "同花顺请求失败表数": ths_failures if period <= today else None,
+            "未查到证券数": total - len(any_report) if codes is not None and period < today else None,
+            "同花顺请求失败表数": ths_failures if period < today else None,
             "东方财富核验查询失败数": sum(verification_errors.get((table, period.isoformat()), 0) for table in tables),
             "核验一致项数": check_counts[(period.isoformat(), "一致")],
             "核验差异项数": check_counts[(period.isoformat(), "差异")],
@@ -778,6 +805,7 @@ def run(args, codes, today):
         total_records = 0
         source_errors = False
         gaps = []
+        relevant = {}
         for year in range(args.start_year, args.end_year + 1):
             LOG.info("采集 %d 年。", year)
             dates = report_dates(year, annual)
@@ -812,13 +840,14 @@ def run(args, codes, today):
             gap_symbols = set(symbols or ())
             gap_symbols.update(symbol for records in tables.values() for symbol, _ in records)
             gaps.extend(missing_report_rows(tables, dates, gap_symbols, today))
+            relevant.update(scoped_exemptions(whitelist, gap_symbols, dates, today))
             source_errors |= bool(ths_failures or errors)
             del tables, verification, records
             LOG.info("三表核对 · %d 年 · %d 条记录", year, count)
         if total_records == 0:
             LOG.warning("未获取到同花顺报表，详见各年份的采集概况。")
             return 1 if source_errors else 2
-        allowed, blocked, stale = audit_missing_reports(gaps, whitelist)
+        allowed, blocked, stale = audit_missing_reports(gaps, relevant)
         for entry in stale:
             LOG.warning("白名单条目对应报告期已不再缺失，可复核删除：%s %s", entry["证券代码"], entry["报告期"])
         if allowed:

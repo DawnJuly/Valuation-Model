@@ -82,6 +82,17 @@ def download(mapping, period, day, fetch=fetch_page):
                                                for g,names in groups.items()})
 
 
+def comparison_inputs(payload, mapping):
+    """保留样本公司的身份和样本外同行的扣非分布，避免退出后再写回公司档案。"""
+    members = {code[:6] for code in mapping}
+    groups, outside = {}, {}
+    for group, rows in payload['groups'].items():
+        groups[group] = {c: r for c, r in rows.items() if c in members}
+        outside[group] = sorted((r[1] for c, r in rows.items() if c not in members),
+                                key=lambda x: (x is None, -(x or 0)))
+    return dict(payload, groups=groups, outside=outside)
+
+
 def refresh_peer_file(model, notices, force=False):
     mapping=json.loads(GROUPS.read_bytes())
     day=model['asof']
@@ -99,7 +110,7 @@ def refresh_peer_file(model, notices, force=False):
         raise ValueError('没有可用行业比较期')
     target=PEERS.with_suffix('.part')
     try:
-        payload=download(mapping,period,day)
+        payload=comparison_inputs(download(mapping,period,day), mapping)
     except (requests.RequestException, ValueError, IndexError, KeyError, TypeError) as exc:
         if force:
             raise
@@ -158,9 +169,15 @@ def collect(stocks, notices, day, read_profit, mapping, peers=None):
                             re.fullmatch(r'\d{6}',code) and isinstance(pair,list) and len(pair)==2
                             and pair[0] and type(pair[1]) in (int,float) and math.isfinite(pair[1])
                             for code,pair in listed.items()))
+            outside = peers.get('outside', {}).get(group_name, [])
+            usable = usable and all(type(v) in (int, float) and math.isfinite(v) for v in outside)
             item['field_asof']=peers.get('asof')
             item['field_valid']=usable
             if usable:
+                for i, value in enumerate(outside, 1):
+                    ident = f'EXT{i:03d}'
+                    members.append(dict(code=ident, security=ident, name='样本外同行', amount_yi=value,
+                                        period=period, amount_url='', field_url=item['evidence_url']))
                 for code,(name,value) in listed.items():
                     if code in local:
                         # 在模企业保留按元计量的报表精度，独立核对网页按亿显示的舍入值。

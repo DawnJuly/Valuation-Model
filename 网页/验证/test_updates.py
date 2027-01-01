@@ -100,7 +100,7 @@ class UpdateChecks(unittest.TestCase):
             ('update_daily_market.py',f'行情核验 {i}/{n}'),
             ('update_daily_market.py',f'日线补缺与核验 {i}/{n}'),
             ('update_daily_market.py',f'同花顺估值走势 {i}/{n}'),
-            ('validate_valuation_percentiles_em.py',f'[{i}/{n}] 601298.SH 青岛港 EM PE=50 PB=20'),
+            ('validate_valuation_percentiles_em.py',f'[{i}/{n}] 600018.SH 上港集团 EM PE=50 PB=20'),
             ('collect_kline.py',f'日线核验 {i}/{n}')]
         steps = [jobs.stage_progress(*event) for event in events]
         self.assertEqual(steps,sorted(steps))
@@ -113,7 +113,7 @@ class UpdateChecks(unittest.TestCase):
             day = jobs.read(stage/jobs.MODEL)['asof']
             (stage/jobs.BOOK).write_bytes(b'fixture')
             (stage/'priced.json').write_bytes((stage/jobs.MODEL).read_bytes())
-            with patch.object(jobs,'run',return_value='日线已核对 49/49 家，0 家待核。') as run:
+            with patch.object(jobs,'run',return_value='日线已核对，0 家待核。') as run:
                 self.assertIn('0 家待核',jobs.update_market(stage,day))
             scripts = [Path(call.args[3]).name for call in run.call_args_list]
             self.assertIn('cross_listing.py',scripts)
@@ -125,7 +125,7 @@ class UpdateChecks(unittest.TestCase):
             report = Path('财报/护城河与估值分析.md')
             self.assertEqual(outputs.count(report), 1)
             self.assertLess(outputs.index(report), outputs.index(jobs.MODEL))
-            self.assertIn(Path('采集/数据/采集缓存/kline/601298.SH.json.gz'),outputs)
+            self.assertIn(Path('采集/数据/采集缓存/kline/600018.SH.json.gz'),outputs)
             self.assertIn(Path('采集/数据/采集缓存/kline/除权参考.json.gz'),outputs)
 
     @given(st.integers(1,999999))
@@ -157,7 +157,7 @@ class UpdateChecks(unittest.TestCase):
     @given(st.integers(1,10000), st.sampled_from(['A 股公告','A 股原件','工作簿生成','工作簿核验']))
     def test_progress_moves_with_real_counts_in_every_phase(self,n,phase):
         def step(i):
-            return jobs.stage_progress('batch_finance.py', f'INFO {phase} {i}/{n} · 601298.SH 青岛港。')
+            return jobs.stage_progress('batch_finance.py', f'INFO {phase} {i}/{n} · 600018.SH 上港集团。')
         self.assertLess(step(0)[0],step(n)[0])
         self.assertLessEqual(step(n//2)[0],step(n)[0])
         self.assertNotIn('。。',step(n)[1])

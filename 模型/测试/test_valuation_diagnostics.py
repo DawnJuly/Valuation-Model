@@ -91,6 +91,12 @@ class FlatCashTest(unittest.TestCase):
             central = run_cases(s, profile, params, data["asof"])[1]
             if f or s.get("ev_per_share") or central is None:
                 continue
+            if s['sector'] == '高速公路':
+                self.assertEqual(s['val_term'], 0)
+                delta = sum(r['share']*(r['present'][1]-r['book']) for r in s['road_values']
+                            if r['end'] and r['end']>data['asof'])
+                self.assertAlmostEqual(central, max(0,(s['eq']+delta)/s['shares']))
+                continue
             base = s["bps"] if profile["family"] == "roy" else 1 / s["shares"]
             self.assertAlmostEqual(central, max(0, base*s["val_start"]/rate), msg=s["name"])
         scenarios = dict(generate_reports.scenarios(MODEL))
@@ -100,15 +106,11 @@ class FlatCashTest(unittest.TestCase):
 
 class DividendAnchorTest(unittest.TestCase):
     def setUp(self):
-        self.data = dict(asof="2026-06-30", stocks=[], dividends_ths={})
+        self.data = dict(asof="2026-06-30", stocks=[])
         for code, price in enumerate([20, 20, 25, 40, 100], 1):
             s = dict(code=str(code), name=str(code), sector="银行", price=price,
-                     val_central_final=80, em_div_yield=.15, dps=9)
+                     val_central_final=80, em_div_yield=.15, div_cash=100, shares=100, dps=9)
             self.data["stocks"].append(s)
-            self.data["dividends_ths"][str(code)] = [
-                dict(date="2026-06-01", cash_per_ten=12, shares_per_ten=2),
-                dict(date="2025-06-30", cash_per_ten=90, shares_per_ten=0),
-                dict(date="2026-07-01", cash_per_ten=80, shares_per_ten=0)]
 
     def test_leave_one_out_anchor_rejects_shared_bias(self):
         cross = [dict(code="1", ddm_central=75)]
@@ -118,7 +120,7 @@ class DividendAnchorTest(unittest.TestCase):
         self.assertEqual(row["scope"], "同行")
         for price in (1, 30, 50, 500):
             self.data["stocks"][0].update(price=price, bps=999, roe=.22, val_normal=.12,
-                em_div_yield=.8, dps=15, shares=200, payout_fy=.97, val_central_final=15)
+                em_div_yield=.8, dps=15, payout_fy=.97, val_central_final=15)
             probe = diagnostics.dividend_anchors(self.data, cross, [])[0]
             self.assertEqual(row["value"], probe["value"])
             self.assertEqual(probe["opposite_direction"], 15 < price < row["value"])
@@ -130,7 +132,7 @@ class DividendAnchorTest(unittest.TestCase):
         self.assertEqual(rows[0]["scope"], "跨行业弱参考")
         self.assertEqual(rows[0]["peer_count"], 3)
         self.assertNotIn("3", [r["code"] for r in rows])
-        self.data["dividends_ths"]["4"] = None
+        self.data["stocks"][3]["div_cash"] = None
         rows = diagnostics.dividend_anchors(self.data, [], [])
         self.assertTrue(all(x["value"] is None for x in rows))
         self.assertIn("同花顺分红", next(x["status"] for x in rows if x["code"] == "4"))

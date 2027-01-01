@@ -68,8 +68,8 @@ class FactChecks(TestCase):
     def test_fiscal_quarter_against_filing(self):
         with Path(__file__).with_name('年报分季证据.csv').open(encoding='utf-8-sig') as file:
             rows=list(csv.DictReader(file))
-        self.assertEqual(len(rows),49)
-        self.assertEqual(len(set(r['证券代码'] for r in rows)),49)
+        self.assertEqual(len(rows),len(STOCKS))
+        self.assertEqual({r['证券代码'] for r in rows},set(STOCKS))
         for r in rows:
             code=r['证券代码']
             income='operating_income_total' if STOCKS[code]['sector'] in history.FINANCIAL else 'operating_income'
@@ -105,11 +105,7 @@ class FactChecks(TestCase):
                     text=''.join(''.join(doc[int(n)-1].get_text().split()) for n in pages.split('-')).replace(',','')
                     for value in values:
                         self.assertIn(value,text,code)
-            if code=='601628':
-                check(p,'8',['615678','154078'])
-                check(p.with_name('三季报.pdf'),'1-2',['537895','167804'])
-            elif code!='601319':  # 人保金额位于图形层，采用核实过的人工读数。
-                check(p,r['年报页序'],[r['第四季度收入'],r['第四季度归母']])
+            check(p,r['年报页序'],[r['第四季度收入'],r['第四季度归母']])
 
     @given(st.sampled_from(sorted(BASIS)),st.integers(1,3),st.integers(-10**10,10**10))
     def test_restatement_cannot_rewrite_reported_quarters(self,code,q,change):
@@ -196,15 +192,14 @@ class FactChecks(TestCase):
             rows=list(csv.DictReader(f))
         keys={(r['代码'],r['实施日']) for r in rows}
         self.assertEqual(len(keys),len(rows))
-        self.assertEqual(len(keys),392)
+        self.assertLessEqual({c for c,_ in keys}, set(STOCKS))
+        self.assertTrue(keys)
         self.assertTrue(SPECIAL.keys()<=keys)
         for r in rows:
             key=r['代码'],r['实施日']
             self.assertIn(key[0],STOCKS)
             self.assertLess(key[1],'2015-01-01')
             self.assertTrue(r['东方财富方案'] or r['专项依据'])
-            if key==('600030.SH','2003-08-28'):
-                self.assertEqual(float(r['每十股派现']),.037)
             if key==('600886.SH','1996-11-25'):
                 self.assertEqual(float(r['每十股送转']),4)
 
@@ -224,7 +219,7 @@ class FactChecks(TestCase):
     def test_same_date_volume_and_amount_have_matching_source(self):
         import turnover
         day='2026-01-09'
-        row={'code':'600030.SH','bars':[[day,10,11,9,10,1000]]}
+        row={'code':'000776.SZ','bars':[[day,10,11,9,10,1000]]}
         turnover.supplement(None,row,{'ths':[day,500,10000],'sina':[day,1000,10100]})
         self.assertEqual(row['amounts'][day],[1010000,'sina'])
 

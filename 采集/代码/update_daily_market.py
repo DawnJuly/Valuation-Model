@@ -64,9 +64,24 @@ def _period_label(report_date):
     text = str(report_date or '')[:10]
     if not re.fullmatch(r'\d{4}-\d{2}-\d{2}', text):
         return text
-    year, month = text[:4], text[5:7]
-    suffix = {'03': '一季报', '06': '中报', '09': '三季报', '12': '年报'}.get(month, text)
-    return f'{year}{suffix}'
+    year = text[:4]
+    suffix = {'03-31': '一季报', '06-30': '中报', '09-30': '三季报', '12-31': '年报'}.get(text[5:])
+    return f'{year}{suffix}' if suffix else text
+
+
+def merge_distribution(events, event):
+    from dividend_events import report_date
+    def key(row):
+        return row['date'], report_date(row['period'])
+    for prior in events:
+        if key(prior) != key(event):
+            continue
+        if any(prior.get(k, 0) != event.get(k, 0) for k in ('cash_per_ten','shares_per_ten')):
+            raise ValueError(f'{key(event)} 同一分派的税前现金或送转比例冲突')
+        return False
+    events.append(event)
+    events.sort(key=lambda x: x['date'], reverse=True)
+    return True
 
 
 def kline_days(session, symbol, start, end, retries=3):
@@ -353,13 +368,14 @@ def update_market_snapshot(model, source, asof, session, *, delay=0.08, workers=
     if asof > old:
         start = (date.fromisoformat(old) + timedelta(days=1)).isoformat()
         raw_events = dividend_records(session, codes, start, asof)
+        by_symbol = {code[:6]:code for code in codes}
         for row in raw_events:
             if row.get('ASSIGN_PROGRESS') != '实施分配':
                 continue
             day = str(row.get('EX_DIVIDEND_DATE') or '')[:10]
             if not start <= day <= asof:
                 continue
-            code = next((code for code in codes if code[:6] == str(row.get('SECURITY_CODE'))), None)
+            code = by_symbol.get(str(row.get('SECURITY_CODE')))
             if code is None:
                 continue
             event = {
@@ -371,13 +387,8 @@ def update_market_snapshot(model, source, asof, session, *, delay=0.08, workers=
                 'shares_per_ten': float(row.get('BONUS_IT_RATIO') or 0),
             }
             existing = events.setdefault(code, [])
-            if any(x.get('date') == event['date'] and
-                   math.isclose(float(x.get('cash_per_ten', 0)), event['cash_per_ten'], abs_tol=1e-9)
-                   for x in existing):
-                continue
-            existing.append(event)
-            existing.sort(key=lambda x: x.get('date', ''), reverse=True)
-            added_dividends.append((code, event))
+            if merge_distribution(existing, event):
+                added_dividends.append((code, event))
     pbc = pboc_rate(asof, session)
     source.update(
         asof=asof,

@@ -32,8 +32,8 @@
   时才看标题（同一套严格规则）：标题能同时确认公司身份与报告期 -> 提升为
   verified；标题明确指向别的公司/报告期 -> 判 mismatch（报告期严格、fail-closed）；
   标题无法判断 -> 维持 unverified。verified 的 reason 会注明"PDF 元数据标题"以便
-  审计。真实例：中信证券 2017 中报正文按栏切碎，但 /Title 存的是 UTF-16BE 十六进制
-  ``...中信证券2017年半年度报告全文``。
+  审计。真实例：个别中报正文按栏切碎，但 /Title 存的是 UTF-16BE 十六进制
+  ``...公司半年度报告全文``。
 """
 
 from __future__ import annotations
@@ -192,7 +192,6 @@ COMPANY_ALIASES: dict[str, tuple[str, ...]] = {
     "海尔智家": ("青岛海尔", "Qingdao Haier"),
     "中国海油": ("中国海洋石油", "CNOOC"),
     "国泰海通": ("国泰君安", "Guotai Junan", "Guotai Haitong"),
-    "中国人保": ("中国人民保险", "中国人民保险集团", "PICC"),
     "新华保险": ("新华人寿", "新华人寿保险", "New China Life"),
     "中国太保": ("中国太平洋保险", "太平洋保险", "CPIC"),
     "邮储银行": ("中国邮政储蓄银行", "Postal Savings Bank of China", "PostalSavingsBank"),
@@ -204,14 +203,11 @@ COMPANY_ALIASES: dict[str, tuple[str, ...]] = {
     "江苏银行": ("Bank of Jiangsu",),
     "招商证券": ("China Merchants Securities",),
     "中国银河": ("中国银河证券", "China Galaxy"),
-    "紫金矿业": ("Zijin Mining",),
     "海天味业": ("海天调味",),
     "云铝股份": ("云南铝业",),
     "上港集团": ("上海国际港务",),
-    "中远海能": ("中远海运能源",),
     "伊利股份": ("伊利实业",),
     "东鹏饮料": ("东鹏饮料集团",),
-    "国电南瑞": ("国电南瑞科技",),
 }
 
 # 证券代码在"公司简称/法定全称"之外，是最稳定的身份证据。
@@ -670,7 +666,7 @@ def decode_pdf_title(raw: object) -> str:
     """把 PDF 元数据里的 /Title 还原成字符串。
 
     老式 Word 导出的 PDF 常把 /Title 存成 UTF-16BE 十六进制串（例如
-    ``<4D6963...>``，中信证券 2017 中报即如此），PyMuPDF 与 pypdf 都会原样返回；
+    ``<4D6963...>``，个别中报即如此），PyMuPDF 与 pypdf 都会原样返回；
     这里统一解码并清掉 NUL 与多余空白。普通字符串/UTF-8、UTF-16(BOM) 字节串
     也兼容。解码失败时原样返回，避免把标题弄丢。
     """

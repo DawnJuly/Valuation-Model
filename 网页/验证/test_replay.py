@@ -146,7 +146,10 @@ class Replay(unittest.TestCase):
         stock=STOCKS[code]
         self.assertEqual(stock['date'],day)
         self.assertAlmostEqual(stock['price'],src['prices'][code][day.replace('-','')])
-        self.assertAlmostEqual(stock['dps'],history.cash_per_share(history.trailing_events(src['dividends'][code],day)))
+        annual=src['dividend_history']['companies'][code]
+        cash=annual['cash_dividend'][str(annual['window'][-1])]
+        self.assertAlmostEqual(stock['dps'],cash/stock['shares'])
+        self.assertAlmostEqual(stock['div_yield'],cash/stock['market'])
         self.assertEqual(stock['full_rank'],1+sum((-s['score'],s['code'])<(-stock['score'],code) for s in STOCKS.values()))
 
     def test_annual_dividend_replay_all_companies(self):

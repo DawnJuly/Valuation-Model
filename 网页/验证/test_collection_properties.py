@@ -383,21 +383,21 @@ class CollectionProperties(unittest.TestCase):
     @given(positive,st.integers(1,5))
     def test_truncated_daily_feed_keeps_previous_history(self, price, volume):
         client = Mock()
-        stock = dict(code='601298.SH',date=day,price=price)
+        stock = dict(code='600018.SH',date=day,price=price)
         today = dict(day=day,open=price,high=price,low=price,close=price,volume=volume)
         prior = dict(today,day='2026-12-23')
         with TemporaryDirectory() as tmp, patch.object(kl,'CACHE',Path(tmp)):
             client.get.return_value.json.return_value = [prior]
             self.assertEqual(kl.collect(client,dict(stock,date=prior['day'],
                              chart_quote=[prior['day'],volume,price*volume]))[1], 1)
-            path = Path(tmp)/'601298.SH.json.gz'
+            path = Path(tmp)/'600018.SH.json.gz'
             before = path.read_bytes()
             client.get.return_value.json.return_value = [today]
             self.assertIsInstance(kl.collect(client,stock)[1],str)
             self.assertEqual(path.read_bytes(),before)
 
     def test_broken_chart_cache_is_refetched_even_when_last_day_matches(self):
-        code = '601298.SH'
+        code = '600018.SH'
         stock = dict(code=code,date=day,price=10,monthly={day:10},chart_quote=[day,100,'999.50'])
         client = Mock()
         with TemporaryDirectory() as tmp, patch.object(kl,'CACHE',Path(tmp)):
@@ -423,15 +423,15 @@ class CollectionProperties(unittest.TestCase):
         self.assertFalse(turnover.pending(series))
 
     def test_sohu_wan_yuan_and_lots_are_converted_once(self):
-        packet = dict(status=0,code='cn_601298',hq=[[day,11,11,0,0,10,12,'104213','11524.77']])
+        packet = dict(status=0,code='cn_600018',hq=[[day,11,11,0,0,10,12,'104213','11524.77']])
         content = ('historySearchHandler('+json.dumps([packet])+')').encode()
         series = dict(bars=[[day,11,12,10,11,10421300]])
-        turnover.merge(series,'sohu',turnover.sohu_rows(content,'601298.SH'))
+        turnover.merge(series,'sohu',turnover.sohu_rows(content,'600018.SH'))
         self.assertEqual(series['amounts'][day], [11524770000,'sohu'])
         with self.assertRaises(ValueError):
             list(turnover.sohu_rows(content,'600900.SH'))
         with self.assertRaises(ValueError):
-            list(turnover.bao_rows([[day,'sh.601298','1','10']],'600900.SH'))
+            list(turnover.bao_rows([[day,'sh.600018','1','10']],'600900.SH'))
 
     @given(st.booleans(),st.booleans(),st.booleans())
     def test_volume_outlier_requires_amount_and_independent_quote(self, same_amount, same_ohlc, same_lots):
@@ -451,18 +451,18 @@ class CollectionProperties(unittest.TestCase):
     def test_missing_turnover_does_not_replace_the_candle_or_fake_turnover(self):
         client = Mock()
         client.get.side_effect = requests.ConnectionError('offline')
-        series = dict(code='601298.SH',bars=[[day,10,11,9,10,200]])
+        series = dict(code='600018.SH',bars=[[day,10,11,9,10,200]])
         turnover.supplement(client,series,None)
         self.assertEqual(list(turnover.pending(series)),[day])
         self.assertEqual(series['bars'][0][4],10)
 
     def test_chart_cache_overlap_and_failure_isolation(self):
         client = Mock()
-        stock = dict(code='601298.SH',date=day,price=10,chart_quote=[day,100,'999.50'])
+        stock = dict(code='600018.SH',date=day,price=10,chart_quote=[day,100,'999.50'])
         prior = dict(day='2026-12-23',open=9,high=11,low=8,close=9,volume=100)
         today = dict(prior,day=day,close=10)
         with TemporaryDirectory() as tmp, patch.object(kl,'CACHE',Path(tmp)):
-            path = Path(tmp)/'601298.SH.json.gz'
+            path = Path(tmp)/'600018.SH.json.gz'
             client.get.return_value.json.return_value = [prior]
             self.assertEqual(kl.collect(client,dict(stock,date=prior['day'],price=9,chart_quote=[prior['day'],100,900]))[1],1)
             saved = path.read_bytes()

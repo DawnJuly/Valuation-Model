@@ -16,7 +16,7 @@ const metrics = [
   ['收盘价', 'price', num], ['压力价', 'val_stress', num], ['中性价', 'val_central_final', num],
   ['修复价', 'val_recovery', num], ['中性价空间', 'central_gap', signed],
   ['PE TTM', 'pe', num], ['PE 历史分位', 'pe_pos', pct], ['PB', 'pb', num], ['PB 历史分位', 'pb_pos', pct],
-  ['ROE TTM', 'roe', pct], ['股息率 TTM', 'div_yield', pct],
+  ['ROE TTM', 'roe', pct], ['年度股息率', 'div_yield', pct],
   ['平均支付率', 'payout_avg', pct],
   ['暂停估值原因', s => s.publication_hold || '—']
 ]

@@ -1,5 +1,5 @@
 """更新交易日筛选指标。财报使用截至该日已披露的最近报告期，市场数据按同日未复权收盘。
-按统一单位计算近十二个月实际派息率、TTM毛利率及每股经营现金流。
+按统一单位计算归属完整财年的现金股息率、TTM毛利率及每股经营现金流。
 """
 import argparse
 import csv
@@ -19,7 +19,7 @@ for _path in (SHARED, CODE):
 import requests
 
 from market_batch import fetch_ordered
-from history import ago, cash_per_share, common_equity, disclosed_periods, field, table_cache, trailing_events, ttm
+from history import ago, common_equity, disclosed_periods, field, table_cache, ttm
 
 ROOT = Path(__file__).resolve().parents[3]
 DATA = ROOT / '模型/数据'
@@ -261,8 +261,10 @@ def evaluate(stock, market, events, asof, quality=None, *, notices=None):
         return value/1e8 if value is not None else None
     gross = None if financial else gross_margin(book, period)
     shares = market['market']/market['price']  # 亿股，报价总市值按亿元
-    dividend = cash_per_share(trailing_events(events, asof))
-    y = dividend/market['price']
+    from dividend_quality import annual_metrics
+    annual = annual_metrics(quality, market['market'], asof)
+    dividend = ratio(annual['div_cash'], shares)
+    y = annual['div_yield']
     per_share = cfo/1e8/shares if cfo is not None else None
     reasons, pending = screen(dict(sector=stock['sector'], div_yield=y, gross=gross,
                                    market=market['market'], ocf_per_share=per_share))
@@ -272,7 +274,7 @@ def evaluate(stock, market, events, asof, quality=None, *, notices=None):
         pending.append('收盘价辅助核验未通过')
     return dict(code=code,name=stock['name'],sector=stock['sector'],asof=asof,period=period,
                 price=market['price'],market=market['market'],shares=shares,dividend=dividend,
-                div_yield=y,gross=gross,cfo=yi(cfo),revenue=yi(revenue),parent=yi(parent),
+                **annual,gross=gross,cfo=yi(cfo),revenue=yi(revenue),parent=yi(parent),
                 adjusted_profit=yi(adjusted),assets=yi(assets),liabilities=yi(liabilities),
                 equity=yi(equity),capex=yi(capex),fcf=yi(cfo-capex) if cfo is not None and capex is not None else None,
                 roe=ratio(parent,average(equity,prior_equity)),roa=ratio(profit,average(assets,prior_assets)),
@@ -290,6 +292,15 @@ def evaluate(stock, market, events, asof, quality=None, *, notices=None):
                 dividend_quality_note=quality_metrics['dividend_quality_note'])
 
 
+def annual_events(source, code, asof):
+    record = source['dividend_history']['companies'][code]
+    years = record.get('window') or []
+    if not years:
+        return []
+    return [e for e in source['dividends'][code] if e['date'] <= asof
+            and e['period'][:4] == str(years[-1]) and e['cash_per_ten'] > 0]
+
+
 def from_close(model, source):
     """用本批收盘输入重新生成独立筛选底稿，无需再次请求市场接口。"""
     day = model['asof']
@@ -305,7 +316,7 @@ def from_close(model, source):
         price = source['prices'][code][day.replace('-','')]
         if not math.isclose(price,s['price']):
             raise ValueError(code+' 收盘价不一致')
-        events[code] = trailing_events(source['dividends'][code],day)
+        events[code] = annual_events(source, code, day)
         quote = dict(price=price,market=s['market'],quote_verified=not s.get('quote_hold'))
         row = evaluate(s,quote,events[code],day,source['dividend_history']['companies'][code],
                        notices=dates.get(code,{}))
@@ -313,8 +324,38 @@ def from_close(model, source):
             x,y = row[key],s[key]
             if x != y and (None in (x,y) or not math.isclose(x,y,abs_tol=1e-9)):
                 raise ValueError(f'{code} 筛选底稿 {key} 与快照冲突')
+        row.update(financial_pass=s.get('financial_pass'), income_review=s.get('income_review'))
+        row['reasons'], missing = screen(row,complete=True)
+        row['pending'] = list(dict.fromkeys(row['pending'] + missing))
         rows.append(row)
     return dict(asof=day,rows=rows,dividends=events)
+
+
+def exact_market(quote, market, day, code):
+    """腾讯市值显示到两位小数，严格准入改由核对过的价格、总股本计算。"""
+    from controls import finite
+    if (market.get('SECUCODE') != code or str(market.get('TRADE_DATE'))[:10] != day
+            or not all(finite(market.get(k)) and market[k]>0
+                       for k in ('TOTAL_SHARES','TOTAL_MARKET_CAP','CLOSE_PRICE'))
+            or abs(quote['price']-market['CLOSE_PRICE']) > .005):
+        raise ValueError(f'{code} 总股本或同日收盘缺失、冲突')
+    cap = quote['price'] * market['TOTAL_SHARES']
+    if not math.isclose(cap, market['TOTAL_MARKET_CAP'], rel_tol=1e-6):
+        raise ValueError(f'{code} 独立市值不符')
+    return cap / 1e8
+
+
+def annual_evidence(model, source, day):
+    """独立重估只读底稿，跨日重新核对同花顺、东财和实施公告。"""
+    if source.get('asof') == day and (source.get('dividend_history') or {}).get('asof') == day:
+        return source
+    sys.path.insert(0, str(ROOT/'采集/代码'))
+    from collect_dividend_history import collect, DEFAULT_RAW
+    evidence = {}
+    live = day > source['asof']
+    collect(model, dict(source, asof=day), CACHE, DEFAULT_RAW, day, refresh=live,
+            refresh_ths=live, dry_run=True, evidence=evidence)
+    return evidence
 
 
 def main():
@@ -344,27 +385,16 @@ def main():
         current=json.loads(args.quotes.read_text('utf8')) if args.quotes else quotes(codes,args.date,session)
         if set(current)!={c[:6] for c in codes} or any(v['timestamp'][:8]!=args.date.replace('-','') for v in current.values()):
             raise ValueError('行情覆盖或日期错误')
-        current=verify_quotes(session,codes,args.date,current)
-        # Existing source contains actual dividend events through its latest market day.
-        start=(ago(date.fromisoformat(args.date),1)+timedelta(days=1)).isoformat()
-        old=source['asof']
-        events={code:[e for e in source['dividends'].get(code,[]) if start<=e['date']<=args.date] for code in codes}
-        missing=[c for c in codes if c not in source['dividends']]
-        batches=[]
-        if args.date>old:
-            batches.extend(dividend_records(session,[c for c in codes if c not in missing],(date.fromisoformat(old)+timedelta(days=1)).isoformat(),args.date))
-        if missing:
-            batches.extend(dividend_records(session,missing,start,args.date))
-        for row in batches:
-            if row.get('ASSIGN_PROGRESS')!='实施分配':
-                continue
-            code=next(c for c in codes if c[:6]==row['SECURITY_CODE'])
-            e=dict(date=row['EX_DIVIDEND_DATE'][:10],notice=(row.get('NOTICE_DATE') or '')[:10],
-                   period=(row.get('REPORT_DATE') or '')[:10],plan=row.get('IMPL_PLAN_PROFILE') or '',
-                   cash_per_ten=float(row.get('PRETAX_BONUS_RMB') or 0),shares_per_ten=float(row.get('BONUS_IT_RATIO') or 0))
-            if not any(x['date']==e['date'] and x['cash_per_ten']==e['cash_per_ten'] for x in events[code]):
-                events[code].append(e)
-    quality_by_code=(source.get('dividend_history') or {}).get('companies') or {}
+        current=verify_quotes(session,codes,args.date,current,workers=4,delay=.08)
+        sys.path.insert(0,str(ROOT/'采集/代码'))
+        import collect_market_checks
+        checked = collect_market_checks.collect(session, codes, args.date)
+        for code in codes:
+            quote = current[code[:6]]
+            quote['market'] = exact_market(quote, checked['rows'].get(code,{}), args.date, code)
+        source = annual_evidence(model, source, args.date)
+        events = {code: annual_events(source, code, args.date) for code in codes}
+    quality_by_code = source['dividend_history']['companies']
     notices = disclosure_index(finance_dir)
     results=[evaluate(s,current[s['code'][:6]],events[s['code']],args.date,
                       quality_by_code.get(s['code']), notices=notices.get(s['code'], {})) for s in stocks]

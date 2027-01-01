@@ -272,7 +272,22 @@ def evaluate():
               '公司数',len(by_issuer[name]),'起点数',len(cohorts))
 
 
+def share_dates():
+    from history import share_count, share_lookup
+    shares = read('行情股本与分红.json')['shares']
+    days = defaultdict(list)
+    for code, _, day, *_ in MODEL['history']:
+        days[code].append(day)
+    def scan():
+        return [[share_count(items, day) for day in dates]
+                for code, dates in days.items() for items in [list(shares[code].items())]]
+    def indexed():
+        return [list(map(share_lookup(shares[code]), dates)) for code, dates in days.items()]
+    compare('历史股本，逐月扫描与按生效日检索（含建索引）', scan, indexed)
+
+
 if __name__=='__main__':
+    share_dates()
     archive_index()
     raw_processing()
     statements()

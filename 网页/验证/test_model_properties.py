@@ -159,7 +159,8 @@ class ModelProperties(unittest.TestCase):
         q=dq.assess(row,100,str(year)+'-06-30')
         ok=min(vals)>=0 and max(vals)<1.03 and sorted(vals)[-2]<=1
         self.assertEqual(q['dividend_quality_ok'],ok and streak>=3)
-        self.assertEqual(q['factor13'],50*ok+min(10,streak)*2.5+25)
+        self.assertAlmostEqual(q['factor13'],100-25*sum(min(1,abs(a-b)) for a,b in zip(vals,vals[1:])))
+        self.assertEqual(q['factor13'],dq.assess(row,750)['factor13'])
         self.assertEqual(q['factor13'],dq.assess(row,100,str(year+1)+'-06-30')['factor13'])
         self.assertIsNone(dq.assess(row,100,str(year+2)+'-06-30')['factor13'])
 
@@ -258,7 +259,7 @@ class ModelProperties(unittest.TestCase):
 
     @given(st.lists(st.sampled_from([0,59.9999,60,60.0001,80,100]),min_size=1,max_size=20),st.booleans())
     def test_reranking_full_precision_quota_and_no_stale_ranks(self, scores,pending):
-        stocks=[dict(code=f'{i:06}',score=x,sector='S',gross=.25,div_yield=.025,market=500,ocf_per_share=0,fair_plo=5,fair_phi=15,val_central_final=10,price=10,
+        stocks=[dict(code=f'{i:06}',score=x,sector='S',gross=.25,div_yield=.03,market=500,ocf_per_share=0,fair_plo=5,fair_phi=15,val_central_final=10,price=10,
                      factor13=None if pending and not i else 20,dividend_quality_label='未达标',
                      global_rank=999,price_rank=999) for i,x in enumerate(scores)]
         data=dict(stocks=stocks[::-1],selection=MODEL['selection'],review_policy=True)
@@ -343,18 +344,19 @@ class ModelProperties(unittest.TestCase):
 
     @given(positive,positive)
     def test_investments_affect_equity_not_operating_terminal(self,extra,shares):
-        s=deepcopy(STOCKS['601298.SH'])
+        s=deepcopy(next(r for r in STOCKS.values() if (r.get('forecast_inputs') or {}).get('method')=='enterprise' and r['val_central_final'] > 0))
         f=s['forecast_inputs']
         s['shares']=shares
         f['investment_value']=[0]*3
-        def run(): return engines.cases_for(s,MODEL['industry_valuation']['港口'],MODEL['sectors']['港口'])[1]
+        def run(): return engines.cases_for(s,MODEL['industry_valuation'][s['sector']],MODEL['sectors'][s['sector']])[1]
         base=run()
         operating=s['terminal_share_lo']
+        equity_terminal = s['terminal_share_equity_lo'] * base
         f['investment_value']=[extra]*3
         changed=run()
         self.assertAlmostEqual(changed-base,extra/shares)
         self.assertEqual(s['terminal_share_lo'],operating)
-        self.assertAlmostEqual(s['terminal_share_equity_lo']*changed,base*operating*(base*shares+f['bridge'])/(base*shares),places=7)
+        self.assertAlmostEqual(s['terminal_share_equity_lo']*changed,equity_terminal,places=7)
 
     @given(st.sampled_from(diagnostics.NOTE_PREFIXES),st.sampled_from(diagnostics.NOTE_PREFIXES),positive)
     def test_rebuilding_diagnostics_is_idempotent(self,old,new,n):
@@ -370,7 +372,6 @@ class ModelProperties(unittest.TestCase):
         if s.get('cash_parent_share') is not None:
             self.assertTrue(0<s['cash_parent_share']<=1)
             self.assertNotIn(s.get('forecast_inputs',{}).get('method'),['enterprise','assets','cash_bridge'])
-        if s['sector']=='航运': self.assertNotIn('nav_floor',s['forecast_inputs'])
         row=self.sheet[s['full_rank']+5]
         self.assertEqual(row[1].value,code)
         by_label = {h.value: cell for h, cell in zip(self.sheet[5],row)}

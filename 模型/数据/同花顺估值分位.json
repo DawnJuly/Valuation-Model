@@ -6,8 +6,8 @@
     "page": "https://basic.10jqka.com.cn/astockph/briefinfo/index.html",
     "api": "https://basic.10jqka.com.cn/basicapi/finance/valuation/v1/trend/?code=<证券代码>&market=<市场编号>&type=stock&id=<stock_pe|stock_pb>&period=10",
     "method": "同花顺 F10 估值走势，使用截止日官方 quantile",
-    "cutoff_count": 0,
-    "missing_metric_count": 0
+    "missing_metric_count": 0,
+    "cutoff_count": 0
   },
   "definition": {
     "quantile_points": "接口原始 quantile，0–100 的百分位点；页面以两位小数显示，例如 0.206101 显示为 0.21。",
@@ -16,19 +16,13 @@
     "observations": "官方日度 trend_list 在 period=10 窗口内的记录数；上市不足十年者从可得日期起算。"
   },
   "coverage": {
-    "instrument_count": 49,
-    "metric_count": 98,
+    "instrument_count": 45,
+    "metric_count": 90,
     "missing_metric_count": 0,
     "earliest_sample_start": "2017-01-03",
     "latest_sample_start": "2022-04-21",
-    "full_window_count": 41,
+    "full_window_count": 39,
     "shorter_history": [
-      {
-        "code": "601319.SH",
-        "name": "中国人保",
-        "start": "2018-11-16",
-        "observations": 1972
-      },
       {
         "code": "600938.SH",
         "name": "中国海油",
@@ -64,12 +58,6 @@
         "name": "中国银河",
         "start": "2017-01-23",
         "observations": 2414
-      },
-      {
-        "code": "601298.SH",
-        "name": "青岛港",
-        "start": "2019-01-21",
-        "observations": 1928
       }
     ]
   },
@@ -112,51 +100,6 @@
         "sample_end": "2026-12-31",
         "history_min": 0.76260523200204,
         "history_max": 3.2117243987053,
-        "industry_last": 1.0523846751676,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
-    "601319.SH": {
-      "code": "601319.SH",
-      "name": "中国人保",
-      "sector": "保险",
-      "pe": {
-        "field": "stock_pe",
-        "value": 11.159908023001,
-        "model_value_relative_gap": null,
-        "quantile_points": 62.76002,
-        "quantile_fraction": 0.6276002,
-        "quantile_points_raw": "62.76002000",
-        "thirty": 9.11471758415763,
-        "seventy": 11.8011372966092,
-        "observations": 1972,
-        "sample_start": "2018-11-16",
-        "sample_end": "2026-12-31",
-        "history_min": 5.2576313526157,
-        "history_max": 42.18541257843,
-        "industry_last": 10.328118264317,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 1.0510090089256,
-        "model_value_relative_gap": null,
-        "quantile_points": 35.565703,
-        "quantile_fraction": 0.35565703,
-        "quantile_points_raw": "35.56570300",
-        "thirty": 1.0261268622479,
-        "seventy": 1.35331788238201,
-        "observations": 1972,
-        "sample_start": "2018-11-16",
-        "sample_end": "2026-12-31",
-        "history_min": 0.84975393650582,
-        "history_max": 3.9051157932475,
         "industry_last": 1.0523846751676,
         "extension": {
           "extended": false,
@@ -247,51 +190,6 @@
         "sample_end": "2026-12-31",
         "history_min": 0.76437473355575,
         "history_max": 3.1881983926454,
-        "industry_last": 1.0523846751676,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
-    "601628.SH": {
-      "code": "601628.SH",
-      "name": "中国人寿",
-      "sector": "保险",
-      "pe": {
-        "field": "stock_pe",
-        "value": 13.082469396597,
-        "model_value_relative_gap": null,
-        "quantile_points": 19.200659,
-        "quantile_fraction": 0.19200659,
-        "quantile_points_raw": "19.20065900",
-        "thirty": 15.5521856849507,
-        "seventy": 29.613332214027,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 4.0347821873637,
-        "history_max": 78.084503150505,
-        "industry_last": 10.328118264317,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 1.5194679124399,
-        "model_value_relative_gap": null,
-        "quantile_points": 2.266172,
-        "quantile_fraction": 0.02266172,
-        "quantile_points_raw": "2.26617200",
-        "thirty": 1.89449034980778,
-        "seventy": 2.29246920909912,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 1.4408891728884,
-        "history_max": 3.5985790078777,
         "industry_last": 1.0523846751676,
         "extension": {
           "extended": false,
@@ -704,51 +602,6 @@
         }
       }
     },
-    "601898.SH": {
-      "code": "601898.SH",
-      "name": "中煤能源",
-      "sector": "煤炭",
-      "pe": {
-        "field": "stock_pe",
-        "value": 10.913980287505,
-        "model_value_relative_gap": null,
-        "quantile_points": 56.489493,
-        "quantile_fraction": 0.56489493,
-        "quantile_points_raw": "56.48949300",
-        "thirty": 8.5520685950483,
-        "seventy": 13.3626807562549,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 5.504851409023,
-        "history_max": 41.414308854051,
-        "industry_last": 14.312522522714,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 1.1760433245666,
-        "model_value_relative_gap": null,
-        "quantile_points": 92.995468,
-        "quantile_fraction": 0.92995468,
-        "quantile_points_raw": "92.99546800",
-        "thirty": 0.758856166469701,
-        "seventy": 0.999446260465432,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 0.4981734927886,
-        "history_max": 1.6311634311635,
-        "industry_last": 1.1587254175114,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
     "002128.SZ": {
       "code": "002128.SZ",
       "name": "电投能源",
@@ -788,51 +641,6 @@
         "history_min": 0.84512465872207,
         "history_max": 2.367666786384,
         "industry_last": 1.1587254175114,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
-    "600674.SH": {
-      "code": "600674.SH",
-      "name": "川投能源",
-      "sector": "电力",
-      "pe": {
-        "field": "stock_pe",
-        "value": 18.498984157432,
-        "model_value_relative_gap": null,
-        "quantile_points": 95.962093,
-        "quantile_fraction": 0.95962093,
-        "quantile_points_raw": "95.96209300",
-        "thirty": 13.3249227544997,
-        "seventy": 16.4600328854488,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 10.20987760997,
-        "history_max": 21.321392473407,
-        "industry_last": 23.521250806115,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 1.9557211923665,
-        "model_value_relative_gap": null,
-        "quantile_points": 77.956325,
-        "quantile_fraction": 0.77956325,
-        "quantile_points_raw": "77.95632500",
-        "thirty": 1.64743146000781,
-        "seventy": 1.90723586107673,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 1.4128060276529,
-        "history_max": 2.4049685569003,
-        "industry_last": 1.9776369581294,
         "extension": {
           "extended": false,
           "official_last_date": "2026-12-31"
@@ -923,96 +731,6 @@
         "history_min": 2.2382741943977,
         "history_max": 3.7939404044542,
         "industry_last": 1.9776369581294,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
-    "600406.SH": {
-      "code": "600406.SH",
-      "name": "国电南瑞",
-      "sector": "电气设备",
-      "pe": {
-        "field": "stock_pe",
-        "value": 24.387730765322,
-        "model_value_relative_gap": null,
-        "quantile_points": 42.604038,
-        "quantile_fraction": 0.42604038,
-        "quantile_points_raw": "42.60403800",
-        "thirty": 23.0561252093375,
-        "seventy": 27.5373807589204,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 17.506274146292,
-        "history_max": 49.873139778581,
-        "industry_last": 24.21701559,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 3.8666319893566,
-        "model_value_relative_gap": null,
-        "quantile_points": 39.802225,
-        "quantile_fraction": 0.39802225,
-        "quantile_points_raw": "39.80222500",
-        "thirty": 3.6600196292339,
-        "seventy": 4.50793685328427,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 2.6865219473902,
-        "history_max": 8.8127548631214,
-        "industry_last": 2.04061319,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
-    "600026.SH": {
-      "code": "600026.SH",
-      "name": "中远海能",
-      "sector": "航运",
-      "pe": {
-        "field": "stock_pe",
-        "value": 12.112527954467,
-        "model_value_relative_gap": null,
-        "quantile_points": 18.252987,
-        "quantile_fraction": 0.18252987,
-        "quantile_points_raw": "18.25298700",
-        "thirty": 13.8764978407181,
-        "seventy": 24.457193477712,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": -67.700540039698,
-        "history_max": 3833.2472270835,
-        "industry_last": 14.550646594031,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 2.0776341322541,
-        "model_value_relative_gap": null,
-        "quantile_points": 84.672435,
-        "quantile_fraction": 0.84672435,
-        "quantile_points_raw": "84.67243500",
-        "thirty": 0.89662916832104,
-        "seventy": 1.77285718621808,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 0.59005969068576,
-        "history_max": 3.7785706990816,
-        "industry_last": 1.4624967309435,
         "extension": {
           "extended": false,
           "official_last_date": "2026-12-31"
@@ -1874,51 +1592,6 @@
         }
       }
     },
-    "601899.SH": {
-      "code": "601899.SH",
-      "name": "紫金矿业",
-      "sector": "有色金属",
-      "pe": {
-        "field": "stock_pe",
-        "value": 10.070305110662,
-        "model_value_relative_gap": null,
-        "quantile_points": 2.307375,
-        "quantile_fraction": 0.02307375,
-        "quantile_points_raw": "2.30737500",
-        "thirty": 15.9457267656462,
-        "seventy": 24.5740241174595,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 8.5497752782516,
-        "history_max": 57.259033906689,
-        "industry_last": 17.73006271,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 3.4491993000898,
-        "model_value_relative_gap": null,
-        "quantile_points": 57.972806,
-        "quantile_fraction": 0.57972806,
-        "quantile_points_raw": "57.97280600",
-        "thirty": 2.86609628059752,
-        "seventy": 3.81554361176363,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 1.9005289094763,
-        "history_max": 7.7739494573089,
-        "industry_last": 3.34839294,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
     "601600.SH": {
       "code": "601600.SH",
       "name": "中国铝业",
@@ -2003,51 +1676,6 @@
         "history_min": 0.93311580879618,
         "history_max": 5.0705754934332,
         "industry_last": 1.4153919090949,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      }
-    },
-    "600030.SH": {
-      "code": "600030.SH",
-      "name": "中信证券",
-      "sector": "证券",
-      "pe": {
-        "field": "stock_pe",
-        "value": 10.647210059848,
-        "model_value_relative_gap": null,
-        "quantile_points": 3.296251,
-        "quantile_fraction": 0.03296251,
-        "quantile_points_raw": "3.29625100",
-        "thirty": 14.879455017007,
-        "seventy": 20.5052350739794,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 10.067206399,
-        "history_max": 34.531635827637,
-        "industry_last": 13.9527612,
-        "extension": {
-          "extended": false,
-          "official_last_date": "2026-12-31"
-        }
-      },
-      "pb": {
-        "field": "stock_pb",
-        "value": 1.2602798645048,
-        "model_value_relative_gap": null,
-        "quantile_points": 15.327565,
-        "quantile_fraction": 0.15327565,
-        "quantile_points_raw": "15.32756500",
-        "thirty": 1.3457792490269,
-        "seventy": 1.6426847225404,
-        "observations": 2428,
-        "sample_start": "2017-01-03",
-        "sample_end": "2026-12-31",
-        "history_min": 1.0086351262789,
-        "history_max": 2.4417154195914,
-        "industry_last": 0.98511891,
         "extension": {
           "extended": false,
           "official_last_date": "2026-12-31"
@@ -2234,25 +1862,25 @@
         }
       }
     },
-    "601298.SH": {
-      "code": "601298.SH",
-      "name": "青岛港",
-      "sector": "港口",
+    "600236.SH": {
+      "code": "600236.SH",
+      "name": "桂冠电力",
+      "sector": "电力",
       "pe": {
         "field": "stock_pe",
-        "value": 14.679548659693,
+        "value": 20.484815018982,
         "model_value_relative_gap": null,
-        "quantile_points": 97.042034,
-        "quantile_fraction": 0.97042034,
-        "quantile_points_raw": "97.04203400",
-        "thirty": 9.5548012322752,
-        "seventy": 11.0834373120526,
-        "observations": 1928,
-        "sample_start": "2019-01-21",
+        "quantile_points": 58.632056,
+        "quantile_fraction": 0.58632056,
+        "quantile_points_raw": "58.63205600",
+        "thirty": 16.2550089506411,
+        "seventy": 22.0401033751075,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
         "sample_end": "2026-12-31",
-        "history_min": 7.8598480359018,
-        "history_max": 19.747958258707,
-        "industry_last": 19.889801133083,
+        "history_min": 10.694238504816,
+        "history_max": 44.405222119738,
+        "industry_last": 23.521250806115,
         "extension": {
           "extended": false,
           "official_last_date": "2026-12-31"
@@ -2260,19 +1888,199 @@
       },
       "pb": {
         "field": "stock_pb",
-        "value": 1.613195603514,
+        "value": 4.1979735793069,
         "model_value_relative_gap": null,
-        "quantile_points": 90.918526,
-        "quantile_fraction": 0.90918526,
-        "quantile_points_raw": "90.91852600",
-        "thirty": 1.14916100787901,
-        "seventy": 1.32620928709299,
-        "observations": 1928,
-        "sample_start": "2019-01-21",
+        "quantile_points": 95.26164,
+        "quantile_fraction": 0.9526164,
+        "quantile_points_raw": "95.26164000",
+        "thirty": 2.55848723670759,
+        "seventy": 2.9935544454243,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
         "sample_end": "2026-12-31",
-        "history_min": 0.9391960313032,
-        "history_max": 2.6633574690544,
-        "industry_last": 1.0631020939046,
+        "history_min": 2.1200590904976,
+        "history_max": 5.1381124655996,
+        "industry_last": 1.9776369581294,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      }
+    },
+    "601688.SH": {
+      "code": "601688.SH",
+      "name": "华泰证券",
+      "sector": "证券",
+      "pe": {
+        "field": "stock_pe",
+        "value": 8.1713446649841,
+        "model_value_relative_gap": null,
+        "quantile_points": 0.947672,
+        "quantile_fraction": 0.00947672,
+        "quantile_points_raw": "0.94767200",
+        "thirty": 10.557339190395,
+        "seventy": 15.629766851628,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 7.7930055217117,
+        "history_max": 40.382483055091,
+        "industry_last": 13.9527612,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      },
+      "pb": {
+        "field": "stock_pb",
+        "value": 0.84375857805282,
+        "model_value_relative_gap": null,
+        "quantile_points": 13.926658,
+        "quantile_fraction": 0.13926658,
+        "quantile_points_raw": "13.92665800",
+        "thirty": 0.967320381690783,
+        "seventy": 1.36841750181311,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 0.6884644644053,
+        "history_max": 1.9980052860734,
+        "industry_last": 0.98511891,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      }
+    },
+    "000776.SZ": {
+      "code": "000776.SZ",
+      "name": "广发证券",
+      "sector": "证券",
+      "pe": {
+        "field": "stock_pe",
+        "value": 7.8894891431618,
+        "model_value_relative_gap": null,
+        "quantile_points": 1.030078,
+        "quantile_fraction": 0.01030078,
+        "quantile_points_raw": "1.03007800",
+        "thirty": 12.9079793485412,
+        "seventy": 15.577952187761,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 7.4107074801203,
+        "history_max": 32.078519506248,
+        "industry_last": 13.9527612,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      },
+      "pb": {
+        "field": "stock_pb",
+        "value": 1.0508831175478,
+        "model_value_relative_gap": null,
+        "quantile_points": 20.313144,
+        "quantile_fraction": 0.20313144,
+        "quantile_points_raw": "20.31314400",
+        "thirty": 1.10659217064487,
+        "seventy": 1.29834721357701,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 0.74240990486436,
+        "history_max": 1.9233871865754,
+        "industry_last": 0.98511891,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      }
+    },
+    "600377.SH": {
+      "code": "600377.SH",
+      "name": "宁沪高速",
+      "sector": "高速公路",
+      "pe": {
+        "field": "stock_pe",
+        "value": 15.844882539427,
+        "model_value_relative_gap": null,
+        "quantile_points": 86.608982,
+        "quantile_fraction": 0.86608982,
+        "quantile_points_raw": "86.60898200",
+        "thirty": 11.728227747972,
+        "seventy": 13.914715703894,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 8.9768468895444,
+        "history_max": 21.733464630307,
+        "industry_last": 15.45649194,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      },
+      "pb": {
+        "field": "stock_pb",
+        "value": 1.6516218215603,
+        "model_value_relative_gap": null,
+        "quantile_points": 38.1541,
+        "quantile_fraction": 0.381541,
+        "quantile_points_raw": "38.15410000",
+        "thirty": 1.54209696126289,
+        "seventy": 1.89370229938869,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 1.179072366649,
+        "history_max": 2.3603100132749,
+        "industry_last": 0.95717976,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      }
+    },
+    "600350.SH": {
+      "code": "600350.SH",
+      "name": "山东高速",
+      "sector": "高速公路",
+      "pe": {
+        "field": "stock_pe",
+        "value": 17.130995205107,
+        "model_value_relative_gap": null,
+        "quantile_points": 94.355171,
+        "quantile_fraction": 0.94355171,
+        "quantile_points_raw": "94.35517100",
+        "thirty": 9.3778610136445,
+        "seventy": 13.4398748609634,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 5.0006250061965,
+        "history_max": 21.125184756397,
+        "industry_last": 15.45649194,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      },
+      "pb": {
+        "field": "stock_pb",
+        "value": 1.7260454917154,
+        "model_value_relative_gap": null,
+        "quantile_points": 93.407499,
+        "quantile_fraction": 0.93407499,
+        "quantile_points_raw": "93.40749900",
+        "thirty": 0.941519499561316,
+        "seventy": 1.34025980153352,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 0.68703223920061,
+        "history_max": 2.1257426347127,
+        "industry_last": 0.95717976,
         "extension": {
           "extended": false,
           "official_last_date": "2026-12-31"

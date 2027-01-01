@@ -208,54 +208,6 @@
     "url": "https://static.cninfo.com.cn/finalpage/2025-05-14/1223536197.PDF"
   },
   {
-    "code": "600406.SH",
-    "report": "2023-12-31",
-    "ex_date": "2024-06-14",
-    "cash_per_ten": 5.4,
-    "shares": 8013162142,
-    "url": "https://static.cninfo.com.cn/finalpage/2024-06-07/1220289154.PDF"
-  },
-  {
-    "code": "600406.SH",
-    "report": "2024-06-30",
-    "ex_date": "2024-10-25",
-    "cash_per_ten": 1.35,
-    "shares": 8009970114,
-    "url": "https://static.cninfo.com.cn/finalpage/2024-10-19/1221433223.PDF"
-  },
-  {
-    "code": "600406.SH",
-    "report": "2024-12-31",
-    "ex_date": "2025-06-27",
-    "cash_per_ten": 4.35,
-    "shares": 8001351712,
-    "url": "https://static.cninfo.com.cn/finalpage/2025-06-23/1223954983.PDF"
-  },
-  {
-    "code": "600406.SH",
-    "report": "2025-06-30",
-    "ex_date": "2025-09-30",
-    "cash_per_ten": 1.47,
-    "shares": 7988286804,
-    "url": "https://static.cninfo.com.cn/finalpage/2025-09-24/1224677229.PDF"
-  },
-  {
-    "code": "600406.SH",
-    "report": "2025-12-31",
-    "ex_date": "2026-06-30",
-    "cash_per_ten": 4.75,
-    "shares": 7986598901,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-06-24/1225383654.PDF"
-  },
-  {
-    "code": "600406.SH",
-    "report": "2026-06-30",
-    "ex_date": "2026-09-29",
-    "cash_per_ten": 1.53,
-    "shares": 7982729133,
-    "url": "https://static.cninfo.com.cn/finalpage/2026-09-22/1225575117.PDF"
-  },
-  {
     "code": "600600.SH",
     "report": "2022-12-31",
     "ex_date": "2023-07-14",
@@ -474,23 +426,6 @@
     "shares": 9620341455,
     "url": "https://static.cninfo.com.cn/finalpage/2021-06-22/1210302625.PDF",
     "em_cash_per_ten": 12
-  },
-  {
-    "code": "601898.SH",
-    "report": "2023-12-31",
-    "ex_date": "2024-08-20",
-    "cash_per_ten": 5.55,
-    "shares": 13258663400,
-    "url": "https://static.cninfo.com.cn/finalpage/2024-08-13/1220848913.PDF",
-    "em_cash_per_ten": 4.42
-  },
-  {
-    "code": "601899.SH",
-    "report": "2014-12-31",
-    "ex_date": "2015-07-09",
-    "cash_per_ten": 0.8,
-    "shares": 21572813650,
-    "url": "https://static.cninfo.com.cn/finalpage/2015-07-03/1201231744.PDF"
   },
   {
     "code": "603288.SH",

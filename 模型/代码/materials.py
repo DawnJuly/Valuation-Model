@@ -59,6 +59,27 @@ def associate_for(data, code):
     return asset if owner == code else None
 
 
+def separate_operating_capital(env, result, associate):
+    """经营利润已排除投资收益，经营资本也排除对应长投和已宣告应收股利。"""
+    from history import field
+    from math import isclose, isfinite
+    values = [field(env.debt,env.period,k) for k in
+              ('parent_holder_equity_total','long_term_equity_investment','dividends_receivable')]
+    if any(v is None or not isfinite(v) for v in values):
+        raise ValueError(f'{env.code} 归母权益、长期股权投资或应收股利缺证')
+    equity, book, receivable = (v / 1e8 for v in values)
+    if not isclose(receivable,associate['dividend_receivable'],rel_tol=0,abs_tol=1e-8):
+        raise ValueError(f'{env.code} 应收股利与分部估值底稿不符')
+    gross = equity + result['bridge']
+    capital = gross-book-receivable
+    if min(book,receivable)<0 or not isfinite(capital) or capital<=0:
+        raise ValueError(f'{env.code} 联营资产或经营资本无效')
+    nopat = result['revenue'] * (result['anchor'] or 0) * (1-result['tax'])
+    result['capital_split'] = dict(total=gross, investments=book, receivable=receivable,
+                                   operating=capital, nopat=nopat)
+    result['secondary'] = forecast.bounded(nopat/capital,.065,.28)
+
+
 class Chemicals(IndustryModel):
     sector = '化工'
     family = 'cycle'
@@ -71,8 +92,9 @@ class Chemicals(IndustryModel):
         associate = associate_for(env.data, env.code)
         if associate:
             if associate.get('report_period') == env.period:
+                separate_operating_capital(env,result,associate)
                 result.update(associate=associate, source=associate['sources']['quarterly'] + '#page=7',
-                              note=f"钾锂经营 FCFF＋巨龙铜业 {associate['ownership']:.2%}权益的有限期分红折现。三期、未立项扩产及其他远期资源期权未计值")
+                              note=f"钾锂经营 FCFF＋巨龙铜业 {associate['ownership']:.2%}权益的有限期分红折现。经营资本剔除长投与应收股利，经营回报率{result['secondary']:.2%}。三期、未立项扩产及其他远期资源期权未计值")
             else:
                 result.update(partial=True, note='经营 FCFF 部分估值。巨龙铜业联营权益需与当期财报重新桥接')
         return result
@@ -91,7 +113,12 @@ class Chemicals(IndustryModel):
             from valuation_engines import associate_equity
 
             sources = associate['sources']
+            split = zangge['forecast_inputs']['capital_split']
             lines.extend(['## 藏格矿业分部估值', '',
+                          f"经营资本 {split['operating']:.2f} 亿元 = 融资调整后资本 {split['total']:.2f} 亿元 − "
+                          f"长期股权投资 {split['investments']:.2f} 亿元 − 应收股利 {split['receivable']:.2f} 亿元。"
+                          f"经营税后利润 {split['nopat']:.2f} 亿元，按经营资本计算再投资率。"
+                          "长投整体退出经营资本，其中仅巨龙的权益分红和已宣告的应收款单独作价。", '',
                           '2025 年巨龙铜业产铜 19.38 万吨、净利润 91.41 亿元。2026 年前三季产铜 21.65 万吨、净利润 153.98 亿元。藏格矿业持股 30.78%，同期确认投资收益 47.08 亿元，占归母净利润 77.06%。同花顺复核后以公告字段入模。 ' + ctx.web('同花顺 F10', sources['ths']) + ' · ' + ctx.web('2025 年报', sources['annual']) + ' · ' + ctx.web('2026 三季报第 7 页', sources['quarterly'] + '#page=7'),
                           '',
                           '二期已投产，达产指引为 30–35 万吨。巨龙权益以正常化净利乘持股和可持续分红比例，按股权回报要求进行 35 年零增长折现，期末残值取零。期限从立项披露 36 年服务年限扣减约一年。每吨净利为巨龙全口径净利除以铜产量，含伴生产品贡献。2025 年约 4.72 万元，2026 年前三季约 7.11 万元。下表盈利、分红率及折现率为模型假设。 ' + ctx.web('紫金投产公告', sources['phase_two']) + ' · ' + ctx.web('二期立项公告', sources['mine_life']),

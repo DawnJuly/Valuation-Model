@@ -221,8 +221,8 @@ def bank_ddm(stock, evidence):
     }
     return {"code": stock["code"], "name": stock["name"], "price": price, "bps": stock["bps"],
             "roe_ttm": stock["roe"], "roe_normal": stock["val_normal"], "payout_fy": p0, "year": stock.get("dividend_fiscal_year"),
-            "payout_ttm_legacy": stock.get("payout_proxy"), "dps_fy": p0*stock["annual_parent"]/stock["shares"],
-            "dps_ttm": stock.get("dps"), "ddm_low": low, "ddm_central": central, "ddm_high": high,
+            "dps_fy": stock.get("dps"),
+            "ddm_low": low, "ddm_central": central, "ddm_high": high,
             "ddm_implied_coe": implied, "ddm_upside_pct": (central / price - 1) * 100,
             "current_pb": price / stock["bps"], "ddm_implied_pb": central / stock["bps"],
             "ri_primary": ri_final, "ddm_vs_ri_pct": gap_pct, "ri_central_fy25payout": ri_final,
@@ -243,7 +243,7 @@ def ddm_summary(row):
 
 
 def insurance_rows(data, evidence):
-    """Report the layered P/EV for four groups with consolidated EV; PICC is a human-life memo only."""
+    """Report the layered P/EV for groups with consolidated EV."""
     by_code = {s["code"]: s for s in data["stocks"]}
     rows = []
     for c in evidence["companies"]:
@@ -288,29 +288,13 @@ def margin_history(stock,cache):
 
 def dividend_anchors(data, ddms, reverse):
     """用同花顺实施分红和其他公司的收益率作对照，排除自身价格及估值模型输入。"""
-    from history import cash_per_share, trailing_events
-
     eligible = [s for s in data["stocks"] if not s.get("publication_hold")]
-    dividends = data.get("dividends_ths") or {}
     sample = {}
     for s in eligible:
-        code = s["code"]
-        if not finite(s.get("price")) or s["price"] <= 0:
-            continue
-        events = dividends.get(code)
-        if not events or not data.get("asof"):
-            continue
-        try:
-            events = trailing_events(events, data["asof"])
-            if (len({(e["date"], e.get("period")) for e in events}) != len(events)
-                    or any(not finite(e[k]) or e[k] < 0 for e in events
-                           for k in ("cash_per_ten", "shares_per_ten"))):
-                continue
-            dps = cash_per_share(events)
-        except (KeyError, TypeError, ValueError, ArithmeticError):
-            continue
-        if finite(dps) and dps > 0 and finite(dps / s["price"]):
-            sample[code] = (s["sector"], dps, dps / s["price"])
+        cash, shares, price = s.get('div_cash'), s.get('shares'), s.get('price')
+        dps = cash / shares if finite(cash) and finite(shares) and shares > 0 else None
+        if finite(dps) and dps > 0 and finite(price) and price > 0 and finite(dps / price):
+            sample[s['code']] = (s['sector'], dps, dps / price)
 
     cross = {r["code"]: ("DDM", r["ddm_central"]) for r in ddms}
     cross.update({r["code"]: ("反向DCF原模型", r["central"]) for r in reverse})
@@ -379,7 +363,7 @@ def build(data, profiles, inputs=None, *, cache=CACHE):
         except (ValueError,ArithmeticError) as exc:
             issues.append(dict(code=s['code'],name=s['name'],reason=f'银行DDM无法计算（{exc}）'))
     ins = insurance_rows(data, inputs["insurance"])
-    return {"policy": "保险NBV分层用于四家集团险企的主估值；反向DCF、银行DDM和同花顺分红对照仅用于复核与披露，不回写模型参数或分值。主排名保持各行业主法。",
+    return {"policy": "保险NBV分层用于有集团内含价值的险企的主估值；反向DCF、银行DDM和同花顺分红对照仅用于复核与披露，不回写模型参数或分值。主排名保持各行业主法。",
             "dividend_anchor": dividend_anchors(data, ddms, reverse),
             "issues": issues, "reverse_dcf": reverse, "bank_ddm": ddms, "insurance_nbv": ins}
 NOTE_PREFIXES = ('反向DCF复核（仅诊断，不计分）：', '银行DDM交叉（仅诊断，不计分）：')
@@ -421,3 +405,47 @@ def company_notes(diag):
             notes[row["code"]] += (f"同花顺分红对照（{row['scope']}）{row['value']:.2f}元，"
                                    f"{row['status']}。")
     return notes
+
+def implied_driver(stock, profile, parameters):
+    """固定折现率、规模和增长，只反解一个线性中性输入。不得回写估值或评分。"""
+    from copy import deepcopy
+    from industry_valuation import YEARS
+    from valuation_engines import cases_for
+    s = deepcopy(stock)
+    f = s.get('forecast_inputs') or {}
+    price, base = s['price'], s.get('val_central_final')
+    if (s.get('publication_hold') or s.get('val_partial') or s.get('premium')
+            or not finite(base) or base <= 0 or not finite(price) or price <= 0):
+        return None
+    if f.get('associate'):
+        a = f['associate']
+        label, current, unit = '巨龙吨铜净利',a['net_profit_per_ton'][1],'万元/吨'
+        def value(x):
+            a['net_profit_per_ton'][1] = x
+            return cases_for(s,profile,parameters)[1]
+    elif f.get('method') in ('owner_cycle','revenue') and not f.get('service_sales'):
+        label = '中周期扣非净利率' if f['method']=='owner_cycle' else '末期归母现金率'
+        current, unit = f['anchor'], '%'
+        def value(x):
+            f['anchor'] = x
+            return cases_for(s,profile,parameters)[1]
+    elif s['sector']=='电力' and s['track']=='水电' and not f:
+        label, current, unit = '归母年现金流中枢',s['val_normal'],'亿元'
+        r = sum(parameters[1:3])/2
+        g = sum(parameters[3:5])/2
+        start = s['val_start']
+        def value(x):
+            end = x*(1+profile['growth'])**YEARS
+            explicit = sum((start*(1-w)+end*w)/(1+r)**t for t,w in enumerate(s['cycle_progress'],1))
+            return (explicit + end*(1+g)/(r-g)/(1+r)**YEARS)/s['shares']
+    else:
+        return None
+    if not finite(current) or current<=0 or not math.isclose(value(current),base,rel_tol=1e-8):
+        return None
+    slope=(value(2*current)-base)/current
+    if slope<=0:
+        return None
+    target=current+(price-base)/slope
+    if target<0 or not math.isclose(value(target),price,rel_tol=1e-8):
+        return None
+    return label,unit,current,target

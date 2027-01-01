@@ -92,7 +92,7 @@ class ReleaseControls(TestCase):
     @given(st.sampled_from(['div_yield','market','gross','ocf_per_share']),
            st.sampled_from([None,math.nan,math.inf,-math.inf,-1]))
     def test_screen_fails_closed_at_boundaries(self, field, bad):
-        row = dict(sector='工业',div_yield=.025,market=500,gross=.25,ocf_per_share=0)
+        row = dict(sector='工业',div_yield=.03,market=500,gross=.25,ocf_per_share=0)
         self.assertEqual(controls.screen(row),([],[]))
         for v in (bad,math.nextafter(row[field],-math.inf)):
             self.assertTrue(any(controls.screen(dict(row,**{field:v}))))
@@ -214,7 +214,9 @@ class ReleaseControls(TestCase):
             tables[-1][new]={}
         self.assertEqual(latest_disclosed(tables,dates,asof), new if complete and disclosed else old)
         profit={f'{y}-12-31':10 for y in range(year-5,year+1)}
-        self.assertEqual(annual_window(profit,[],f'{year+1}-01-01')[-1],year-1)
+        prior = dict(ASSIGN_PROGRESS='实施分配', EX_DIVIDEND_DATE=f'{year}-06-30',
+                     REPORT_DATE=f'{year-1}-12-31')
+        self.assertEqual(annual_window(profit,[prior],f'{year+1}-01-01')[-1],year-1)
         rows=[dict(ASSIGN_PROGRESS='实施分配',EX_DIVIDEND_DATE=asof,REPORT_DATE=new)]
         self.assertEqual(annual_window(profit,rows,asof)[-1],year)
 
@@ -225,14 +227,15 @@ class ReleaseControls(TestCase):
         asof=f'{year+1}-01-05'
         profit={end:123,prev:100}
         dates={end:f'{year+1}-03-30'}
-        self.assertEqual(annual_window(profit,[],asof,dates),list(range(year-5,year)))
-        self.assertEqual(annual_window(profit,[],asof,{}),list(range(year-5,year)))
+        prior = dict(ASSIGN_PROGRESS='实施分配', EX_DIVIDEND_DATE=f'{year}-06-30', REPORT_DATE=prev)
+        self.assertEqual(annual_window(profit,[prior],asof,dates),list(range(year-5,year)))
+        self.assertEqual(annual_window(profit,[prior],asof,{}),list(range(year-5,year)))
         event = dict(ASSIGN_PROGRESS='实施分配', REPORT_DATE=end, EX_DIVIDEND_DATE=f'{year+1}-04-28')
-        self.assertEqual(annual_window(profit,[event],f'{year+1}-04-29',{})[-1],year-1)
-        self.assertEqual(annual_window(profit,[event],f'{year+1}-04-30',{})[-1],year)
-        self.assertEqual(annual_window(profit,[event],f'{year+1}-04-30',{end:f'{year+1}-05-02'})[-1],year-1)
+        self.assertEqual(annual_window(profit,[prior,event],f'{year+1}-04-29',{})[-1],year-1)
+        self.assertEqual(annual_window(profit,[prior,event],f'{year+1}-04-30',{})[-1],year)
+        self.assertEqual(annual_window(profit,[prior,event],f'{year+1}-04-30',{end:f'{year+1}-05-02'})[-1],year-1)
         dates[prev]=f'{year}-03-30'
-        self.assertEqual(annual_window(profit,[],asof,dates),list(range(year-5,year)))
+        self.assertEqual(annual_window(profit,[prior],asof,dates),list(range(year-5,year)))
         stock=dict(next(s for s in STOCKS.values() if s['selected']))
         dividend_quality.attach(stock,dict(window=[],invalid_reasons=['无可用年报']),asof)
         self.assertIsNone(stock['factor13'])
@@ -248,6 +251,9 @@ class ReleaseControls(TestCase):
                    EX_DIVIDEND_DATE=day, TOTAL_SHARES=1e8, PRETAX_BONUS_RMB=(ordinary+special)/100)
         first = dict(date=day, period=f'{year-1}年报', cash_per_ten=ordinary/100, shares_per_ten=0)
         second = dict(first, period=f'{year}-04-27', cash_per_ten=special/100)
+        with self.assertRaisesRegex(ValueError, day):
+            verify(code,[first,second],[row])
+        row['COMBINED_NOTICE'] = True
         verify(code,[first,second],[row])
         for events, evidence in (([first], [row]), ([first,second], []), ([first,second,second], [row]),
                                  ([first,dict(second,shares_per_ten=1)], [row])):

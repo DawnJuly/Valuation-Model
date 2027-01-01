@@ -12,6 +12,7 @@ for _path in (SHARED, CODE):
         sys.path.insert(0, str(_path))
 
 from audit import dividend_check,refresh_leaders
+from dividend_quality import yield_score
 from cross_listing import DEFAULT_AH_POLICY, bonus as ah_bonus, current_spreads, tier as ah_tier
 from industry_valuation import run_cases
 from diagnostics import company_notes as diagnostic_notes, replace_company_note
@@ -302,6 +303,8 @@ def update_prices_and_scores(d, eligibility_date, *, sensitivity=False):
             dividend_check(stock)
     groups = defaultdict(list)
     from controls import score_weights, weighted_score
+    import quality
+    latest_div_year = quality.prepare(d)
     weights = score_weights(d, sensitivity=sensitivity)
     total_weight = sum(w for _, w in weights)
     risk=d.get('risk_settings')
@@ -394,10 +397,11 @@ def update_prices_and_scores(d, eligibility_date, *, sensitivity=False):
        s['factor6']=50 if s['val_central_final'] is None else (0 if s['val_central_final']==0 else None)
       if policy and s.get('valuation_review_hold') and s['factor6'] is not None:
        s['factor6']=min(50,s['factor6'])
-      s['factor4']=clip((s['div_yield']-.025)/(.08-.025)*100) if s.get('div_yield') is not None else None
+      s['factor4']=yield_score(s.get('div_yield'))
       s['factor5'], s['factor5_basis'] = valuation_position(s)
       if d.get('suppress_leader_bonus'):
        s['leader_bonus']=0.0
+      quality.grade(s,d['asof'],latest_div_year)
       base_score, s['weight_present'] = weighted_score(s, weights)
       s['score_base']=base_score
       if risk:
@@ -444,6 +448,11 @@ def refresh(d, market_rows, dividend_events):
     previous=date.fromisoformat(d['asof'])
     assert target>=previous,'请提供同日或更新的收盘数据'
     assert (target.year-previous.year)*12+target.month-previous.month<=1,'跨月陆续刷新，避免缺少中间月样本'
+    from screen_latest import annual_evidence, DATA
+    from dividend_quality import attach
+    source = json.loads((DATA/'行情股本与分红.json').read_text(encoding='utf8'))
+    evidence = annual_evidence(d, source, target.isoformat())
+    records = evidence['dividend_history']['companies']
     d['asof']=target.isoformat()
     eligibility_date=ago(target,5).isoformat()
     first_date=(ago(target,10)+timedelta(days=1)).isoformat()
@@ -469,12 +478,11 @@ def refresh(d, market_rows, dividend_events):
      k=s['code'][:6];m=market[k]
      assert m['TRADE_DATE'][:10]==d['asof']
      price=m['CLOSE_PRICE']; cap=m['TOTAL_MARKET_CAP']/1e8; shares=m['TOTAL_SHARES']/1e8
-     cashdist=[z for z in events if z[0]==k]
-     bonus=[z for z in cashdist if pos(z[5])]
-     dps=sum(x[3]/10/math.prod(1+y[5]/10 for y in bonus if y[1]>=x[1]) for x in cashdist)
+     s.update(market=cap, shares=shares)
+     attach(s, records.get(s['code']), d['asof'])
      s.update(date=d['asof'],price=price,market=cap,shares=shares,pe=m['PE_TTM'],pe_static=m['PE_LAR'],
               pb=m['PB_MRQ'],ps=m['PS_TTM'],pcfo=m['PCF_OCF_TTM'],pe_dyn=ratio(cap,(s['q3ths'] or 0)*4/3),
-              dyn_source='同花顺前三季归母年化＋东方财富市值',dps=dps,div_count=len(cashdist),div_yield=dps/price,
+              dyn_source='同花顺前三季归母年化＋东方财富市值',
               eps5=ratio(s['adj5'],shares),fcfy=ratio(s['fcf'],cap),earn_yield=ratio(s['parent'],cap),
               pe_calc=ratio(cap,s['parent']),pb_calc=ratio(price,s['bps']))
      hs=hist[s['code']]
@@ -485,7 +493,6 @@ def refresh(d, market_rows, dividend_events):
       values=[r[col] for r in hs]
       for p in (.25,.75):s[metric+str(int(p*100))]=q(values,p)
       # 此旧式刷新分支不生成主分位；主分位仅由 valuation_percentiles 接入官方快照。
-    s['factor4']=clip((s['div_yield']-.025)/(.08-.025)*100) if s['div_yield'] is not None else None
     return update_prices_and_scores(d, eligibility_date)
 
 

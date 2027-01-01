@@ -15,7 +15,7 @@ export const choices = [
   ['price','收盘价','估值',num,'估值基准日收盘价'],
   ['val_central_final','中性价','估值'],
   ['central_gap','中性价空间','估值',signed,'中性价 ÷ 收盘价 − 1'],
-  ['div_yield','股息率 TTM','分红',percent],
+  ['div_yield','年度股息率','分红',percent],
   ['price_status','估值状态','估值',text],
   ['shares','总股本 / 亿股','财务'],
   ['pe','市盈率 TTM','估值'],['pb','市净率 MRQ','估值'],

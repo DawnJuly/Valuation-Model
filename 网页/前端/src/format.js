@@ -17,12 +17,13 @@ export function ranking(scope) {
     : { label:'样本池排名', rank:s=>s.full_rank }
 }
 
+const chineseOrder = new Intl.Collator('zh')
 export function sortRows(items, key, direction, rank) {
   const get = key === 'displayRank' ? rank : s=>s[key]
   return items.sort((a,b)=>{
     const x = get(a), y = get(b)
     if (x==null || y==null) return Number(x==null)-Number(y==null) || a.full_rank-b.full_rank
-    return direction*(typeof x==='number' ? x-y : x.localeCompare(y,'zh')) || a.full_rank-b.full_rank
+    return direction*(typeof x==='number' ? x-y : chineseOrder.compare(x,y)) || a.full_rank-b.full_rank
   })
 }
 

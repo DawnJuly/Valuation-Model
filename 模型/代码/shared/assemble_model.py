@@ -218,12 +218,25 @@ def company_codes(rows, stocks):
 
 
 @evidence_batch()
+def verify_balance(row):
+    from decimal import Decimal
+    values = [Decimal(str(row['THS_'+key])) for key in
+              ('assets_total','total_debt','holder_equity_total','debt_and_equity_total')]
+    if not all(x.is_finite() for x in values):
+        raise ValueError('资产负债表含非有限金额')
+    assets, debt, equity, total = values
+    tolerance = max(Decimal('1'),abs(assets)*Decimal('0.00000001'))
+    if assets<=0 or max(abs(assets-debt-equity), abs(assets-total))>tolerance:
+        raise ValueError(f"{row.get('SECUCODE')} {row.get('REPORT_DATE')} 资产与负债权益不平")
+
+
 def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_path=SOURCE,
              governance_path=DATA/'公司治理风险核查.json'):
     """从磁盘输入重算财务与行情，调用者提供可修改的行业研究底稿。"""
     from industry_valuation import attach_moat_inputs
     attach_moat_inputs(data)
     data.pop('diagnostics', None)
+    data.pop('previous_valuation', None)
     profiles = read_json(profiles_path)
     source = read_json(source_path)
     governance = read_json(governance_path)
@@ -257,6 +270,14 @@ def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_p
         period = latest_disclosed(tables, {k:v['披露日期'] for k,v in rows.items()}, source['asof'])
         if not period:
             raise ValueError(f"{stock['code']} 未找到已披露的完整三表")
+        import hashlib
+        verify_balance(tables[1][period])
+        stock['statement_evidence'] = [
+            dict(source=f"https://basic.10jqka.com.cn/{stock['code'][:6]}/finance.html",
+                 period=period, kind=kind, sha256=hashlib.sha256(json.dumps(table[period],
+                     sort_keys=True,allow_nan=False,ensure_ascii=False).encode()).hexdigest())
+            for kind,table in zip(('利润表','资产负债表','现金流量表'),tables)]
+
         notice_row = dict(rows.get(period, {}), 报告期=period)
         notice_row['披露日期'] = max([notice_row.get('披露日期', '')]+[str(t[period].get('NOTICE_DATE') or '')[:10] for t in tables])
         notice_row.setdefault('来源', f"https://basic.10jqka.com.cn/{stock['code'][:6]}/finance.html")

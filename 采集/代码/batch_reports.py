@@ -58,7 +58,7 @@ REPORT_SUFFIX = re.compile(
 )
 LOG = logging.getLogger(__name__)
 
-# 上交所 DK 公告接口 BULLETIN_TYPE 的真实取值（2026-12 实测 600690/600030）：
+# 上交所 DK 公告接口 BULLETIN_TYPE 的真实取值：
 # 第一季度季报 / 半年报 / 第三季度季报 / 年报；另含“半年报摘要”“年报摘要”等，
 # 摘要类不在映射内，会被过滤。季报的“报告”写法是历史兼容。
 SSE_KIND_BY_TYPE = {

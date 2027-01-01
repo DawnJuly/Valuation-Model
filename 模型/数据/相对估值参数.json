@@ -2,32 +2,12 @@
   "说明": "用于现金流模型无法代表当期经济价值时的第二层主估值。所有参数是研究判断，目标倍数用于三情景相对估值；原始EBIT率、D&A、债务、股本和现金来自同花顺财报缓存与基准日快照。",
   "方法依据": [
     {
-      "方法": "周期正常化EV/EBITDA与正常化PE",
-      "来源": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf",
-      "说明": "周期性企业用跨周期正常化盈利与资本回报，不能以谷底或峰值单年盈利直接年化。"
-    },
-    {
-      "方法": "EV/EBITDA行业倍数",
-      "来源": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/vebitda.html",
-      "说明": "2026年1月美国市场建材、基础化工、多元化化工、电气设备、运输、农业、医疗支持等行业倍数用于校验区间；A股成长溢价与流动性差异作为调整依据。"
-    },
-    {
       "方法": "分部加总与资产价值",
       "来源": "https://pages.stern.nyu.edu/~adamodar/pdfiles/country/val3day14.pdf",
       "说明": "多业务企业按主业、股权投资组合和资产负债表分别估值；缺少利润表分部时，以账面权益或投资账面价值乘折价作为NAV，避免只乘合并利润。"
     }
   ],
   "估值参数": {
-    "600026.SH": {
-      "method": "ev_ebitda",
-      "multiples": [
-        8,
-        10,
-        12
-      ],
-      "margin_source": "forecast_anchor",
-      "rationale": "油运是运价周期，单年TCE高位不能永续，但船队重置价值和周期EBITDA比净利更稳定。使用既有企业模型的周期EBIT率锚20.0%、2025年D&A和净债务；8–12倍EV/EBITDA对应运输行业周期区间并反映油运船队更新约束。"
-    },
     "600018.SH": {
       "method": "sotp_core_investments",
       "core_pe": [

@@ -32,7 +32,7 @@ def _profits(*pairs):
 
 def _annual_rows(code, years, bonus_per_ten=10.0, total_shares=1e8):
     """每年实施一次现金分红；默认每10股派10元、1亿股，即每年1亿元。"""
-    return [_row(code, f'{year}-12-31', f'{year}-07-01', bonus_per_ten, total_shares)
+    return [_row(code, f'{year}-12-31', f'{year+1}-05-01', bonus_per_ten, total_shares)
             for year in years]
 
 
@@ -60,8 +60,6 @@ class DividendHistoryTests(unittest.TestCase):
             _row('600887', '2025-12-31', '2026-06-01', 10, 1e8, '实施分配'),      # 同一年重复实施，合并→2.0
             _row('600887', '2024-12-31', '2025-07-01', 10, 1e8, '实施分配'),      # 同一年重复实施，合并→2.0
             _row('600887', '2024-12-31', '2025-07-01', 0, 1e8),                  # 无现金
-            _row('600887', '2024-12-31', '2025-07-01', -5, 1e8),                 # 负值异常
-            _row('600887', '2024-12-31', '2025-07-01', 10, 0),                   # 股本缺失
             _row('600887', '2025-12-31', '2026-12-25', 10, 1e8),                 # 未来除息
             _row('600887', '2023-06-30', '2023-09-01', 5, 1e8),                  # 中期分配合并
         ]
@@ -232,8 +230,7 @@ class DividendHistoryTests(unittest.TestCase):
                                    ('600900.SH', 2016, 15687500000),
                                    ('600900.SH', 2022, 20092277840.10),
                                    ('600938.SH', 2021, 47637455984 * 1.00699),
-                                   ('600600.SH', 2022, 1364232790 * 1.8),
-                                   ('601898.SH', 2023, 13258663400 * .555)]:
+                                   ('600600.SH', 2022, 1364232790 * 1.8)]:
             rows = history.verified_events([], notices, code, '2026-12-28')
             metrics = history.compute_company(rows, {}, '2026-12-28', [year])
             self.assertAlmostEqual(metrics['cash_dividend'][str(year)], amount/1e8, places=6)

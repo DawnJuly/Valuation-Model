@@ -19,20 +19,29 @@ class SnapshotTest {
 
     @Test void klineOnlyServesMarketFiles(@TempDir Path dir) throws Exception {
         var mvc = MockMvcBuilders.standaloneSetup(new Dashboard(dir.toString())).build();
-        var path = Files.createDirectories(dir.resolve("采集/数据/采集缓存/kline")).resolve("601298.SH.json.gz");
+        var path = Files.createDirectories(dir.resolve("采集/数据/采集缓存/kline")).resolve("600018.SH.json.gz");
         var payload = new byte[]{1,2,3};
         Files.write(path, payload);
-        var first = mvc.perform(get("/api/kline/601298.SH")).andExpect(status().isOk())
+        var first = mvc.perform(get("/api/kline/600018.SH")).andExpect(status().isOk())
                 .andExpect(header().string("Content-Encoding", "gzip")).andExpect(content().bytes(payload))
                 .andReturn().getResponse();
         var tag = first.getHeader("ETag");
-        mvc.perform(get("/api/kline/601298.SH").header("If-None-Match", tag))
+        mvc.perform(get("/api/kline/600018.SH").header("If-None-Match", tag))
                 .andExpect(status().isNotModified()).andExpect(content().bytes(new byte[0]));
         var replacement = Files.write(dir.resolve("replacement"), new byte[]{3,2,1});
         Files.setLastModifiedTime(replacement, Files.getLastModifiedTime(path));
         Files.move(replacement, path, StandardCopyOption.REPLACE_EXISTING);
-        mvc.perform(get("/api/kline/601298.SH").header("If-None-Match", tag))
+        mvc.perform(get("/api/kline/600018.SH").header("If-None-Match", tag))
                 .andExpect(status().isOk()).andExpect(content().bytes(new byte[]{3,2,1}));
+        var stamp = Files.getLastModifiedTime(path);
+        for (int i=4; i<14; i++) {
+            byte[] changed = new byte[]{3, 2, (byte)i};
+            Files.write(path, changed);
+            Files.setLastModifiedTime(path, stamp);
+            var response = mvc.perform(get("/api/kline/600018.SH").header("If-None-Match", tag))
+                    .andExpect(status().isOk()).andExpect(content().bytes(changed)).andReturn().getResponse();
+            tag = response.getHeader("ETag");
+        }
         mvc.perform(get("/api/kline/000001.SZ")).andExpect(status().isNoContent());
         mvc.perform(get("/api/ex-rights")).andExpect(status().isNoContent());
         Files.write(path.resolveSibling("除权参考.json.gz"),payload);
@@ -207,7 +216,9 @@ class SnapshotTest {
             if (!s.path("eligible").asBoolean() || !sectors.add(sector)) continue;
             var invalid = new LinkedHashMap<String, Object>();
             invalid.put("market", 499.99);
-            invalid.put("ocf_per_share", -0.01);
+            if (Set.of("银行","保险","证券").contains(sector)) invalid.put("financial_pass", false);
+            else invalid.put("ocf_per_share", -0.01);
+            invalid.put("income_review", true);
             invalid.put("notice", "2099-01-01");
             invalid.put("fair_plo", -1);
             invalid.put("val_central_final", s.get("fair_phi").asDouble()+1);
@@ -221,6 +232,22 @@ class SnapshotTest {
             }
         }
         assertFalse(sectors.isEmpty());
+    }
+
+    @Test void rejectsWrongFiscalYearOrCashEvenForNonSelectedCompanies() throws Exception {
+        var root = JSON.readTree(FILE.toFile());
+        int year = Integer.parseInt(root.get("asof").asText().substring(0, 4));
+        var random = new Random(37);
+        var rows = root.get("stocks");
+        for (int i=0; i<12; ++i) {
+            var stock = (ObjectNode) rows.get(random.nextInt(rows.size()));
+            var key = i%2 == 0 ? "div_year" : "div_cash";
+            var old = stock.get(key);
+            if (i%2 == 0) stock.put(key,year+random.nextInt(5));
+            else stock.put(key,old.asDouble()+1+random.nextDouble());
+            assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+            stock.set(key,old);
+        }
     }
 
     @Test void publishedScoresMustReconcileEvenIfOrderIsUnchanged() throws Exception {

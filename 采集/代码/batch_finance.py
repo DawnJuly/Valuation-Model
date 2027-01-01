@@ -190,7 +190,7 @@ def report_summary(companies, years, root, announcements, errors, input_data, to
                     status = "下载失败"
                 elif is_pdf(pdf):
                     status = "已下载"
-                elif stamp > today.isoformat():
+                elif stamp >= today.isoformat():
                     status = "报告期未结束"
                 elif record:
                     status = "下载失败"
@@ -215,6 +215,7 @@ def parse_args(argv=None, today=None):
     """Parse batch options and resolve the default end year at runtime."""
     today = today or datetime.now(CLOCK).date()
     parser = argparse.ArgumentParser(description="按行业/公司/年份批量归档 A 股财报 PDF，生成公司环比、同比和行业对比 Excel。")
+    parser.add_argument("--asof", type=date.fromisoformat, help="基准日，限制公告范围和默认终年")
     parser.add_argument("--companies", type=Path, default=DATA / "companies.csv", help="UTF-8 CSV，包含代码、公司、行业")
     parser.add_argument("--start-year", type=int, default=finance.MIN_YEAR)
     parser.add_argument("--end-year", type=int, default=None, help="结束年，默认当前年份")
@@ -237,6 +238,10 @@ def parse_args(argv=None, today=None):
     parser.add_argument("--node-bin", type=Path)
     parser.add_argument("--node-modules", type=Path)
     args = parser.parse_args(argv)
+    if args.asof is not None:
+        if args.asof > today:
+            parser.error("财报基准日不能晚于今天")
+        today = args.asof
     try:
         years = finance.resolve_year_range(args.start_year, args.end_year, today)
     except ValueError as exc:

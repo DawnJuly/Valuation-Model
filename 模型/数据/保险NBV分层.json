@@ -12,10 +12,7 @@
     },
     "disclaimer": "本表是NBV同比与NBVM两因子规则分层，用于复核P/EV目标倍数，不是统计置信区间、券商一致目标价或投资建议。",
     "main_findings": [
-      "2026H1主口径（EV=2026-06-30，价格=2026-12-24）：平安、国寿得分S=3，为A档，目标P/EV依次0.80／0.85／0.90倍；新华、太保得分S=1，为C档，依次0.60／0.65／0.70倍。",
-      "中国人保得分S=1、为C档，但缺少集团EV，仅以寿险与健康险合计的人身险EV做P/EV备忘，集团主值仍为RI，P/EV备忘不用于集团评分。",
-      "国寿全公司NBVM为派生代理21.20%，人保合计NBVM为派生代理19.62%；二者并非公司披露的绝对NBVM，不能与披露值直接横比。",
-      "2026Q3已现分化或减速：平安前三季NBV同比-13.3%、首年保费口径NBVM 24.0%；太保前三季NBV同比-6.5%；国寿前三季NBV同比+13.1%。季度横截面口径不全，主表保留同期2026H1，Q3只作风险提示。"
+      "以同一报告期的集团内含价值、NBV 增速和利润率复核目标倍数。"
     ]
   },
   "method": {
@@ -54,8 +51,7 @@
       "未纳入NBV相对EV、CSM、偿付能力、渠道结构、投资收益率、资本成本与负债成本等第三因子；未做时间序列回测；未用市价或券商目标价拟合参数；两因子不能代表集团整体质量。"
     ],
     "band_meaning": "规则性不确定区间=中值±0.05x；不是统计置信区间。",
-    "time_value_baseline": "不使用；EV停留在2026-06-30而价格是2026-12-24；见 sensitivity.time_value。",
-    "comparison_note": "四家集团险企的目标倍数按NBV增速与NBVM得分分层，三档为中值±0.05倍。中国人保无合并EV，不能将人身险EV与集团总市值直接做P/EV；仅对人身险EV计备忘倍数。"
+    "time_value_baseline": "不使用；EV停留在2026-06-30而价格是2026-12-24；见 sensitivity.time_value。"
   },
   "layer_matrix": [
     {
@@ -210,66 +206,6 @@
       "quality_adj": 1.133333
     },
     {
-      "code": "601628.SH",
-      "name": "中国人寿",
-      "short": "国寿",
-      "report_period": "2026H1",
-      "report_scope": "中国人寿上市本体（合并口径）",
-      "nbv_yi": 381.67,
-      "prior_nbv_yi": 285.46,
-      "nbv_yoy_pct": 33.7,
-      "nbv_yoy_reported_pct": 33.7,
-      "nbv_yoy_derived_pct": 33.7,
-      "nbv_yoy_basis": "中报董事长报告：半年新业务价值381.67亿元，在上年同期基础上快速增长33.7%",
-      "fyp_yi": null,
-      "fyp_prior_yi": null,
-      "fyp_label": "未披露用于计算NBV的全公司首年保费；披露新单保费1,800.39亿元（非同一分母）",
-      "nbvm_pct": 21.2,
-      "nbvm_prior_pct": null,
-      "nbvm_change_pp": null,
-      "nbvm_basis": "派生代理：半年NBV 381.67亿元 ÷ 上半年新单保费1,800.39亿元 =21.20%；非公司披露的全公司NBVM。中泰证券2026-08-29研报估计20.96%（1H25 17.41%），同处中档，不改变分数。",
-      "nbvm_disclosed": false,
-      "nbvm_confidence": "proxy",
-      "confidence": "B",
-      "evidence_notes": "增长直接披露；利润率用全公司派生proxy，分母是新单保费而非用于计算NBV的首年保费；另有个险渠道披露值38.4%（不可与全公司口径直接横比）。",
-      "source_ids": [
-        "S2",
-        "S8"
-      ],
-      "q3_source_ids": [
-        "Q4"
-      ],
-      "ev_per_share": 57.109747,
-      "ev_date": "2026-06-30",
-      "ev_scope_kind": "group_consolidated_ev",
-      "valuation_eligible_for_group_target": true,
-      "memo_human_life_ev_per_share": null,
-      "memo_human_life_target_price_low": null,
-      "memo_human_life_target_price_mid": null,
-      "memo_human_life_target_price_high": null,
-      "current_price_to_human_life_ev": null,
-      "uniform_prices": {
-        "0.55": 31.41,
-        "0.75": 42.83,
-        "0.95": 54.25
-      },
-      "model_unified_prices": {
-        "low": 31.410360870334337,
-        "mid": 42.83231027772864,
-        "high": 54.25425968512294
-      },
-      "growth_tier": "high",
-      "growth_score": 2,
-      "margin_tier": "mid",
-      "margin_score": 1,
-      "score": 3,
-      "tier": "A",
-      "target_pev_low": 0.8,
-      "target_pev_mid": 0.85,
-      "target_pev_high": 0.9,
-      "quality_adj": 1.133333
-    },
-    {
       "code": "601336.SH",
       "name": "新华保险",
       "short": "新华",
@@ -386,58 +322,6 @@
       "target_pev_mid": 0.65,
       "target_pev_high": 0.7,
       "quality_adj": 0.866667
-    },
-    {
-      "code": "601319.SH",
-      "name": "中国人保",
-      "short": "人保",
-      "report_period": "2026H1",
-      "report_scope": "人保寿险+人保健康合计（非公司合并披露；集团无合并EV/NBV）",
-      "nbv_yi": 90.34,
-      "prior_nbv_yi": 87.28,
-      "nbv_yoy_pct": 3.51,
-      "nbv_yoy_reported_pct": null,
-      "nbv_yoy_derived_pct": 3.51,
-      "nbv_yoy_basis": "派生：人身险NBV=人保寿险51.77+人保健康38.57=90.34亿元，2025H1=49.21+38.07=87.28亿元，同比+3.51%；华西/太平洋研报均记同比+3.5%",
-      "fyp_yi": 460.54,
-      "fyp_prior_yi": 702.16,
-      "fyp_label": "派生代理：长险首年新单保费，寿险298.31+健康162.23=460.54亿元（不是用于计算NBV的首年保费）",
-      "nbvm_pct": 19.62,
-      "nbvm_prior_pct": 12.43,
-      "nbvm_change_pp": 7.19,
-      "nbvm_basis": "派生代理：合计NBV 90.34亿元 ÷ 合计长险首年新单保费460.54亿元 =19.62%；非公司披露NBVM。公司仅披露人保寿险NBVM可比口径同比+2.2pp，未披露绝对水平。",
-      "nbvm_disclosed": false,
-      "nbvm_confidence": "proxy",
-      "confidence": "C",
-      "evidence_notes": "中报PDF数字为图像字形，人工目视转录；合计NBV、首年保费与EV是分部相加，不是公司集团口径；代理margin与公司披露的+2.2pp变动不一致，只能作为粗略代理。集团价值含财险，不能把人身险EV当集团EV。",
-      "source_ids": [
-        "S5",
-        "S6",
-        "S7"
-      ],
-      "q3_source_ids": [
-        "Q5"
-      ],
-      "ev_per_share": 4.267592,
-      "ev_date": "2026-06-30",
-      "ev_scope_kind": "human_life_ev_memo_only",
-      "valuation_eligible_for_group_target": false,
-      "memo_human_life_ev_per_share": 4.2676,
-      "memo_human_life_target_price_low": 2.5606,
-      "memo_human_life_target_price_mid": 2.7739,
-      "memo_human_life_target_price_high": 2.9873,
-      "current_price_to_human_life_ev": 1.6473,
-      "uniform_prices": null,
-      "growth_tier": "low",
-      "growth_score": 0,
-      "margin_tier": "mid",
-      "margin_score": 1,
-      "score": 1,
-      "tier": "C",
-      "target_pev_low": 0.6,
-      "target_pev_mid": 0.65,
-      "target_pev_high": 0.7,
-      "quality_adj": 0.866667
     }
   ],
   "sensitivity": {
@@ -451,12 +335,6 @@
             "target_pev_high": 0.85,
             "quality_adj": 1.0667
           },
-          "国寿": {
-            "target_pev_low": 0.75,
-            "target_pev_mid": 0.8,
-            "target_pev_high": 0.85,
-            "quality_adj": 1.0667
-          },
           "新华": {
             "target_pev_low": 0.65,
             "target_pev_mid": 0.7,
@@ -464,12 +342,6 @@
             "quality_adj": 0.9333
           },
           "太保": {
-            "target_pev_low": 0.65,
-            "target_pev_mid": 0.7,
-            "target_pev_high": 0.75,
-            "quality_adj": 0.9333
-          },
-          "人保": {
             "target_pev_low": 0.65,
             "target_pev_mid": 0.7,
             "target_pev_high": 0.75,
@@ -486,12 +358,6 @@
             "target_pev_high": 0.875,
             "quality_adj": 1.1
           },
-          "国寿": {
-            "target_pev_low": 0.775,
-            "target_pev_mid": 0.825,
-            "target_pev_high": 0.875,
-            "quality_adj": 1.1
-          },
           "新华": {
             "target_pev_low": 0.625,
             "target_pev_mid": 0.675,
@@ -499,12 +365,6 @@
             "quality_adj": 0.9
           },
           "太保": {
-            "target_pev_low": 0.625,
-            "target_pev_mid": 0.675,
-            "target_pev_high": 0.725,
-            "quality_adj": 0.9
-          },
-          "人保": {
             "target_pev_low": 0.625,
             "target_pev_mid": 0.675,
             "target_pev_high": 0.725,
@@ -521,12 +381,6 @@
             "target_pev_high": 0.9,
             "quality_adj": 1.1333
           },
-          "国寿": {
-            "target_pev_low": 0.8,
-            "target_pev_mid": 0.85,
-            "target_pev_high": 0.9,
-            "quality_adj": 1.1333
-          },
           "新华": {
             "target_pev_low": 0.6,
             "target_pev_mid": 0.65,
@@ -534,12 +388,6 @@
             "quality_adj": 0.8667
           },
           "太保": {
-            "target_pev_low": 0.6,
-            "target_pev_mid": 0.65,
-            "target_pev_high": 0.7,
-            "quality_adj": 0.8667
-          },
-          "人保": {
             "target_pev_low": 0.6,
             "target_pev_mid": 0.65,
             "target_pev_high": 0.7,
@@ -560,46 +408,6 @@
         "note": "2026Q3累计：NBV 309.87亿元，同比-13.3%；首年保费口径NBV率24.0%。若以最新可得的完整增速+利润率替换H1：分数由3降至2。"
       },
       {
-        "key": "china_life_use_individual_channel_margin",
-        "code": "601628.SH",
-        "growth_pct_used": 33.7,
-        "margin_pct_used": 38.4,
-        "score": 4,
-        "target_pev_mid": 0.95,
-        "tier": "A+",
-        "note": "用中报个险渠道披露值38.4%替代全公司proxy：S4→0.95；但这是渠道口径，不能与其它公司全公司margin等量齐观。"
-      },
-      {
-        "key": "china_life_use_broker_total_margin",
-        "code": "601628.SH",
-        "growth_pct_used": 33.7,
-        "margin_pct_used": 20.96,
-        "score": 3,
-        "target_pev_mid": 0.85,
-        "tier": "A",
-        "note": "用中泰证券全公司NBVM估计20.96%替代21.20%：仍中档，S3→0.85。"
-      },
-      {
-        "key": "picc_use_life_only",
-        "code": "601319.SH",
-        "growth_pct_used": 5.2,
-        "margin_pct_used": 17.35,
-        "score": 0,
-        "target_pev_mid": 0.55,
-        "tier": "D",
-        "note": "仅人保寿险：披露可比口径NBV+5.2%；NBV/长险首年保费17.35%为派生proxy，非披露NBVM：S0→0.55（仅人身险备忘）。"
-      },
-      {
-        "key": "picc_use_life_only_growth_combined_margin",
-        "code": "601319.SH",
-        "growth_pct_used": 5.2,
-        "margin_pct_used": 19.62,
-        "score": 1,
-        "target_pev_mid": 0.65,
-        "tier": "C",
-        "note": "寿险+健康合计margin proxy 19.62%，但仅用寿险披露NBV增速5.2%：仍S1→0.65。"
-      },
-      {
         "key": "pingan_use_reported_derived_growth",
         "code": "601318.SH",
         "growth_pct_used": 11.25,
@@ -608,16 +416,6 @@
         "target_pev_mid": 0.85,
         "tier": "A",
         "note": "用248.47/223.35-1=11.25%替代披露+11.2%：仍中档。"
-      },
-      {
-        "key": "china_life_use_derived_nbvm_21_2",
-        "code": "601628.SH",
-        "growth_pct_used": 33.7,
-        "margin_pct_used": 21.2,
-        "score": 3,
-        "target_pev_mid": 0.85,
-        "tier": "A",
-        "note": "主表口径：用全公司派生NBVM 21.20%：S3→0.85。"
       }
     ],
     "latest_q3": [
@@ -653,21 +451,6 @@
         "note": "Q3只披露累计NBV及同比，未披露Q3 NBVM。若沿用H1 margin 17.5%：增长低0+利润率低0=S0→0.55（较主表0.65低0.10）。"
       },
       {
-        "code": "601628.SH",
-        "name": "中国人寿",
-        "nbv_yi": null,
-        "nbv_yoy_pct": 13.1,
-        "nbvm_pct": null,
-        "source_ids": [
-          "Q4"
-        ],
-        "if_scored_using_h1_margin_as_placeholder": {
-          "score": 2,
-          "target_pev_mid": 0.75
-        },
-        "note": "Q3只披露NBV同比+13.1%，无绝对值/无NBVM。若沿用H1派生margin 21.20%：增长中档1+利润率中档1=S2→0.75（较主表0.85低0.10）。"
-      },
-      {
         "code": "601336.SH",
         "name": "新华保险",
         "nbv_yi": 88.73,
@@ -678,18 +461,6 @@
         ],
         "if_scored": null,
         "note": "Q3累计NBV88.73亿元，仅称“同比正增长”，无具体百分数/无NBVM；不足以按规则打分。"
-      },
-      {
-        "code": "601319.SH",
-        "name": "中国人保",
-        "nbv_yi": null,
-        "nbv_yoy_pct": null,
-        "nbvm_pct": null,
-        "source_ids": [
-          "Q5"
-        ],
-        "if_scored": null,
-        "note": "三季报文本层未检索到NBV，模型pdf_nbv=null；不评分。"
       }
     ],
     "time_value": {
@@ -711,13 +482,6 @@
             "implied_pev_on_rolled_ev_at_price": 0.6042,
             "upside_to_rolled_mid_pct": 40.68
           },
-          "国寿": {
-            "roll_factor": 1.038026,
-            "rolled_ev_per_share": 59.281402,
-            "rolled_target_price_mid": 50.39,
-            "implied_pev_on_rolled_ev_at_price": 0.5789,
-            "upside_to_rolled_mid_pct": 46.82
-          },
           "新华": {
             "roll_factor": 1.038026,
             "rolled_ev_per_share": 103.264956,
@@ -731,13 +495,6 @@
             "rolled_target_price_mid": 44.67,
             "implied_pev_on_rolled_ev_at_price": 0.4496,
             "upside_to_rolled_mid_pct": 44.57
-          },
-          "人保": {
-            "roll_factor": 1.038026,
-            "rolled_ev_per_share": 4.429871,
-            "rolled_target_price_mid": 2.88,
-            "implied_pev_on_rolled_ev_at_price": 1.6298,
-            "upside_to_rolled_mid_pct": -60.12
           }
         },
         "0.1": {
@@ -747,13 +504,6 @@
             "rolled_target_price_mid": 77.07,
             "implied_pev_on_rolled_ev_at_price": 0.5988,
             "upside_to_rolled_mid_pct": 41.94
-          },
-          "国寿": {
-            "roll_factor": 1.047304,
-            "rolled_ev_per_share": 59.811246,
-            "rolled_target_price_mid": 50.84,
-            "implied_pev_on_rolled_ev_at_price": 0.5738,
-            "upside_to_rolled_mid_pct": 48.13
           },
           "新华": {
             "roll_factor": 1.047304,
@@ -768,13 +518,6 @@
             "rolled_target_price_mid": 45.07,
             "implied_pev_on_rolled_ev_at_price": 0.4456,
             "upside_to_rolled_mid_pct": 45.86
-          },
-          "人保": {
-            "roll_factor": 1.047304,
-            "rolled_ev_per_share": 4.469465,
-            "rolled_target_price_mid": 2.91,
-            "implied_pev_on_rolled_ev_at_price": 1.6154,
-            "upside_to_rolled_mid_pct": -59.76
           }
         },
         "0.12": {
@@ -784,13 +527,6 @@
             "rolled_target_price_mid": 77.75,
             "implied_pev_on_rolled_ev_at_price": 0.5936,
             "upside_to_rolled_mid_pct": 43.19
-          },
-          "国寿": {
-            "roll_factor": 1.056495,
-            "rolled_ev_per_share": 60.336152,
-            "rolled_target_price_mid": 51.29,
-            "implied_pev_on_rolled_ev_at_price": 0.5688,
-            "upside_to_rolled_mid_pct": 49.43
           },
           "新华": {
             "roll_factor": 1.056495,
@@ -805,13 +541,6 @@
             "rolled_target_price_mid": 45.47,
             "implied_pev_on_rolled_ev_at_price": 0.4417,
             "upside_to_rolled_mid_pct": 47.14
-          },
-          "人保": {
-            "roll_factor": 1.056495,
-            "rolled_ev_per_share": 4.508689,
-            "rolled_target_price_mid": 2.93,
-            "implied_pev_on_rolled_ev_at_price": 1.6014,
-            "upside_to_rolled_mid_pct": -59.41
           }
         }
       }
@@ -836,25 +565,6 @@
         "用来计算新业务价值的首年保费 101,825 85,574 19.0；新业务价值 24,847 22,335 11.2（第74页）",
         "按首年保费 24.4 26.1；按标准保费 29.0 30.5（第74页）",
         "本公司内含价值由2025年12月31日的15,042.88亿元变化至2026年6月30日的15,678.00亿元；期末每股内含价值（人民币元）86.58（第75–76页）"
-      ]
-    },
-    {
-      "id": "S2",
-      "type": "company_report",
-      "title": "中国人寿保险股份有限公司2026年半年度报告",
-      "date": "2026-08-28",
-      "url": "https://static.cninfo.com.cn/finalpage/2026-08-28/1225516873.PDF",
-      "pages": [
-        9,
-        10,
-        25
-      ],
-      "evidence": "PDF文本层可检索；全公司NBVM未披露，仅个险渠道值。",
-      "quotes": [
-        "半年新业务价值达381.67亿元，在上年同期基础上快速增长33.7%，继续领跑行业（第9页）",
-        "上半年新业务价值 38,167 28,546；新单保费 180,039 161,255；内含价值 1,614,207 1,467,876（第10页，百万元）",
-        "个险渠道上半年新业务价值率情况：按首年保费 38.4% 32.4%；按首年年化保费 39.1% 32.7%（第25页）",
-        "注：首年保费是指用于计算新业务价值口径的规模保费（第25页）"
       ]
     },
     {
@@ -894,67 +604,6 @@
         "新业务价值达107.58亿元，同比增长12.7%；新业务价值率17.5%，同比提升2.5个百分点。（第23页）",
         "新业务首年年化保费 61,384 63,448；扣除要求资本成本后的上半年新业务价值 10,758 9,544（第44页）",
         "集团内含价值636,938；寿险业务内含价值484,738；于2026年6月30日每股内含价值66.21元（第42、45页）"
-      ]
-    },
-    {
-      "id": "S5",
-      "type": "company_report_image_transcribed",
-      "title": "中国人民保险集团股份有限公司2026年半年度报告",
-      "date": "2026-08-29",
-      "url": "https://static.cninfo.com.cn/finalpage/2026-08-29/1225531317.PDF",
-      "pages": [
-        12,
-        15,
-        21,
-        22,
-        23,
-        27,
-        45,
-        50
-      ],
-      "evidence": "PDF文本层主要为拉丁字母和文字，阿拉伯数字为图形轮廓；本表数字经页面渲染目视转录，无法由PDF文本层自动提取。",
-      "quotes": [
-        "实现半年新业务价值51.77亿元，可比口径下同比增长5.2%，新业务价值率可比口径同比提升2.2个百分点。（第15、21页；图像目视）",
-        "人保寿险：截至2026年6月30日EV 147,937百万元、2025-12-31 124,149；2026H1 NBV 5,177、2025H1 4,921（第45页；图像目视）",
-        "人保健康：EV 40,793 / 35,369；半年NBV 3,857 / 3,807（第50页，百万元；图像目视）",
-        "长险首年新单：人保寿险29,831百万元（10,755+19,007+69）；人保健康16,223百万元（3,895+12,300+28）（第22–23、27页；图像目视）"
-      ]
-    },
-    {
-      "id": "S6",
-      "type": "broker_report_html",
-      "title": "太平洋证券：中国人保2026年中报及三季报点评：财险综合成本率同比改善，人身险价值率提升",
-      "date": "2026-11-09",
-      "url": "https://data.eastmoney.com/report/info/AP202611091831547230.html",
-      "authors": "夏芈卬、何振涛",
-      "evidence": "交叉验证人保寿险+健康合计NBV90.34亿元、同比+3.5%。",
-      "quotes": [
-        "上半年人保寿险与人保健康合计新业务价值90.34亿元、同比+3.5%（太平洋证券2026-11-09点评摘要）",
-        "上半年人保寿险期交保费占比83.5%、同比+4.0pct……支撑新业务价值率可比口径同比+2.2pct，带动新业务价值同比+5.2%……人保健康……新业务价值同比+1.3%"
-      ]
-    },
-    {
-      "id": "S7",
-      "type": "broker_report_search_result",
-      "title": "华西证券：中国人保(601319)2026年中报点评：财险和寿险均表现稳健 投资业绩亮眼",
-      "date": "2026-09-01",
-      "url": "http://stock.finance.sina.com.cn/stock/go.php/vReport_Show/kind/search/rptid/841599279634/index.phtml",
-      "authors": "罗惠洲",
-      "evidence": "交叉验证合计EV 1,887.3亿元、合计NBV 90.34亿元、同比+3.5%及分部的增长；未给绝对NBVM。",
-      "quotes": [
-        "上半年人保寿险和人保健康合计实现内含价值（EV）1,887.3亿元，较去年末+18.3%，合计实现新业务价值（NBV）90.34亿元，同比+3.5%；其中人保寿险NBV为51.77亿元，可比口径同比+5.2%，人保健康NBV为38.57亿元，可比口径同比+1.3%"
-      ]
-    },
-    {
-      "id": "S8",
-      "type": "broker_report_search_snippet",
-      "title": "中泰证券：中国人寿(601628)1H26业绩点评：承保投资双轮驱动 现金分红彰显诚意",
-      "date": "2026-08-29",
-      "url": "http://stockfinance.sina.cn/stock/go.php/paper/reportid/841326720386/index.phtml?vt=4",
-      "authors": "葛玉翔、蒋峤",
-      "evidence": "仅据web_search摘要；用于旁证全公司NBVM约20.96%，不直接决定档位。",
-      "quotes": [
-        "公司实现新单保费同比增长11.6%，NBVMargin 提升至20.96%（1H25：17.41%）；个险仍是核心主力渠道。（新浪研报搜索摘要，正文未完整抓取，仅作旁证）"
       ]
     },
     {
@@ -1000,33 +649,6 @@
       ]
     },
     {
-      "id": "Q4",
-      "type": "company_report",
-      "title": "中国人寿保险股份有限公司2026年第三季度报告",
-      "date": "2026-10-31",
-      "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225647524.PDF",
-      "pages": [
-        1,
-        2
-      ],
-      "evidence": "仅作最新口径风险提示。",
-      "quotes": [
-        "新业务价值领跑行业，实现较快增长，在上年同期基础上提升13.1%（国寿2026三季报第1、2页）"
-      ]
-    },
-    {
-      "id": "Q5",
-      "type": "company_report",
-      "title": "中国人保2026年第三季度报告",
-      "date": "2026-10-31",
-      "url": "https://static.cninfo.com.cn/finalpage/2026-10-31/1225648849.PDF",
-      "pages": [],
-      "evidence": "文本层未检索到NBV数值；人保Q3不纳入评分。",
-      "quotes": [
-        "未在2026三季报文本层检索到集团/寿险NBV数值；模型pdf_nbv为null"
-      ]
-    },
-    {
       "id": "B03",
       "type": "broker_report_secondary",
       "title": "方正证券：中国平安：OPAT稳健增长 NBV和利润增速承压",
@@ -1047,7 +669,6 @@
   ],
   "notes": [
     "目标倍数为透明评分规则，不是统计置信区间或券商目标价。",
-    "国寿全公司NBVM为派生代理；人保NBVM为派生且仅人身险EV备忘，不进入集团P/EV主值。",
     "2026Q3横向数据不全；主表统一采用2026H1，Q3减速作为压力提示。",
     "EV停留在2026-06-30，不含至2026-12-24的时间价值。"
   ]

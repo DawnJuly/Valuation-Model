@@ -49,23 +49,37 @@ def primary_missing(meta):
     return meta.get('value') is None and meta.get('missing') is True and not meta.get('error')
 
 
-def screen(s):
+CAP_LIMITS = {'银行': 2000, '保险': 1000, '证券': 1000}
+
+
+def screen(s, *, complete=False):
+    from dividend_quality import YIELD_FLOOR
     failed = []
     missing = []
-    rules = [('div_yield',.025,'股息率低于2.5%','股息率'), ('market',500,'总市值低于500亿元','总市值'),
-             ('ocf_per_share',0,'TTM每股经营现金流为负','现金流')]
+    limit = CAP_LIMITS.get(s['sector'], 500)
+    strict = s['sector'] in CAP_LIMITS
+    rules = [('div_yield', YIELD_FLOOR, '年度股息率低于3%', '年度股息率'),
+             ('market', limit, f"总市值{'未超过' if strict else '低于'}{limit}亿元", '总市值')]
     if s['sector'] not in FINANCIAL:
+        rules.append(('ocf_per_share',0,'TTM每股经营现金流为负','现金流'))
         rules.append(('gross',.25,'TTM毛利率低于25%','毛利率'))
     for field, cutoff, reason, label in rules:
         if not finite(s.get(field)):
             missing.append(label + '缺失')
-        elif s[field] < cutoff:
+        elif s[field] < cutoff or (field == 'market' and strict and s[field] == cutoff):
             failed.append(reason)
+    if s['sector'] in FINANCIAL and (complete or 'financial_pass' in s):
+        if s.get('financial_pass') is None:
+            missing.append('金融风险指标待核')
+        elif s['financial_pass'] is not True:
+            failed.append('金融风险缓冲不足')
+    if s.get('income_review'):
+        failed.append('滚动及三年平均扣非均不足以覆盖年度派现')
     return failed, missing
 
 
 def reasons(s, selection):
-    failed, missing = screen(s)
+    failed, missing = screen(s,complete=True)
     if s.get('publication_hold'):
         failed.append(s['publication_hold'])
     if s.get('price_status') == '估值缺失' or s.get('val_partial'):

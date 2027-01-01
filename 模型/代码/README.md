@@ -12,11 +12,11 @@
 | 文件 | 行业 | 职责 |
 | --- | --- | --- |
 | [financials.py](financials.py) | 银行、保险 | 银行资本／不良／拨备缓冲与 ROE 复核；险企 NBV 分层 P/EV、偿付率缓冲和 RI 交叉口径 |
-| [infrastructure.py](infrastructure.py) | 电力、通信、航运 | 电力与通信的现金流模型；航运正常化 EV/EBITDA |
+| [infrastructure.py](infrastructure.py) | 电力、通信、高速公路 | 电力与通信的现金流模型，收费公路按期限折现分路段现金流 |
 | [materials.py](materials.py) | 化工、煤炭、油气与石化 | 资源与周期品的正常化利润、分部权益与专用预测输入 |
-| [manufacturing.py](manufacturing.py) | 计算机设备、汽车及零部件、电气设备、家电 | 收入与现金利润率、中周期净利率及股东现金流等 |
+| [manufacturing.py](manufacturing.py) | 计算机设备、汽车及零部件、家电 | 收入与现金利润率、中周期净利率及股东现金流 |
 | [consumer.py](consumer.py) | 食品饮料 | 现金利润与超额流动资产等 |
-| [specialized.py](specialized.py) | 有色金属、证券、港口 | 有色分部估值；证券 PB-ROE；上港集团核心经营 PE＋股权投资 NAV、青岛港 FCFF 加回投资 |
+| [specialized.py](specialized.py) | 有色金属、证券、港口 | 分品种盈利、证券剩余收益、港口经营 PE 与投资 NAV |
 
 行业类都由 `shared/registry.py` 注册；扩展行业时在对应行业文件中继承 `shared/base.py` 的 `IndustryModel` 并加入注册表，公用模块不必加分支。
 
@@ -27,7 +27,7 @@
 1. **输入与数据**：`screen_latest.py` 更新筛选指标和行情核验；`cross_listing.py` 更新 A/H 同日比较；`assemble_model.py` 从财报缓存、公告、研究参数组装快照；`history.py`、`refresh_prices.py` 负责财报历史、行情与评分；`update_daily_market.py` 在 `采集/代码` 中负责每日收盘行情与官方分位延伸。
 2. **估值**：`registry.py` 选择行业类，`industry_valuation.py` 生成行业方法与三情景；`forecast.py`、`valuation_engines.py`、`relative_valuation.py` 是共用预测与估值引擎。
 3. **诊断**：`diagnostics.py` 计算反向 DCF、银行 DDM、保险 NBV 交叉。这些结果写入快照和「企业估值」的“估值方法与说明”，不再单独占工作表，也不回写主估值。
-4. **发布**：`generate_reports.py` 生成研究 Markdown；`build_workbook.py` 生成七表 Excel；`rebuild.py` 是统一入口，读取 `模型/数据/model.json`，重算行情驱动的因子、风险扣分与三情景，生成报告、工作簿并校验一致性。评分链路共 14 个因子，其中 `dividend_quality.py` 用近五个完整年度的逐年、平均与累计支付率、连续分红和五年累计现金回报计算红利质量；未达标按最严一档在总分扣 8 分、仍可入选，待核不入选。年度分红历史由 `采集/代码/collect_dividend_history.py` 单独采集，不随每日行情脚本自动重算。
+4. **发布**：`generate_reports.py` 生成研究 Markdown；`build_workbook.py` 生成七表 Excel；`rebuild.py` 是统一入口，读取 `模型/数据/model.json`，重算行情驱动的因子、风险扣分与三情景，生成报告、工作簿并校验一致性。评分链路共 14 个因子，其中 `dividend_quality.py` 用近五个完整年度的相邻年度支付率变化计算稳定性，另核对逐年、平均与累计支付率和连续分红；未达标按最严一档在总分扣 8 分、仍可入选，待核不入选。年度分红历史由 `采集/代码/collect_dividend_history.py` 单独采集，不随每日行情脚本自动重算。
 
 ## 日常重建
 
@@ -58,4 +58,4 @@ Excel 用 `openpyxl` 直接写静态结果，不需要 Node.js；Python 依赖�
 
 ## 估值方法与输入核对
 
-公司代码用于关联证券、报表和权益凭证。估值方法由行业、业务特征及相对估值参数决定。审计统一检查相对估值方法，分部模型只有在 FCFF 中性股权价值非正、替代方法三个情景均为正时才采用 EV/EBITDA。该分部规则在 49 家样本中没有触发。联营矿山的持有方与公告期须匹配，收益与资产不能重复加回。
+公司代码用于关联证券、报表和权益凭证。估值方法由行业、业务特征及相对估值参数决定。审计统一检查相对估值方法，分部模型只有在 FCFF 中性股权价值非正、替代方法三个情景均为正时才采用 EV/EBITDA。联营矿山的持有方与公告期须匹配，收益与资产不能重复加回。

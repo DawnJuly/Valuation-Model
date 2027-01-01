@@ -313,23 +313,23 @@ with sync_playwright() as pw:
     page.locator('th[data-column=central_gap] button').click()
     expect(rows.first.locator('.name')).to_have_text(max((s for s in STOCKS.values() if s.get('central_gap') is not None and not s.get('publication_hold')),key=lambda s:s['central_gap'])['name'])
     search=page.get_by_label('搜索企业')
-    search.fill('601298')
+    search.fill('600377')
     expect(rows).to_have_count(1)
-    expect(page.locator('.company h2')).to_have_text('青岛港')
-    qingdao=STOCKS['601298.SH']
-    expect(page.locator('.detail')).to_contain_text(f"{qingdao['div_yield']:.2%}")
+    expect(page.locator('.company h2')).to_have_text('宁沪高速')
+    expressway=STOCKS['600377.SH']
+    expect(page.locator('.detail')).to_contain_text(f"{expressway['div_yield']:.2%}")
     expect(page.locator('.sample-window')).to_contain_text('PE 来源')
     expect(page.locator('.sample-window')).to_contain_text('PB 来源')
     for metric in ('pe','pb'):
-        if qingdao.get(metric+'_pos') is not None:
+        if expressway.get(metric+'_pos') is not None:
             for suffix in ('_start','_end','_n'):
-                expect(page.locator('.sample-window')).to_contain_text(str(qingdao[metric+suffix]))
+                expect(page.locator('.sample-window')).to_contain_text(str(expressway[metric+suffix]))
     expect(page.locator('.quote-check')).to_have_count(0)
     page.get_by_label('加入自选').click()
     page.reload(wait_until='networkidle')
     page.locator('.scopes button').nth(1).click()
     expect(rows).to_have_count(1)
-    expect(page.locator('.company h2')).to_have_text('青岛港')
+    expect(page.locator('.company h2')).to_have_text('宁沪高速')
     page.locator('.scopes button').last.click()
     search.fill('000651')
     gree = STOCKS['000651.SZ']
@@ -410,7 +410,7 @@ with sync_playwright() as pw:
     expect(dialog.locator('thead th')).to_have_count(3)
     expect(dialog).not_to_contain_text(re.compile('每股股息|每股净资产|每股经营现金流|中值空间|红利质量|财报期|披露日'))
     expect(dialog.locator('tbody th').filter(has_text='中性价空间')).to_have_count(1)
-    compare_stocks=sorted((qingdao, STOCKS['601318.SH']),key=lambda s:s['full_rank'])
+    compare_stocks=sorted((expressway, STOCKS['601318.SH']),key=lambda s:s['full_rank'])
     for i,stock in enumerate(compare_stocks):
         expect(dialog.locator('thead th').nth(i+1)).to_contain_text(stock['name'])
         expect(dialog.get_by_role('row',name='中性价 ',exact=False).first.locator('td').nth(i)).to_have_text(f"{stock['val_central_final']:,.2f}")

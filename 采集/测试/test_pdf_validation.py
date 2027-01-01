@@ -116,7 +116,7 @@ class CompanyIdentityTests(unittest.TestCase):
             ("中国海油", "中國海洋石油有限公司 二零二四年年度報告", 2024, "年报", "600938"),
             ("中国海油", "CNOOC Limited Annual Report 2024", 2024, "年报", "600938"),
             ("邮储银行", "中国邮政储蓄银行股份有限公司2023年年度报告", 2023, "年报", "601658"),
-            ("中国人保", "中国人民保险集团股份有限公司2024年年度报告", 2024, "年报", "601319"),
+            ("宁沪高速", "江苏宁沪高速公路股份有限公司2024年年度报告", 2024, "年报", "600377"),
             ("东鹏饮料", "东鹏饮料（集团）股份有限公司 2024 年年度报告", 2024, "年报", "605499"),
             ("东鹏饮料", "东鹏饮料(集团)股份有限公司2024年半年度报告", 2024, "中报", "605499"),
             ("海尔智家", "青岛海尔股份有限公司2016年年度报告", 2016, "年报", "600690"),
@@ -176,7 +176,7 @@ class CompanyIdentityTests(unittest.TestCase):
             "中国海洋石油有限公司 2024年年度报告\n"
             "审计机构：安永华明会计师事务所（特殊普通合伙）\n"
             "子公司：中海石油（中国）有限公司\n"
-            "保荐机构：中信证券股份有限公司"
+            "保荐机构：华泰证券股份有限公司"
         )
         result = assess(text)
         self.assertEqual(pv.STATUS_VERIFIED, result.status, result.reason)
@@ -249,11 +249,8 @@ class MetadataTitleFallbackTests(unittest.TestCase):
     按栏错位"；不需要 PyMuPDF，也不依赖真实归档数据。
     """
 
-    CITIC_TITLE_HEX = (
-        "<4D6963726F736F667420576F7264202D203630303033305F32303137303832365F325F"
-        "D6D0D0C5D6A4C8AF32303137C4EAB0EBC4EAB6C8B1A8B8E6C8ABCEC4>"
-    )
-    CITIC_TITLE = "Microsoft Word - 600030_20170826_2_中信证券2017年半年度报告全文"
+    BROKER_TITLE = "Microsoft Word - 601688_20170826_2_华泰证券2017年半年度报告全文"
+    BROKER_TITLE_HEX = '<' + BROKER_TITLE.encode('gb18030').hex().upper() + '>'
 
     def make_blank_pdf(self, root: Path, title: str | None, name: str = "meta.pdf") -> Path:
         from pypdf import PdfWriter
@@ -269,15 +266,15 @@ class MetadataTitleFallbackTests(unittest.TestCase):
         return path
 
     def test_decode_pdf_title_hex_utf16be_and_plain(self):
-        self.assertEqual(self.CITIC_TITLE, pv.decode_pdf_title(self.CITIC_TITLE_HEX))
+        self.assertEqual(self.BROKER_TITLE, pv.decode_pdf_title(self.BROKER_TITLE_HEX))
         self.assertEqual("中国海油2024年年度报告", pv.decode_pdf_title("中国海油2024年年度报告"))
         self.assertEqual("中国海油2024年年度报告", pv.decode_pdf_title("中国海油2024年年度报告".encode("utf-16")))
         self.assertEqual("", pv.decode_pdf_title(None))
         self.assertEqual("", pv.decode_pdf_title(""))
 
     def test_garbled_body_promoted_by_metadata_title(self):
-        garble = "中信证券\n本半年度报告\n本公司2017年\n第一节 释义"
-        body = assess(garble, company="中信证券", year=2017, kind="中报", code="600030")
+        garble = "华泰证券\n本半年度报告\n本公司2017年\n第一节 释义"
+        body = assess(garble, company="华泰证券", year=2017, kind="中报", code="601688")
         self.assertEqual(pv.STATUS_UNVERIFIED, body.status, body.reason)
         self.assertEqual(pv.COMPANY_MATCH, body.company_status)
         self.assertEqual(pv.PERIOD_UNKNOWN, body.period_status)
@@ -286,9 +283,9 @@ class MetadataTitleFallbackTests(unittest.TestCase):
             path = self.make_blank_pdf(Path(tmp), None)
             result = pv.validate_pdf(
                 path,
-                company="中信证券", year=2017, kind="中报", code="600030",
+                company="华泰证券", year=2017, kind="中报", code="601688",
                 text_extractor=lambda p, n: [garble] * min(n, 2),
-                title_extractor=lambda p: self.CITIC_TITLE,
+                title_extractor=lambda p: self.BROKER_TITLE,
             )
             self.assertEqual(pv.STATUS_VERIFIED, result.status, result.reason)
             self.assertIn("元数据标题", result.reason)

@@ -230,6 +230,11 @@ def run(stage, percent, label, script, *args, emit=None):
     env = {k:v for k,v in os.environ.items() if k not in ('HK_CAND','HK_TMP','HK_LOG','HK_FAIL','PYTHONOPTIMIZE')}
     tmp = stage / '.tmp'
     tmp.mkdir(exist_ok=True)
+    env.pop("VALUATION_RESUME",None)
+    if script.endswith("batch_finance.py") and os.getenv("VALUATION_FORCE") != "1":
+        resume = CACHE/"report-resume"
+        resume.mkdir(parents=True,exist_ok=True)
+        env["VALUATION_RESUME"] = str(resume)
     env.update(TMP=str(tmp), TEMP=str(tmp), TMPDIR=str(tmp))
     with subprocess.Popen(cmd, cwd=stage, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                           start_new_session=os.name != 'nt', text=True, encoding='utf8', errors='replace') as process:
@@ -331,6 +336,8 @@ def update_market(stage, day):
     priced = 'priced.json'
     run(stage, 52, '逐家选择已披露报告并重算三表', SHARED+'assemble_model.py',
         '--snapshot', MODEL, '--source', source, '--output', priced)
+    from broker_risk import collect
+    collect(stage, read(stage/priced)['stocks'], archive=ROOT)
     run(stage, 57, '按已披露年报或中报切换比较期', CODE+'collect_leaders.py','--snapshot',priced)
     run(stage, 61, '核对 A/H 同日行情和汇率', SHARED+'cross_listing.py', '--fetch', '--snapshot', priced)
     run(stage, 74, '重算行业估值', SHARED+'industry_valuation.py', '--snapshot', priced, '--output', MODEL)
@@ -391,7 +398,7 @@ def update_reports(stage):
 
     def hong_kong():
         run(stage, 8, f'检索港交所公告 · {len(h_codes)} 家', HK+'fetch_titles.py', '--incremental', emit=hk_step)
-        run(stage, 21, '筛选定期报告与业绩公告', HK+'hk_select.py', emit=hk_step)
+        run(stage, 21, '筛选定期报告与业绩公告', HK+'hk_select.py', '--asof', read(stage/MODEL)['asof'], emit=hk_step)
         run(stage, 26, '核对港股原件并补齐缺件', HK+'hk_download.py', '--reuse-verified', emit=hk_step)
         run(stage, 39, '生成港股清单与可得性矩阵', HK+'build_manifest.py', emit=hk_step)
         hk_step(43,'港股公告与原件核对完成')
@@ -399,7 +406,7 @@ def update_reports(stage):
     with ThreadPoolExecutor(max_workers=1) as pool:
         hk_job = pool.submit(hong_kong)
         run(stage, 43, f'核对 A 股公告 · {len(a_codes)} 家', CODE+'batch_finance.py',
-            '--incremental', emit=a_step)
+            '--incremental', '--asof', read(stage/MODEL)['asof'], emit=a_step)
         a_step(90,'A 股三表与工作簿核对完成')
         hk_job.result()
     h = records(stage / DATA / '港股采集清单.csv')
@@ -423,6 +430,8 @@ def update_reports(stage):
         if before_finance != financial_digest(stage) or available(a) != available(old_a):
             run(stage,92,'按报告期结转年度分红',CODE+'collect_dividend_history.py')
             run(stage,93,'匹配已披露的三表',SHARED+'assemble_model.py','--output','priced.json')
+            from broker_risk import collect
+            collect(stage, read(stage/'priced.json')['stocks'])
             run(stage,93,'核对同行同周期扣非利润',CODE+'collect_leaders.py','--snapshot','priced.json')
             run(stage,94,'校验财报与估值',SHARED+'industry_valuation.py','--snapshot','priced.json','--output',MODEL)
             run(stage,95,'发布同日模型',SHARED+'rebuild.py','--write-snapshot')
@@ -431,11 +440,12 @@ def update_reports(stage):
 
 OBSERVATIONS = MODEL.with_name('研究观测.jsonl')
 FACTS = ('price','shares','period','notice','cfo','capex','parent','rev','gross',
-         'div_yield','dps','payout_avg','payout_cum','dividend_streak','pe','pb',
+         'div_yield','div_year','div_cash','div_count','div_yield_3y','dps','payout_avg','payout_cum','dividend_streak','pe','pb',
          'pe_pos','pb_pos','pe_fallback','roe','capital','npl','provision','f2_solvency',
          'governance_note','ah_spread','leader_rank','publication_hold','val_central_final',
          'adj','q_yoy','ytd_cagr2','roe5','fcf','payout_flag','annual_payout','risk_inputs',
          'capital_events','governance_notices','moat_scores','cycle_input','val_stress','val_recovery',
+         'broker_ratios','core_solvency','financial_pass','income_flags','income_review',
          'eligible','eligibility_reasons','score','rank','full_rank','selected')
 
 
@@ -463,13 +473,14 @@ def record_observation(stage, before, result):
     sectors={s['code']:s['sector'] for s in result['stocks']}
     transitions=[]
     for code,row in current.items():
-        if row['selected']==prior[code]['selected']:
+        if row['selected']==prior.get(code,{}).get('selected', False):
             continue
         # 行业末席可能由另一家公司的数据变化触发，记录同行的输入差异。
         changed={}
         for peer,values in current.items():
             if sectors[peer]==sectors[code]:
-                diff={k:[prior[peer][k],v] for k,v in values.items() if prior[peer][k]!=v}
+                past = prior.get(peer, {})
+                diff={k:[past.get(k),v] for k,v in values.items() if past.get(k)!=v}
                 if diff:
                     changed[peer]=diff
         transitions.append(dict(code=code,selected=row['selected'],sector=sectors[code],changes=changed))
@@ -486,7 +497,7 @@ def record_observation(stage, before, result):
 
 def outputs(stage, kind):
     if kind == 'market' or (stage / BOOK).is_file():
-        for name in ('独立行情核对.json','同行业核验.json','筛选指标.json','同花顺财务指标.json','治理公告跟踪.json'):
+        for name in ('券商风险指标.json','独立行情核对.json','同行业核验.json','筛选指标.json','同花顺财务指标.json','治理公告跟踪.json'):
             if (stage/MODEL.with_name(name)).exists():
                 yield MODEL.with_name(name)
         yield from (MODEL.with_name(name) for name in ('行情股本与分红.json', '同花顺估值分位.json',
@@ -626,6 +637,9 @@ def main():
             raise RuntimeError('文件被占用，请关闭 Excel 或 PDF 后重试。') from exc
         else:
             shutil.rmtree(backup, ignore_errors=True)
+            if task == 'reports':
+                for saved in (CACHE/'report-resume').glob('*.json.gz'):
+                    saved.unlink(missing_ok=True)
     progress(100, message)
 
 
