@@ -26,6 +26,40 @@ def prove(name, premise, theorem):
 
 
 def specs():
+    fcf,interest,share,operating,cash,target,tv,growth,rate = Reals(
+        'fcf interest share operating cash target terminal growth rate')
+    prove('净借款为零且利息非负时付息后归母现金不增加', And(interest>=0,share>=0,share<=1),
+          (fcf-interest)*share<=fcf*share)
+    prove('亏损现金流不能因归母折算转正', And(fcf<0,interest>=0,share>0),
+          (fcf-interest)*share<0)
+    prove('固定单列现金后经营倍率回代市价', And(operating>0,target>cash),
+          operating*((target-cash)/operating)+cash==target)
+    prove('净调整为正时终值占股权比不超过占经营价值比', And(operating>0,cash>0,tv>=0),
+          tv/(operating+cash)<=tv/operating)
+    width=If(growth<=RealVal('0.01'),growth,RealVal('0.01'))
+    prove('零边界收窄不改变永续增速中心', growth>=0,
+          And(growth-width>=0,(growth-width+growth+width)/2==growth))
+    prove('增长上限保留两点折现利差',rate>RealVal('0.02'),
+          rate-If(growth<=rate-RealVal('0.02'),growth,rate-RealVal('0.02'))>=RealVal('0.02'))
+    book,next_book,earnings,dividend,residual = Reals('book next_book earnings dividend residual')
+    prove('清洁盈余下单期股利加期末账面折现等于期初账面加剩余收益现值',
+          And(book>0,rate>0,next_book==book+earnings-dividend,residual==earnings-rate*book),
+          (dividend+next_book)/(1+rate)==book+residual/(1+rate))
+    debt,market,kd,tax = Reals('debt market kd tax')
+    wacc=(market*rate+debt*kd*(1-tax))/(market+debt)
+    prove('有效权重下加权资本成本在税后借款成本与股权成本之间',
+          And(debt>=0,market>0,kd>=0,tax>=0,tax<=1,rate>=kd*(1-tax)),
+          And(wacc>=kd*(1-tax),wacc<=rate))
+    prove('经营价值扣净负债后终值占股权超过一的充要条件',
+          And(operating>debt,debt>=0,tv>0), (tv/(operating-debt)>1)==(debt>operating-tv))
+    ratio,power,subtotal=Reals('ratio power subtotal')
+    prove('有限增长年金初项等于永续值减首年后的尾项',
+          And(ratio>0,ratio<1),ratio==ratio/(1-ratio)*(1-ratio))
+    prove('有限增长年金扣尾公式由任意期递推至下一期',
+          And(ratio>0,ratio<1,power>0,power<1,subtotal*(1-ratio)==ratio*(1-power)),
+          (subtotal+power*ratio)*(1-ratio)==ratio*(1-power*ratio))
+    prove('资本开支和利息固定时扣股息合计会少计相同金额的可分配现金',
+          And(interest>=0,dividend>0), (fcf-interest)-(fcf-(interest+dividend))==dividend)
     first,second,outside=Reals('first second outside')
     def points(one,two):
         return If(one>=7*two,3,If(one>=5*two,2,If(one>=3*two,1,0)))

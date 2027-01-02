@@ -316,22 +316,33 @@ class ModelProperties(unittest.TestCase):
 
     @given(ratio)
     def test_ri_compounds_retained_book_without_extra_growth(self,payout):
+        from cost_of_capital import scenario_parameters
         bank=dict(STOCKS['600036.SH'],payout_fy=payout)
         params=MODEL['sectors']['银行']
         value=iv.run_cases(bank,MODEL['industry_valuation']['银行'],params,MODEL['asof'])[1]
-        r,g=sum(params[1:3])/2,sum(params[3:5])/2
+        effective=scenario_parameters(bank,params)
+        r=sum(effective[1:3])/2
         book=value0=bank['bps']
         for t in range(1,6):
             roe=((5-t)*bank['val_start']+t*bank['val_normal'])/5
             value0+=book*(roe-r)/(1+r)**t
             book*=1+roe*(1-payout)
-        self.assertAlmostEqual(value,value0+book*(bank['val_normal']-r)/(r-g)/(1+r)**5)
+        for step in range(1,iv.RI_FADE_YEARS+1):
+            roe=bank['val_normal']+(r-bank['val_normal'])*step/iv.RI_FADE_YEARS
+            value0+=book*(roe-r)/(1+r)**(5+step)
+            book*=1+roe*(1-payout)
+        self.assertAlmostEqual(value,max(0,value0))
 
     @given(st.integers(1,65))
     def test_ri_near_singular_endpoint_does_not_publish_partial_range(self, g):
-        params=['PB',(g+1)/100,.85,0,g/100]
+        params=['PB',.06,.085,0,g/100]
+        values=iv.run_cases(dict(STOCKS['600036.SH']),MODEL['industry_valuation']['银行'],
+                            params,MODEL['asof'],market_rates=False)
+        self.assertEqual(len(values),3)
+        self.assertTrue(all(x is not None and math.isfinite(x) and x>=0 for x in values))
+        bad=list(params); bad[3]=-.01
         self.assertEqual(iv.run_cases(dict(STOCKS['600036.SH']),MODEL['industry_valuation']['银行'],
-                                      params,MODEL['asof']),[None]*3)
+                                      bad,MODEL['asof'],market_rates=False),[None]*3)
 
     @given(positive,positive)
     def test_assets_have_zero_floor_and_no_stale_review_hold(self,a,b):

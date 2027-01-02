@@ -2,7 +2,7 @@
 from datetime import date
 from statistics import median
 
-from common import bounded, value_or_zero
+from common import bounded, equity_cash_flow, owner_earnings_detail, value_or_zero
 
 
 class ForecastEnv:
@@ -60,6 +60,52 @@ class ForecastEnv:
     def cash_or_debt(self, key):
         return value_or_zero(self._field(self.debt, self.period, key)) / 1e8
 
+    def equity_cash(self):
+        """保持原表的 CFO、资本开支及 FCF 不变，单列股权折现所用的付息后代理。"""
+        from cost_of_capital import COST_OF_DEBT, DEBT_KEYS
+        estimated = {}
+        def net(day, fcf):
+            expense = self.at(self.pnl, day, 'financial_interest_expenses')
+            financing = self.at(self.cash, day, 'pay_dividends_profits_interest_cash')
+            if expense is None and financing is not None and fcf is not None:
+                debt = sum(self._field(self.debt, day, k) or 0. for k in DEBT_KEYS)
+                if debt > 0:
+                    expense = debt * COST_OF_DEBT
+                    estimated[day] = expense / 1e8
+            return equity_cash_flow(fcf, None if expense is None else expense / 1e8, financing)
+
+        series = [net(f"{row['year']}-12-31", row.get('fcf')) for row in self.stock['annual_finance'][:5]]
+        def center(n, minimum):
+            values = [x for x in series[:n] if x is not None]
+            return median(values) if len(values) >= minimum else None
+
+        return dict(ttm=net(self.period, self.stock.get('fcf')), annual=series,
+                    median3=center(3, 2), median5=center(5, 3), estimated=estimated)
+
+    def cash_share(self):
+        """Parent attribution share, matching audit.cash_quality."""
+        fractions = []
+        for day in self.annual[:3]:
+            income = self._field(self.pnl, day, 'net_profit')
+            parent = self._field(self.pnl, day, 'parent_holder_net_profit')
+            portion = parent / income if income and parent is not None else None
+            if portion is not None and 0 < portion <= 1:
+                fractions.append(portion)
+        if len(fractions) >= 2:
+            share = median(fractions)
+        else:
+            parent = self._field(self.debt, self.period, 'parent_holder_equity_total')
+            total = self._field(self.debt, self.period, 'holder_equity_total')
+            share = parent / total if total and parent is not None else None
+        if share is None or share <= 0:
+            raise ValueError(f'{self.code} 缺少现金归属依据')
+        return min(1.0, share)
+
+    def interest_cash_credit(self):
+        """按超额现金比例归因利息，供所有者收益与现金端同步扣除。"""
+        from common import interest_cash_adjustment
+        return interest_cash_adjustment(self.stock, self.pnl, self.debt, self.cash_share())
+
 
 def _normalized_margin(five, long, current, latest_annual):
     """Continuous normalized EBIT margin for the enterprise FCFF model.
@@ -99,12 +145,42 @@ def _normalized_margin(five, long, current, latest_annual):
     return w_five * five + w_long * long + w_now * now
 
 
+def minority_share(env):
+    """Economic minority interest from the last three annual profit shares.
+
+    A book-equity share is not comparable with an enterprise cash-flow valuation
+    when subsidiaries earn returns far above or below the parent.  The rule uses
+    the median minority share of net profit over the last three annual reports;
+    it applies only when all three observations are valid and the median lies in
+    a non-trivial range.  Otherwise the book minority interest remains in the
+    bridge.  Independent investments stay outside this adjustment because the
+    caller adds their value directly to parent equity.
+    """
+    shares = []
+    window = env.annual[:3]
+    if len(window) < 3:
+        return None
+    for day in window:
+        net = env._field(env.pnl, day, 'net_profit')
+        parent = env._field(env.pnl, day, 'parent_holder_net_profit')
+        if net is None or net <= 0 or parent is None or not 0 <= parent <= net:
+            return None
+        shares.append(1 - parent / net)
+    share = median(shares)
+    if not 0.05 <= share <= 0.50:
+        return None
+    return {'share': share, 'samples': shares, 'basis': '近三年少数股东损益占净利润比例中位'}
+
+
 def enterprise(env, adjust=None, revenue=None):
     """Normalized operating-profit FCFF. adjust may refine margin, note and source."""
     revenue = env.revenue if revenue is None else revenue
     current_loan = sum(env.cash_or_debt(key) for key in ('short_term_loans', 'year_non_current_debt',
                                                           'long_term_loan', 'bonds_payable', 'lease_debt'))
-    surplus = max(0, env.cash_or_debt('cash') - .04 * revenue)
+    restricted = env.stock.get('restricted_cash_deduct_yi')
+    if restricted is None:
+        raise ValueError(f'{env.code} 缺少受限资金扣减依据')
+    surplus = max(0, env.cash_or_debt('cash') - restricted - .04 * revenue)
     equity = env.cash_or_debt('parent_holder_equity_total')
     minority = max(0, env.cash_or_debt('holder_equity_total') - equity) if env.cash_or_debt('holder_equity_total') else max(
         0, env.cash_or_debt('assets_total') - env.cash_or_debt('total_debt') - equity)
@@ -142,50 +218,79 @@ def enterprise(env, adjust=None, revenue=None):
     source = None
     if adjust is not None:
         margin, note, source = adjust(margin, env.ebit_margin, env.revenue)
+    if restricted > 0:
+        note += f'；现金桥先扣受限货币资金{restricted:.2f}亿元'
+    economic = minority_share(env)
+    if economic is not None:
+        note += (f'；少数股东按{economic["basis"]}{economic["share"]:.1%}计价，'
+                 f'账面少数股东权益{minority:.2f}亿元')
     forecast = {'revenue': revenue, 'method': 'enterprise', 'begin': env.ebit_margin, 'anchor': margin,
                 'normal_five': five, 'normal_ten': long, 'normal_current': current,
                 'normal_range': [min(five, long), max(five, long)] if five is not None and long is not None else None,
                 'bridge': current_loan - surplus + minority,
+                'minority_book': minority,
+                'restricted_cash': restricted,
                 'secondary': bounded(revenue * (margin or 0) * .75 / max(1, equity + current_loan - surplus + minority), .065, .28),
                 'tax': .25, 'note': note}
+    if economic is not None:
+        forecast['economic_minority'] = economic
+    resource = (env.data.get('resource_conversion') or {}).get(env.code)
+    if resource and resource.get('proved_reserve_life_years', 999) < 15:
+        cap = min(1.0, float(resource['median_fcf_to_nopat']))
+        forecast['terminal_conversion_cap'] = cap
+        forecast['resource_life'] = {
+            'proved_reserve_life_years': resource['proved_reserve_life_years'],
+            'report_date': resource['reserve_report_date'],
+            'median_fcf_to_nopat': cap,
+            'samples': resource['conversion_series'],
+            'source': resource['source'],
+            'basis': '证实储量寿命不足15年的资源类企业，终值FCF/NOPAT不高于近五年中位，防止永续期再投资率低于维持储量所需',
+        }
+        note += (f"；证实储量寿命{resource['proved_reserve_life_years']:.1f}年，"
+                 f"终值 FCF/NOPAT 上限取近五年中位{cap:.1%}")
     if source:
         forecast['source'] = source
     return forecast
 
 
 def owner_cycle(env, commercial=False, note=None):
-    """Mid-cycle net margin and owner cash flow for autos, aquaculture and refiner."""
-    margin = env.center(2, 5)
-    long = env.center(2, 10)
-    if margin is not None and long is not None:
-        margin = .85 * margin + .15 * long
-    revision = env.revision
-    if commercial and revision and env.track in ('商用车', '汽车零部件'):
-        recent = env.center(2, 3)
-        if recent is not None and margin is not None:
-            margin = .60 * margin + .40 * recent
-    if revision and margin is not None and margin > 0 and env.adj_margin is not None:
-        start = env.cash_margin if env.cash_margin is not None else env.adj_margin * env.data['industry_valuation'][env.sector]['conversion']
-        start = bounded(start, -2 * margin, max(.12, 2 * margin))
-    elif margin is not None and margin > 0 and env.adj_margin is not None:
-        actual_cash = env.cash_margin if env.cash_margin is not None else env.adj_margin
-        start = min(env.adj_margin, actual_cash)
-        start = bounded(start, -2 * margin, 1.35 * margin)
-    else:
-        start = None
-    forecast = {'revenue': env.revenue, 'method': 'owner_cycle', 'begin': start, 'anchor': margin,
-                'observed_cash': env.cash_margin is not None,
-                'note': '近年与十年扣非净利率按当前收入统一量纲；亏损和现金压力在显式期保留'}
-    if revision:
-        forecast.update(direct_cash_path=True, note='实际现金率过渡到中周期净利率乘可分配率；起点现金率不再二次打折')
-    if note:
-        forecast['note'] = note
-    return forecast
+    """Owner-earnings cash flow for cyclicals (autos, aquaculture, refiners).
+
+    Every owner-cycle company uses the same owner-earnings anchor: the
+    attributable blend of deducted profit and operating cash flow after
+    capital expenditure. Start equals anchor, so there is no second
+    conversion discount or peak-margin penalty. Excess cash is added
+    separately by the valuation engine.
+    """
+    env.stock['equity_cash'] = env.equity_cash()
+    share = env.cash_share()
+    detail = owner_earnings_detail(env.stock, share)
+    margin = None
+    if detail and detail.get('owner') and env.revenue and detail['owner'] > 0:
+        margin = detail['owner'] / env.revenue
+    if margin is not None:
+        forecast = {'revenue': env.revenue, 'method': 'owner_cycle',
+                    'begin': margin, 'anchor': margin, 'owner_earnings': True,
+                    'observed_cash': False, 'direct_cash_path': True,
+                    'owner_earnings_components': detail,
+                    'note': '中周期可分配现金＝归母扣非混合与归母经营现金流混合的加权；起点不再二次打折，超额现金单列'}
+        if note:
+            forecast['note'] = note
+        return forecast
+    return {'method': 'unavailable', 'note': '可分配现金缺少正的中周期锚，暂停折现',
+            'owner_earnings_components': detail}
 
 
 def revenue(env):
     """Eight-year revenue and cash-margin model for growth manufacturing."""
-    m = env.center(3, 5)
+    flows = env.stock['equity_cash'] = env.equity_cash()
+    margins = []
+    for row, net in zip(env.stock['annual_finance'], flows['annual']):
+        sales = env._field(env.pnl, f"{row['year']}-12-31", 'operating_income_total')
+        if net is not None and sales and sales > 0:
+            margins.append(net * 1e8 / sales)
+    m = median(margins) if len(margins) >= 3 else None
+    initial = flows['ttm'] / env.revenue if flows['ttm'] is not None else None
     profit = env.center(2, 5)
     current = env.adj_margin
     conversion = env.data['industry_valuation'][env.sector]['conversion']
@@ -198,8 +303,8 @@ def revenue(env):
     baseline = env.ttm(env.pnl, env.asof.replace(year=env.asof.year - 1).isoformat(), 'operating_income_total')
     observed = env.revenue * 1e8 / baseline - 1 if baseline and baseline > 0 else None
     growth_limit = .035 if env.revenue > 2000 else .07
-    forecast = {'revenue': env.revenue, 'method': 'revenue', 'begin': env.cash_margin, 'anchor': normal,
-                'observed_cash': env.cash_margin is not None, 'cash_median': m, 'expected_margin': expected,
+    forecast = {'revenue': env.revenue, 'method': 'revenue', 'begin': initial, 'anchor': normal,
+                'observed_cash': initial is not None, 'cash_median': m, 'expected_margin': expected,
                 'extra': bounded((observed - env.data['industry_valuation'][env.sector]['growth']) * .30, -.035, growth_limit)
                 if observed is not None else 0,
                 'note': '八年收入和现金利润率分别推演；研发及资本开支已压低历史现金流'}
@@ -223,14 +328,3 @@ def cash_bridge(env):
             'cash_balance': env.cash_or_debt('cash'), 'trading_assets': env.cash_or_debt('trade_financial_assets'),
             'bridge': obligations, **env.liquidity,
             'note': '经营现金流折现后加可核对流动资产，扣营运现金储备、融资及少数股东权益。'}
-
-
-def assets(env):
-    """Financial-asset NAV plus a separately valued operating business."""
-    funding = sum(env.cash_or_debt(key) for key in ('short_term_loans', 'year_non_current_debt', 'long_term_loan',
-                                                     'bonds_payable', 'lease_debt', 'deferred_tax_debt', 'minority_equity'))
-    return {'revenue': env.revenue, 'method': 'assets', 'begin': env.cash_or_debt('trade_financial_assets'),
-            'anchor': 265.1334951063, 'bridge': funding - max(0, env.cash_or_debt('cash') - .15 * env.revenue),
-            'partial': True,
-            'source': 'https://static.cninfo.com.cn/finalpage/2026-10-30/1225645012.PDF#page=8',
-            'note': '单列金融资产账面价值压力测试并扣债务税项；主营现金流与投资穿透仍待验证'}

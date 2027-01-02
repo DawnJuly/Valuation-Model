@@ -13,8 +13,7 @@ class Banks(IndustryModel):
         normal = common.mix((start, 65), (stock['roe3'], 35))
         limitation = '普通股净资产；同花顺归母 ROE 为代理，核对优先分派与信用成本'
         recent = [record['roe'] for record in stock['annual_finance'][:3]]
-        if (len(recent) == 3 and all(value is not None for value in recent)
-                and start is not None and recent[0] < recent[1] < recent[2] and start < recent[1]):
+        if common.bank_uses_recent_branch(stock):
             normal = common.mix((start, 85), (recent[0], 15))
             limitation = '近三年年报 ROE 逐年走低且当期滚动 ROE 低于上一年年报，用滚动 ROE 和最近年报加权'
         return start, normal, None, limitation
@@ -64,10 +63,14 @@ class Insurance(IndustryModel):
 
     def after_valuation(self, ctx, lines, items):
         ev = ctx.data.get('insurance_ev', {})
-        lines.extend(['主估值为 P/EV：按2026H1 NBV同比与NBV利润率各给0/1/2分，目标倍数中值＝0.55＋0.10×合计分，三档±0.05倍。平安为A档0.80／0.85／0.90倍，新华、太保为C档0.60／0.65／0.70倍；倍数是透明规则，不是统计置信区间。EV停留于2026-06-30，未加至年末的时间价值；集团/寿险范围与NBVM派生代理限制横比。剩余收益（ROE 锚）仅作交叉，不参与计分。',
+        tiers = common.insurance_tier_summary(items) or '无可用分层'
+        dates = '、'.join(sorted({s.get('ev_valuation_date') or s.get('ev_period') or '' for s in items if s.get('ev_valuation_date') or s.get('ev_period')})) or '估值日'
+        roll = next((s.get('ev_roll_rate') for s in items if s.get('ev_roll_rate') is not None), None)
+        rate_text = f'按{roll * 100:.1f}%年化' if roll is not None else '按统一持有期回报'
+        lines.extend(['主估值为 P/EV：按报告期 NBV 同比与 NBV 利润率各给 0/1/2 分，目标倍数中值＝0.55＋0.10×合计分，三档±0.05倍。本期分层：' + tiers + '；倍数是透明规则，不是统计置信区间。EV为2026年6月30日披露值，' + rate_text + '滚动至' + dates + '并扣除披露日后已除息普通股现金；集团/寿险范围与NBVM派生代理限制横比。剩余收益（ROE 锚）仅作交叉，不参与计分。',
                       '对照使用同范围上市主体内含价值，集团与子公司数据分开核对。'])
-        ctx.table(['公司', '内含价值 亿元', 'P/EV（现价）', 'EV 估值区间 元', '剩余收益交叉 元', '主体', '财报'],
-                  ([ctx.small(s), ctx.n(ev[s['code']]['amount']), ctx.n(s['val_ev_multiple']),
+        ctx.table(['公司', '内含价值（滚动）亿元', 'P/EV（现价）', 'EV 估值区间 元', '剩余收益交叉 元', '主体', '财报'],
+                  ([ctx.small(s), ctx.n(s.get('ev_amount')), ctx.n(s.get('val_ev_multiple')),
                     ctx.interval(s['fair_plo'], s['fair_phi']),
                     ctx.interval(s.get('val_ri_lo'), s.get('val_ri_hi')),
                     ev[s['code']]['scope'], ctx.web(ev[s['code']]['period'], ev[s['code']]['source'])]

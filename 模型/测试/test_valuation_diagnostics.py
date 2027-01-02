@@ -9,7 +9,9 @@ import unittest
 PACKAGE = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PACKAGE / "代码/shared"), str(PACKAGE / "代码")]
 import diagnostics
+import cost_of_capital
 import generate_reports
+import industry_valuation
 from industry_valuation import run_cases
 from valuation_engines import cases_for
 
@@ -21,28 +23,41 @@ BANK = next(s for s in MODEL["stocks"] if s["sector"] == "银行" and s.get("val
 class BankDiagnosticTest(unittest.TestCase):
     def test_local_failure_keeps_valid_values_and_report(self):
         for payout, missing in ((.05, "payout_minus_5pp"), (.95, "payout_plus_5pp")):
-            stock = dict(BANK, payout_fy=payout, val_normal=.03, price=1e6)
+            stock = dict(BANK, payout_fy=payout, val_normal=.06, price=1e6)
             row = diagnostics.bank_ddm(stock, {})
             self.assertIsNone(row["sensitivity"][missing])
-            self.assertIsNone(row["sensitivity"]["roe_minus_1pp"])
-            self.assertIsNone(row["sensitivity"]["g3_0"])
-            self.assertIsNone(row["ddm_high"])
+            # 其余敏感性仍有效：只让被扰动的参数局部无解。
+            self.assertIsNotNone(row["sensitivity"]["roe_minus_1pp"])
+            self.assertIsNotNone(row["sensitivity"]["fade_5"])
+            # 有限期衰减后，修复情景仍能给出有限值，不再依赖终值增长奇点。
+            self.assertGreater(row["ddm_high"], 0)
+            self.assertGreater(row["ddm_central"], 0)
             self.assertIsNone(row["ddm_implied_coe"])
-            self.assertEqual(row["price_zone"], "区间不可用")
-            self.assertGreater(row["sensitivity"]["r9_5"], row["ddm_central"])
-            self.assertGreater(row["ddm_central"], row["sensitivity"]["r11_5"])
+            self.assertEqual(row["price_zone"], "高于修复值")
+            # 折现率越高价值越低；中性价与 r=9.5% 排序取决于 CAPM 要求回报落在 9.5% 哪一侧。
+            self.assertGreater(row["sensitivity"]["r9_5"], row["sensitivity"]["r11_5"])
+            if stock["cost_of_capital"]["cost_of_equity"] < .095:
+                self.assertGreater(row["ddm_central"], row["sensitivity"]["r9_5"])
+            else:
+                self.assertLess(row["ddm_central"], row["sensitivity"]["r9_5"])
+            if stock["cost_of_capital"]["cost_of_equity"] < .115:
+                self.assertGreater(row["ddm_central"], row["sensitivity"]["r11_5"])
+            else:
+                self.assertLess(row["ddm_central"], row["sensitivity"]["r11_5"])
             diag = {"bank_ddm": [row]}
             text = "".join(generate_reports.diagnostic_report_lines({"diagnostics": diag}))
-            self.assertIn("区间不可用1家", text)
+            self.assertIn("高于修复值1家", text)
             self.assertIn("无可用解", diagnostics.company_notes(diag)[stock["code"]])
             json.dumps(row, allow_nan=False)
+        with self.assertRaises(ValueError):
+            diagnostics.bank_ddm(dict(BANK, val_normal=math.nan), {})
 
     def test_invalid_input_is_local_to_one_bank(self):
         data = deepcopy(MODEL)
         stock = next(s for s in data["stocks"] if s["code"] == BANK["code"])
         good = diagnostics.build(data, data["industry_valuation"])["bank_ddm"]
         for key, value in (("payout_fy", None), ("bps", 0), ("roe", math.nan),
-                           ("val_normal", .025), ("val_normal", None), ("shares", None)):
+                           ("val_normal", 2.0), ("val_normal", None), ("shares", None)):
             with self.subTest(key=key):
                 stock[key] = value
                 diag = diagnostics.build(data, data["industry_valuation"])
@@ -64,7 +79,8 @@ class FlatCashTest(unittest.TestCase):
                                  service_growth=[growth]*3, direct_cash_path=True, tax=.25,
                                  secondary=.08, cash_balance=12, trading_assets=4, financial_asset_factor=.5,
                                  reserve_ratio=.1, bridge=2)
-                        s = dict(shares=10, forecast_inputs=f)
+                        s = dict(code='TEST', shares=10, forecast_inputs=f,
+                                 environmental_remaining_yi=0.0)
                         cases = cases_for(s, profile, ["PE", .08, .12, .015, .035])
                         opening = 100 * start * (.75 if method == "enterprise" else 1)
                         adjustment = {"enterprise": -2, "cash_bridge": 2}.get(method, 0)
@@ -84,7 +100,8 @@ class FlatCashTest(unittest.TestCase):
                 continue
             profile = data["industry_valuation"][s["sector"]]
             params = data["sectors"][s["sector"]]
-            rate = sum(params[1:3]) / 2
+            effective = cost_of_capital.scenario_parameters(s, params)
+            rate = sum(effective[1:3]) / 2
             f = s.get("forecast_inputs") or {}
             self.assertFalse(any(f.get("service_growth", [])))
             self.assertEqual(f.get("extra", 0) + f.get("growth_offset", 0), 0)
@@ -95,10 +112,22 @@ class FlatCashTest(unittest.TestCase):
                 self.assertEqual(s['val_term'], 0)
                 delta = sum(r['share']*(r['present'][1]-r['book']) for r in s['road_values']
                             if r['end'] and r['end']>data['asof'])
-                self.assertAlmostEqual(central, max(0,(s['eq']+delta)/s['shares']))
+                book_dividend = (s.get('post_period_book_dividend_ps') or 0) * s['shares']
+                self.assertAlmostEqual(central, max(0,(s['eq']+delta-book_dividend)/s['shares']))
                 continue
-            base = s["bps"] if profile["family"] == "roy" else 1 / s["shares"]
-            self.assertAlmostEqual(central, max(0, base*s["val_start"]/rate), msg=s["name"])
+            if profile["family"] == "roy":
+                bps, start = s.get("book_value_ps") or s["bps"], s["val_start"]
+                expected = bps
+                for t in range(1, industry_valuation.YEARS + 1):
+                    expected += (start - rate) * bps / (1 + rate)**t
+                for step in range(1, industry_valuation.RI_FADE_YEARS + 1):
+                    roe = start + (rate - start) * step / industry_valuation.RI_FADE_YEARS
+                    expected += (roe - rate) * bps / (1 + rate)**(industry_valuation.YEARS + step)
+            else:
+                expected = (1 / s["shares"]) * s["val_start"] / rate
+                expected += s.get("excess_cash_ps") or 0
+                expected += s.get("post_period_capital_ps") or 0
+            self.assertAlmostEqual(central, max(0, expected), msg=s["name"])
         scenarios = dict(generate_reports.scenarios(MODEL))
         self.assertIn("显式期及终值零增长", scenarios)
         self.assertEqual(original, MODEL)

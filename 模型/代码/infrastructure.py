@@ -6,51 +6,13 @@ from base import IndustryModel
 class ElectricPower(IndustryModel):
     sector = '电力'
     family = 'cash'
-    method = '可分配现金流 DCF（扣非/现金代理）'
-
-    def inputs(self, stock, profile, asof, conflict_review=False):
-        earnings = stock['adj']
-        recent = stock.get('adj3annual')
-        fcf = stock.get('fcf')
-        cash_midcycle = common.annual_years(stock, 'fcf')
-        if stock.get('cash_parent_share') is not None:
-            attribution = stock['cash_parent_share']
-            if fcf is not None:
-                fcf *= attribution
-            if cash_midcycle is not None:
-                cash_midcycle *= attribution
-        conversion = profile['conversion']
-        normalized_earnings = common.mix((earnings, 45), (recent, 55))
-        normal = common.mix((cash_midcycle, 70), (
-            normalized_earnings * conversion if normalized_earnings is not None else None, 30))
-        start = fcf
-        limitation = '经营现金流减资本开支，融资和维持性投资待验证'
-        track = stock.get('valuation_track', stock['track'])
-        if common.positive(normalized_earnings):
-            earnings_proxy = normalized_earnings * conversion
-            if track == '核电运营':
-                normal = common.mix((cash_midcycle if common.positive(cash_midcycle) else None, 45), (earnings_proxy, 55))
-                start = max(fcf, -2 * normal) if fcf is not None else None
-                limitation = '核电建设期实际现金流承压；运营利润提供正常化代理，须核对投产与偿债'
-            elif track == '火电及综合发电':
-                normal = common.mix((cash_midcycle if common.positive(cash_midcycle) else None, 40), (earnings_proxy, 60))
-                start = max(fcf, -2 * normal) if fcf is not None else None
-                limitation = '火电用扣非与可用现金流估计；查煤电价差、利用小时以及环保支出'
-            elif stock.get('associate_dominant'):
-                normal = earnings_proxy
-                start = earnings_proxy * .65
-                limitation = '参股电站投资收益代理；实际可分配现金由收到股利及债务决定'
-        if not common.positive(normal):
-            limitation = '当前财务不足以确定持续现金流，缺少可比的资产及负债'
-        return start, normal, None, limitation
+    method = '统一所有者收益 DCF（超额现金单列）'
 
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):
             assert stock['val_start'] is not None and stock['val_normal'] is not None, stock['code']
-            if stock.get('valuation_track', stock['track']) == '核电运营':
-                assert '核电' in stock['val_note'], stock['code']
-            elif stock.get('valuation_track', stock['track']) == '火电及综合发电':
-                assert '火电' in stock['val_note'], stock['code']
+            assert stock['val_start'] == stock['val_normal'], stock['code']
+            assert '所有者收益' in stock['val_note'], stock['code']
 
 
 class Expressways(IndustryModel):
@@ -86,8 +48,22 @@ class Expressways(IndustryModel):
             raise ValueError('路产账面值或收入成本异常')
         _, low, high, *_ = parameters
         growth = [0]*3 if profile.get('zero_growth') else profile['traffic_growth']
-        tax, debt = profile['tax'], profile['debt_weight']
-        cases = [stock['eq']]*3
+        tax = profile['tax']
+        base_equity = (stock['eq']
+                       - (stock.get('post_period_book_dividend_ps') or 0.0) * stock['shares']
+                       + (stock.get('post_period_capital_ps') or 0.0) * stock['shares'])
+        cases = [base_equity]*3
+        scenario_params = []
+        for j,(rate,g,shock) in enumerate(zip((high,(high+low)/2,low),growth,
+                                            (-profile['down'],0,profile['up']),strict=True)):
+            # 收费期有限，但收尾期仍须保留正的实际价差；g 不得超过 r-2pp，
+            # 否则低折现率情景会放大成数学假象。压力情景允许负增长，不设零下限。
+            g = min(g, rate - 0.02)
+            scenario_params.append((rate,g,shock))
+        scenario_rates = [
+            {'case': ('stress', 'central', 'recovery')[j], 'rate': rate, 'growth': g}
+            for j,(rate,g,_) in enumerate(scenario_params)
+        ]
         baseline = 0
         for row in rows:
             share, sales, cost = row['share'], row['receipts'], row['cost']
@@ -98,9 +74,9 @@ class Expressways(IndustryModel):
             book = inputs['book']*sales/revenue
             values = []
             amort = cost * inputs['amort']/costs
-            for j,(ke,g,shock) in enumerate(zip((high,(high+low)/2,low),growth,
-                                                (-profile['down'],0,profile['up']),strict=True)):
-                rate = ke*(1-debt)+debt*profile['debt_cost']*(1-tax)
+            # 参数中心已是按公司实际资本结构计算的 CAPM WACC，直接作为折现率，
+            # 不再用固定 50% 债重二次加杠杆。
+            for j,(rate,g,shock) in enumerate(scenario_params):
                 gross = sales*(1+shock)
                 cash = 2*(gross-cost+amort-max(0,gross-cost)*tax-gross*profile['reserve'])
                 if not end or end <= start:
@@ -120,11 +96,21 @@ class Expressways(IndustryModel):
                 values.append(pv)
             stock['road_values'].append(dict(**row, book=book, present=values))
         cases = [max(0,v/stock['shares']) for v in cases]
+        adjustment_note = ''
+        if book_dividend := stock.get('post_period_book_dividend_ps'):
+            adjustment_note += (f"报告期后已除息但期末未计提的股息{book_dividend:.4f}元/股"
+                                f"（约{book_dividend * stock['shares']:.2f}亿元）已从归母净资产扣除。")
+        if capital := stock.get('post_period_capital_ps'):
+            adjustment_note += (f"报告期后净募资约{capital * stock['shares']:.2f}亿元，"
+                                "按当前股本计入归母净资产。")
         stock.update(val_start=baseline, val_normal=baseline, val_partial=False,
+                     road_scenarios=scenario_rates,
                      valuation_review_url=inputs['source'],
                      val_note=f"归母净资产{stock['eq']:.2f}亿元，按权益替换经营权账面值。"
+                              + adjustment_note +
                               f"经营路段年化权益现金流代理{baseline:.2f}亿元。"
                               "按剩余收费期折现，未核定路段保留账面值，不设续期终值。"
+                              "各情景永续增长不超过折现率减2个百分点。"
                               "分摊成本、资本开支及杠杆为估计。")
         return cases
 
@@ -138,7 +124,7 @@ class Expressways(IndustryModel):
 class Telecom(IndustryModel):
     sector = '通信'
     family = 'cash'
-    method = '资本开支后经营现金流 DCF'
+    method = '统一所有者收益 DCF'
 
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):

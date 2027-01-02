@@ -1,15 +1,4 @@
 {
-  "cash_bridge": {
-    "603288.SH": {
-      "reserve_ratio": 0.1,
-      "financial_asset_factor": 0.95,
-      "source": "https://static.cninfo.com.cn/finalpage/2026-10-30/1225642742.PDF#page=5"
-    },
-    "600018.SH": {
-      "reserve_ratio": 0.1,
-      "financial_asset_factor": 0.95,
-      "source": "https://static.cninfo.com.cn/finalpage/2026-04-01/1225065811.PDF"
-    }
-  },
+  "cash_bridge": {},
   "service_split": {}
 }

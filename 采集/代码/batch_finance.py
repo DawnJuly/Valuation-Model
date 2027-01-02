@@ -225,6 +225,7 @@ def parse_args(argv=None, today=None):
     parser.add_argument("--reuse-root", type=Path, help="已有财报根目录，用于按行业/公司/年份或旧布局复制已核对的 PDF")
     parser.add_argument("--reuse-index", type=Path, help="已下载 PDF 的公告索引 JSON，配合 --reuse-root")
     parser.add_argument("--pdf-workers", type=int, default=5)
+    parser.add_argument("--finance-workers", type=int, default=4, help="三表采集与核验的并发线程数（1 为串行，请求启动间隔仍由 --delay 控制）")
     parser.add_argument("--announcement-delay", type=float, default=1.55, help="公告请求间隔秒数")
     parser.add_argument("--direct", action="store_true")
     parser.add_argument("--refresh", action="store_true")
@@ -413,7 +414,7 @@ def main(argv=None):
             opts = Namespace(
                 direct=args.direct, cache_dir=finance_cache, refresh=args.refresh, delay=0.2, period="all",
                 output=stage / "csv", start_year=years[0], end_year=years[-1], all=False,
-                missing_whitelist=args.missing_whitelist,
+                workers=args.finance_workers, missing_whitelist=args.missing_whitelist,
             )
             index_path = cache / "announcements.json"
             state_path = cache / "cninfo" / "checked.json"

@@ -95,9 +95,14 @@ def refresh_leaders(data):
 def cash_quality(data, cache, *, book_only=False):
     from history import field, table_cache, ttm
     from refresh_prices import ratio, clip
+    from cash_reconciliation import distributed_cash
+    from restricted_cash import restricted_cash
+    restricted_cash(data)
     for s in data['stocks']:
+        s.pop('cash_distributed', None)
         if s['sector'] in ('银行','保险','证券'):
             s['cover']=s['cfo3pct']=s['cfo5pct']=None
+            s['excess_cash_ps']=s['excess_cash_amount']=s['excess_cash_before_distribution_yi']=None
             if s['sector']=='证券':
                 s['cash_parent_share']=None
                 s['cash_share_basis']=''
@@ -118,6 +123,36 @@ def cash_quality(data, cache, *, book_only=False):
         if share is None or share<=0:
             raise ValueError(s['code']+' 缺少现金归属依据')
         share=min(1.,share)
+        method = (s.get('forecast_inputs') or {}).get('method')
+        if s['sector']=='电力':
+            income=ttm(pnl,s['period'],'associate_invest_income')
+            parent=ttm(pnl,s['period'],'parent_holder_net_profit')
+            s['associate_dominant']=bool(parent and parent>0 and income is not None and income>parent/2)
+        from common import interest_cash_adjustment
+        s.pop('interest_cash_credit', None)
+        if s.get('associate_dominant'):
+            s['owner_cash_path'] = False
+        credit_applies = bool(s.get('owner_cash_path')) and not s.get('associate_dominant')
+        if credit_applies:
+            credit = interest_cash_adjustment(s, pnl, debt, share)
+            if credit:
+                s['interest_cash_credit'] = credit
+        restricted=s.get('restricted_cash_deduct_yi')
+        gross_cash=sum(field(debt,day,k) or 0 for k in ('cash','trade_financial_assets'))/1e8-restricted
+        if gross_cash < 0:
+            raise ValueError(s['code']+' 受限货币资金超过货币资金与交易性金融资产合计')
+        interest_debt=sum(field(debt,day,k) or 0 for k in ('short_term_loans','year_non_current_debt','long_term_loan','bonds_payable','lease_debt'))/1e8
+        excess=max(0.0,gross_cash-.04*(s.get('rev') or 0)-interest_debt)
+        cash_dcf = method in ('enterprise','owner_cycle','revenue') or (
+            method is None and s['sector'] != '高速公路')
+        distributed = distributed_cash(data, s) if cash_dcf else 0.
+        if distributed:
+            s['cash_distributed'] = distributed
+        # 股东分红全额归属母公司。期后派现先冲减可单列的超额现金，
+        # 不足部分保留为负调整，由股权现金流引擎从股权桥全额扣除。
+        s['excess_cash_before_distribution_yi'] = excess*share
+        s['excess_cash_amount'] = excess*share - distributed
+        s['excess_cash_ps'] = s['excess_cash_amount']/s['shares'] if s.get('shares') else 0.0
         for n in (3,5):
             values=[v for v in conversion[:n] if v is not None]
             s[f'cfo{n}pct']=median(values) if len(values)>=2 else None
@@ -134,11 +169,6 @@ def cash_quality(data, cache, *, book_only=False):
         s['factor2']=mean(components) if components else None
         # Only the consolidated CFO-capex term needs attribution. Already attributable
         # earnings, FCFF / net debt bridges, NAV, SOTP and pipeline cases stay untouched.
-        method=s.get('forecast_inputs',{}).get('method')
-        if s['sector']=='电力':
-            income=ttm(pnl,s['period'],'associate_invest_income')
-            parent=ttm(pnl,s['period'],'parent_holder_net_profit')
-            s['associate_dominant']=bool(parent and parent>0 and income is not None and income>parent/2)
         applies=(method in ('owner_cycle','revenue') or
                  method is None and not s.get('associate_dominant'))
         s.update(cash_parent_share=share if applies else None,
@@ -146,6 +176,11 @@ def cash_quality(data, cache, *, book_only=False):
                  cash_parent_book=book, cash_share_samples=fractions, cash_conversion_series=conversion)
         if applies and method:
             f=s['forecast_inputs']
+            if f.get('owner_earnings'):
+                from common import owner_earnings_detail
+                detail = owner_earnings_detail(s)
+                f['owner_earnings_components'] = detail
+                f['begin'] = f['anchor'] = ratio(detail['owner'], f['revenue'])
             if f.get('begin') is not None and f.pop('observed_cash',False):
                 f['begin']*=share
             if method=='revenue' and f.get('cash_median') is not None:
@@ -153,6 +188,15 @@ def cash_quality(data, cache, *, book_only=False):
                 expected=f.get('expected_margin')
                 f['anchor']=(.45*expected+.55*max(.35*expected,min(1.25*expected,observed))
                              if expected is not None and expected>0 else observed)
+        elif applies and method is None:
+            from common import owner_earnings_detail
+            current_only = bool((s.get('rev5_cagr') is not None and s['rev5_cagr'] < 0)
+                                and (s.get('adj_yoy') is not None and s['adj_yoy'] < 0))
+            s['owner_earnings_components']=owner_earnings_detail(s, current_only=current_only)
+    from post_period import apply_post_period
+    apply_post_period(data)
+    from environmental_obligations import environmental_obligations
+    environmental_obligations(data)
 
 
 def dividend_check(s):
@@ -200,6 +244,21 @@ def audit_basis(stock, pnl, debt, cash):
         if (current is None or value is None or not math.isfinite(value)
                 or not math.isclose(current,value,rel_tol=1e-9,abs_tol=1e-10)):
             raise ValueError(f"{stock['code']} {period} 的 {field_name} 与财务底稿不一致，请核对后重建模型")
+    if 'book_value_ps' in stock:
+        bps = stock.get('bps')
+        expected = (None if bps is None else bps
+                    - (stock.get('post_period_book_dividend_ps') or 0.0)
+                    + (stock.get('post_period_capital_ps') or 0.0))
+        current = stock.get('book_value_ps')
+        if current is None and expected is None:
+            pass
+        elif (current is None or expected is None or not math.isfinite(expected)
+              or not math.isclose(current, expected, rel_tol=1e-9, abs_tol=1e-10)):
+            raise ValueError(f"{stock['code']} {period} 的 book_value_ps 与期后分派、资本底稿不一致")
+    if stock.get('cash_distributed') is not None:
+        if not math.isclose(stock['cash_distributed'], stock.get('post_period_dividend_yi', 0.0),
+                            rel_tol=0, abs_tol=1e-5):
+            raise ValueError(f"{stock['code']} {period} 的 cash_distributed 与期后分红底稿不一致")
 
 
 def verify_dividend_history(data, source, cache):
@@ -235,10 +294,12 @@ def verify_replay(data, rebuilt):
             raise ValueError(f'{key} 与正式输入重算结果不同')
     exact = ('code','period','notice','price_status','eligible','eligibility_reasons','selected',
              'full_rank','rank','global_rank','dividend_quality_label','dividend_window','is_true_leader',
-             'moat_scores','moat_report','moat_dimensions','pe_fallback','multiple_issues','quote_hold','publication_hold','valuation_source','leader_group','leader_status')
+             'cost_of_capital','equity_cash','cash_distributed','excess_cash_ps','central_dcf','moat_scores','moat_report','moat_dimensions','pe_fallback','multiple_issues','quote_hold','publication_hold','valuation_source','leader_group','leader_status')
     numeric = ('pe','pb','em_pe','em_pb','pe_pos','pb_pos','dps','div_yield','div_yield_3y','div_count','div_year','div_cash','div_profit','payout_avg','payout_cum','dividend_5y',
                'score','score_base','bonus','leader_bonus','ah_bonus','buyback_bonus','penalty','premium',
-               'val_stress','val_central_final','val_recovery','fair_plo','fair_phi','central_gap')
+               'terminal_share_equity_lo','terminal_share_equity_hi','val_stress','val_central_final','val_recovery','fair_plo','fair_phi','central_gap',
+               'post_period_dividend_yi','post_period_book_dividend_yi','post_period_capital_yi',
+               'post_period_dividend_ps','post_period_book_dividend_ps','post_period_capital_ps','book_value_ps')
     numeric += tuple(f'factor{i}' for i in data['factor_ids'])
     for stock, other in zip(data['stocks'], rebuilt['stocks'], strict=True):
         for field in exact:
@@ -287,7 +348,7 @@ def _audit(data,cache):
         assert math.isclose(base, s['score_base'], abs_tol=1e-10, rel_tol=0), s['code']
         if not s.get('publication_hold'):
             method = (s.get('forecast_inputs') or {}).get('method')
-            expected = relative.get(s['code'], {}).get('method')
+            expected = relative.get(s['sector'], {}).get('method')
             if (method in METHOD_NAMES or expected) and method != expected:
                 raise ValueError(f"{s['code']} 估值方法与参数底稿不一致")
         assert s['period'] <= s['notice'] <= data['asof'] and s['period'] <= data['periods']['ttm']

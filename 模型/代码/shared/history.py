@@ -368,7 +368,7 @@ def monthly_closes(prices, previous, target):
     return [f'{k[:4]}-{k[4:6]}-{k[6:]}' for k in sorted(dates.values())]
 
 
-def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserve_history=False):
+def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserve_history=False, score=True):
     target=date.fromisoformat(ths['asof'])
     previous=date.fromisoformat(data['asof'])
     symbols={s['code'][:6] for s in data['stocks']}
@@ -427,7 +427,8 @@ def reprice(data, ths, cache, manifest, market_rows, dividend_events, *, preserv
         data['history_coverage']=original_coverage
     for stock in data['stocks']:
         stock['date']=ths['asof']
-    return update_prices_and_scores(data,ago(target,5).isoformat())
+    if score:
+        return update_prices_and_scores(data,ago(target,5).isoformat())
 
 
 def refresh_history(data, source, books, notices, *, preserve_history=False):

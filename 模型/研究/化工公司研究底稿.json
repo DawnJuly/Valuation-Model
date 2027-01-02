@@ -1,0 +1,710 @@
+{
+ "schema": "chem_research_dossier/v1",
+ "asof": "2026-12-31",
+ "note": "新和成、宝丰能源研究数据底稿：分部收入与毛利、周期现金流、资本开支、分红、项目进度与估值参考，供化工公司周期底稿、分赛道估值与关键假设复核。金额除特别注明外均为亿元；2026H1 为半年报数据，2025 为年度数据；TTM 为2026Q3。",
+ "chemical_cycle": {
+  "companies": {
+   "002001.SZ": {
+    "years": [
+     "2021",
+     "2022",
+     "2023",
+     "2024",
+     "2025"
+    ],
+    "cfo": [
+     58.3787805157,
+     43.6148108361,
+     51.1937086332,
+     70.7306418333,
+     87.9743134092
+    ],
+    "capex": [
+     34.7272446942,
+     49.3189189726,
+     44.4552167175,
+     15.9979931513,
+     19.0035347787
+    ],
+    "earnings": [
+     41.4793336484,
+     35.8687310022,
+     26.1421064058,
+     58.2893849433,
+     67.3793847503
+    ],
+    "prior_ttm_capex": 19.6074845962,
+    "ttm_capex_2026q3": 24.3253306132,
+    "dividends": [
+     {
+      "date": "2026-11-27",
+      "notice": "2026-11-20",
+      "period": "2026中报",
+      "plan": "10派2元(含税)",
+      "cash_per_ten": 2.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2026-05-28",
+      "notice": "2026-05-21",
+      "period": "2025年报",
+      "plan": "10派8元(含税)",
+      "cash_per_ten": 8.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2025-10-20",
+      "notice": "2025-10-10",
+      "period": "2025中报",
+      "plan": "10派2元(含税)",
+      "cash_per_ten": 2.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2025-05-21",
+      "notice": "2025-05-14",
+      "period": "2024年报",
+      "plan": "10派5元(含税)",
+      "cash_per_ten": 5.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2025-01-22",
+      "notice": "2025-01-15",
+      "period": "2024-12-19",
+      "plan": "10派2元(含税)",
+      "cash_per_ten": 2.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2024-05-29",
+      "notice": "2024-05-23",
+      "period": "2023年报",
+      "plan": "10派4.5元(含税)",
+      "cash_per_ten": 4.5,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2023-06-14",
+      "notice": "2023-06-08",
+      "period": "2022年报",
+      "plan": "10派5元(含税)",
+      "cash_per_ten": 5.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2022-05-25",
+      "notice": "2022-05-18",
+      "period": "2021年报",
+      "plan": "10转2股派7元(含税)",
+      "cash_per_ten": 7.0,
+      "shares_per_ten": 2.0
+     },
+     {
+      "date": "2021-05-19",
+      "notice": "2021-05-12",
+      "period": "2020年报",
+      "plan": "10转2股派7元(含税)",
+      "cash_per_ten": 7.0,
+      "shares_per_ten": 2.0
+     },
+     {
+      "date": "2020-06-17",
+      "notice": "2020-06-10",
+      "period": "2019年报",
+      "plan": "10派5元(含税)",
+      "cash_per_ten": 5.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2019-07-12",
+      "notice": "2019-07-04",
+      "period": "2018年报",
+      "plan": "10派7元(含税)",
+      "cash_per_ten": 7.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2018-05-30",
+      "notice": "2018-05-23",
+      "period": "2017年报",
+      "plan": "10转7股派7.00元(含税)",
+      "cash_per_ten": 7.0,
+      "shares_per_ten": 7.0
+     },
+     {
+      "date": "2017-06-09",
+      "notice": "2017-06-02",
+      "period": "2016年报",
+      "plan": "10派6元(含税)",
+      "cash_per_ten": 6.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2016-06-08",
+      "notice": "2016-06-02",
+      "period": "2015年报",
+      "plan": "10派2元(含税)",
+      "cash_per_ten": 2.0,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2015-06-18",
+      "notice": "2015-06-10",
+      "period": "2014年报",
+      "plan": "10派3.50元(含税)",
+      "cash_per_ten": 3.5,
+      "shares_per_ten": 0
+     }
+    ],
+    "project_note": "2026 半年报：报告期投资额 5.89 亿元（同比 -27.99%），无重大股权投资、无重大非股权投资；期末在建工程 10.07 亿元（期初 7.45 亿元）。新材料产业链项目预算 40.36 亿元、期末余额 4.69 亿元、工程进度 26.91%（本期增加 2.86 亿元）；蛋氨酸一体化提升项目进度 100.00%（本期转固 0.84 亿元）；615 车间 1500 吨系列醛切换项目进度 100.00%（本期转固 0.85 亿元）。2026H1 资本开支 13.71 亿元、经营现金流 36.40 亿元。",
+    "project_url": "https://static.cninfo.com.cn/finalpage/2026-08-20/1225482495.PDF#page=98"
+   },
+   "600989.SH": {
+    "years": [
+     "2021",
+     "2022",
+     "2023",
+     "2024",
+     "2025"
+    ],
+    "cfo": [
+     64.87817727,
+     66.2618352941,
+     86.9262377283,
+     88.9763536903,
+     168.5107834367
+    ],
+    "capex": [
+     53.5716262072,
+     99.7717190833,
+     128.421603679,
+     115.2908027276,
+     66.4308869558
+    ],
+    "earnings": [
+     73.3551122686,
+     67.1858677915,
+     59.4888292398,
+     67.8000165642,
+     115.1998371643
+    ],
+    "prior_ttm_capex": 68.3911125286,
+    "ttm_capex_2026q3": 86.3646497122,
+    "dividends": [
+     {
+      "date": "2026-09-01",
+      "notice": "2026-08-26",
+      "period": "2026中报",
+      "plan": "10派4.20元(含税)",
+      "cash_per_ten": 4.2,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2026-04-28",
+      "notice": "2026-04-22",
+      "period": "2025年报",
+      "plan": "10派4.2元(含税)(中小股东10派4.921元;大股东10派3.906元)",
+      "cash_per_ten": 4.2,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2025-09-08",
+      "notice": "2025-09-02",
+      "period": "2025中报",
+      "plan": "10派2.80元(含税)",
+      "cash_per_ten": 2.8,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2025-05-13",
+      "notice": "2025-05-07",
+      "period": "2024年报",
+      "plan": "10派4.099932元(含税)(中小股东10派4.598元;大股东10派3.891元)",
+      "cash_per_ten": 4.099932,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2024-07-24",
+      "notice": "2024-07-18",
+      "period": "2023年报",
+      "plan": "中小股东10派3.158元(含税);大股东10派2.650元(含税)",
+      "cash_per_ten": 3.158,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2023-05-30",
+      "notice": "2023-05-24",
+      "period": "2022年报",
+      "plan": "10派1.4元(含税)",
+      "cash_per_ten": 1.4,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2022-12-27",
+      "notice": "2022-12-21",
+      "period": "2022三季报",
+      "plan": "10派1.4元(含税)，其中限售股股东每股派发现金红利0.1216元(含税)，流通股股东每股派发现金红利0.1841元(含税)。",
+      "cash_per_ten": 1.4,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2022-05-12",
+      "notice": "2022-05-05",
+      "period": "2021年报",
+      "plan": "10派2.8元(含税)，其中限售股股东每股派发现金红利0.2648元(含税)，流通股股东每股派发现金红利0.3210元(含税)。",
+      "cash_per_ten": 2.8,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2021-05-20",
+      "notice": "2021-05-12",
+      "period": "2020年报",
+      "plan": "10派2.80元(含税)，其中限售股股东每股派发现金红利0.26472元(含税)，流通股股东每股派发现金红利0.32091元(含税)。",
+      "cash_per_ten": 2.8,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2020-06-04",
+      "notice": "2020-05-29",
+      "period": "2019年报",
+      "plan": "10派2.8元(含税)，其中限售股股东每股派发现金红利0.27545元(含税)，流通股股东每股派发现金红利0.32091元(含税)。",
+      "cash_per_ten": 2.8,
+      "shares_per_ten": 0
+     },
+     {
+      "date": "2019-09-27",
+      "notice": "2019-09-23",
+      "period": "2019中报",
+      "plan": "10派2.8元(含税),首次公开发行A股股票前持有公司股份的限售股股东每股分配现金红利0.27545元(含税),持有首次公开发行A股股票的流通股股东每股分配现金红利0.32091元(含税)。",
+      "cash_per_ten": 2.8,
+      "shares_per_ten": 0
+     }
+    ],
+    "project_note": "2026 半年报：投资活动现金流净额 -49.04 亿元（同比多流出 31.49 亿元，主要系四期烯烃项目投资增加）；期末在建工程 67.02 亿元（期初 55.33 亿元）。烯烃四期项目预算 105.48 亿元、期末余额 33.96 亿元、进度 32.19%（本期增加 19.19 亿元）；内蒙烯烃项目预算 478.11 亿元、进度 76.56%；烯烃三期预算 129.73 亿元、进度 92.74%；丁家梁煤矿预算 23.80 亿元、进度 85.07%（半年报称投产时间落后预期，减值测试后未计提减值）；针状焦项目进度 72.17%。2026H1 资本开支 46.03 亿元、经营现金流 119.64 亿元。",
+    "project_url": "https://static.cninfo.com.cn/finalpage/2026-08-13/1225470229.PDF#page=89"
+   }
+  }
+ },
+ "chemical_company_research": {
+  "asof": "2026-12-31",
+  "research": "化工公司研究-2026-12-31.json",
+  "evidence": "公司护城河年报证据.json",
+  "companies": [
+   "000408.SZ",
+   "002001.SZ",
+   "600989.SH"
+  ],
+  "note": "化工由资源型（藏格矿业）、煤化工（宝丰能源）与精细化工（新和成）组成；三家公司均使用2025年报分项证据与本研究文件中的经营/估值口径，moat 四维底稿见 护城河评分底稿.json。"
+ },
+ "companies": {
+  "002001.SZ": {
+   "name": "新和成",
+   "track": "精细化工",
+   "valuation_track": "精细化工",
+   "chemical_track": "精细化工",
+   "ttm_2026q3": {
+    "revenue_yi": 192.3133,
+    "parent_netprofit_yi": 58.6774,
+    "deducted_netprofit_yi": 57.1551,
+    "gross_margin": 0.443
+   },
+   "annual_2025": {
+    "revenue_yi": 222.5136,
+    "operating_cost_yi": 123.1081,
+    "gross_profit_yi": 99.4055,
+    "gross_margin": 0.4467,
+    "parent_netprofit_yi": 67.642,
+    "deducted_netprofit_yi": 67.3794,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-04-16/1225106221.PDF#page=21"
+   },
+   "h1_2026": {
+    "revenue_yi": 131.293,
+    "operating_cost_yi": 73.2368,
+    "gross_profit_yi": 58.0562,
+    "gross_margin": 0.4422,
+    "parent_netprofit_yi": 40.1073,
+    "deducted_netprofit_yi": 39.1894,
+    "capex_yi": 13.7055,
+    "cfo_yi": 36.4014,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-08-20/1225482495.PDF#page=11"
+   },
+   "segments_2026h1": {
+    "period": "2026H1",
+    "total_revenue_yi": 131.293,
+    "total_gross_profit_yi": 58.0562,
+    "total_gross_margin": 0.4422,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-08-20/1225482495.PDF#page=11",
+    "products": [
+     {
+      "name": "营养品",
+      "revenue_yi": 88.0559,
+      "share": 0.6707,
+      "yoy": 0.223,
+      "cost_yi": 46.7882,
+      "gross_profit_yi": 41.2677,
+      "gross_margin": 0.4687
+     },
+     {
+      "name": "香精香料",
+      "revenue_yi": 20.2226,
+      "share": 0.154,
+      "yoy": -0.0391,
+      "cost_yi": 10.3213,
+      "gross_profit_yi": 9.9014,
+      "gross_margin": 0.4896
+     },
+     {
+      "name": "新材料",
+      "revenue_yi": 11.6599,
+      "share": 0.0888,
+      "yoy": 0.1231,
+      "cost_yi": null,
+      "gross_profit_yi": null,
+      "gross_margin": null
+     },
+     {
+      "name": "其他",
+      "revenue_yi": 11.3546,
+      "share": 0.0865,
+      "yoy": 0.4977,
+      "cost_yi": null,
+      "gross_profit_yi": null,
+      "gross_margin": null
+     }
+    ],
+    "by_industry": {
+     "医药化工": {
+      "revenue_yi": 119.0086,
+      "share": 0.9064,
+      "gross_margin": 0.4541,
+      "cost_yi": 64.9628,
+      "gross_profit_yi": 54.0459
+     },
+     "其他": {
+      "revenue_yi": 12.2844,
+      "share": 0.0936
+     }
+    },
+    "note": "新材料及其他成本/毛利率未单独披露；营养品、香精香料毛利率与营业成本来自半年报“占营业收入10%以上产品”表。"
+   },
+   "segments_2025": {
+    "period": "2025",
+    "total_revenue_yi": 222.5136,
+    "total_gross_profit_yi": 99.4055,
+    "total_gross_margin": 0.4467,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-04-16/1225106221.PDF#page=21",
+    "products": [
+     {
+      "name": "营养品",
+      "revenue_yi": 147.8437,
+      "share": 0.6645,
+      "yoy": -0.0179,
+      "cost_yi": 77.2206,
+      "gross_profit_yi": 70.6231,
+      "gross_margin": 0.4777
+     },
+     {
+      "name": "香精香料",
+      "revenue_yi": 38.6555,
+      "share": 0.1737,
+      "yoy": -0.0129,
+      "cost_yi": 18.1122,
+      "gross_profit_yi": 20.5433,
+      "gross_margin": 0.5314
+     },
+     {
+      "name": "新材料",
+      "revenue_yi": 21.1479,
+      "share": 0.095,
+      "yoy": 0.2617,
+      "cost_yi": null,
+      "gross_profit_yi": null,
+      "gross_margin": null
+     },
+     {
+      "name": "其他",
+      "revenue_yi": 14.8665,
+      "share": 0.0668,
+      "yoy": 0.5443,
+      "cost_yi": null,
+      "gross_profit_yi": null,
+      "gross_margin": null
+     }
+    ],
+    "by_industry": {
+     "医药化工": {
+      "revenue_yi": 200.3715,
+      "share": 0.9005,
+      "cost_yi": 107.3941,
+      "gross_profit_yi": 92.9774,
+      "gross_margin": 0.464
+     },
+     "其他": {
+      "revenue_yi": 22.1422,
+      "share": 0.0995
+     }
+    },
+    "note": "年报未单独披露新材料产品的营业成本与毛利率；按产品列示的医药化工为分行业口径。"
+   },
+   "depreciation_2025": {
+    "total_yi": 23.08,
+    "fixed_asset_yi": 22.17,
+    "right_of_use_yi": 0.04,
+    "intangible_yi": 0.73,
+    "long_prepaid_yi": 0.14,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-04-16/1225106221.PDF#page=164",
+    "note": "2025年报现金流量表补充资料：固定资产折旧2,217,053,452.79+使用权资产折旧4,459,907.68+无形资产摊销72,849,754.11+长期待摊费用摊销13,582,480.46=2,307,945,595.04元；东财F10 GCASHFLOW同口径分项为22.17/0.04/0.73/0.14亿元。"
+   },
+   "valuation_peers": {
+    "asof": "2026-12-31",
+    "source": "东方财富 datacenter（RPT_VALUEANALYSIS_DET；RPT_F10_FINANCE_GINCOME/GBALANCE/GCASHFLOW）",
+    "definition": {
+     "pe_ttm": "PE_TTM，东方财富，2026-12-31",
+     "pb_mrq": "PB_MRQ，东方财富，2026-12-31",
+     "ev_ebitda": "EV=总市值+有息负债(短期借款+一年内到期非流动负债+长期借款+应付债券+租赁负债)-货币资金；EBITDA=利润总额+利息费用+固定资产折旧/油气资产折耗+无形资产摊销+使用权资产摊销+长期待摊费用摊销；财务数据取2025年报；市值取2026-12-31",
+     "caveat": "同行口径与业务结构存在差异，仅作横向估值参考，不构成估值结论；EV/EBITDA为自行计算，非第三方发布值。"
+    },
+    "target": {
+     "code": "002001.SZ",
+     "name": "新和成",
+     "pe_ttm": 11.27,
+     "pb_mrq": 2.26,
+     "ev_ebitda": 8.12,
+     "market_cap_yi": 824.29,
+     "ev_yi": 824.93,
+     "ebitda_yi": 101.57,
+     "is_target": true
+    },
+    "peers": [
+     {
+      "code": "600216.SH",
+      "name": "浙江医药",
+      "pe_ttm": 15.48,
+      "pb_mrq": 0.85,
+      "ev_ebitda": 4.28,
+      "market_cap_yi": 97.99,
+      "ev_yi": 74.98,
+      "ebitda_yi": 17.5,
+      "is_target": false
+     },
+     {
+      "code": "600299.SH",
+      "name": "安迪苏",
+      "pe_ttm": 13.95,
+      "pb_mrq": 1.26,
+      "ev_ebitda": 7.62,
+      "market_cap_yi": 255.31,
+      "ev_yi": 237.31,
+      "ebitda_yi": 31.14,
+      "is_target": false
+     },
+     {
+      "code": "300401.SZ",
+      "name": "花园生物",
+      "pe_ttm": 24.76,
+      "pb_mrq": 1.76,
+      "ev_ebitda": 12.47,
+      "market_cap_yi": 59.06,
+      "ev_yi": 66.23,
+      "ebitda_yi": 5.31,
+      "is_target": false
+     },
+     {
+      "code": "002562.SZ",
+      "name": "兄弟科技",
+      "pe_ttm": 38.71,
+      "pb_mrq": 1.12,
+      "ev_ebitda": 10.72,
+      "market_cap_yi": 42.28,
+      "ev_yi": 52.99,
+      "ebitda_yi": 4.94,
+      "is_target": false
+     },
+     {
+      "code": "002626.SZ",
+      "name": "金达威",
+      "pe_ttm": 42.59,
+      "pb_mrq": 2.44,
+      "ev_ebitda": 17.4,
+      "market_cap_yi": 99.18,
+      "ev_yi": 103.83,
+      "ebitda_yi": 5.97,
+      "is_target": false
+     }
+    ],
+    "peer_median": {
+     "pe_ttm": 24.76,
+     "pb_mrq": 1.26,
+     "ev_ebitda": 10.72
+    }
+   }
+  },
+  "600989.SH": {
+   "name": "宝丰能源",
+   "track": "煤制烯烃",
+   "valuation_track": "煤化工一体化",
+   "chemical_track": "煤化工",
+   "ttm_2026q3": {
+    "revenue_yi": 470.8786,
+    "parent_netprofit_yi": 143.1676,
+    "deducted_netprofit_yi": 141.2767,
+    "gross_margin": 0.4283
+   },
+   "annual_2025": {
+    "revenue_yi": 480.3759,
+    "operating_cost_yi": 307.8445,
+    "gross_profit_yi": 172.5314,
+    "gross_margin": 0.3591,
+    "parent_netprofit_yi": 113.503,
+    "deducted_netprofit_yi": 115.1998,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-03-13/1225006969.PDF#page=23"
+   },
+   "h1_2026": {
+    "revenue_yi": 301.9758,
+    "operating_cost_yi": 170.4254,
+    "gross_profit_yi": 131.5504,
+    "gross_margin": 0.4356,
+    "parent_netprofit_yi": 97.2782,
+    "deducted_netprofit_yi": 92.0989,
+    "capex_yi": 46.0299,
+    "cfo_yi": 119.6434,
+    "polyolefin_output_10k_t": 297.31,
+    "coke_output_10k_t": 346.81,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-08-13/1225470229.PDF#page=18"
+   },
+   "segments_2026h1": {
+    "period": "2026H1",
+    "total_revenue_yi": 301.9758,
+    "total_gross_profit_yi": 131.5504,
+    "total_gross_margin": 0.4356,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-08-13/1225470229.PDF#page=18",
+    "products": [],
+    "note": "2026半年报未披露分产品/分行业营业收入与营业成本，仅披露聚烯烃（含EVA）产量297.31万吨、焦炭产量346.81万吨及子公司口径；分产品结构采用2025年报。"
+   },
+   "segments_2025": {
+    "period": "2025",
+    "total_revenue_yi": 478.1918,
+    "total_gross_profit_yi": 171.6947,
+    "total_gross_margin": 0.3591,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-03-13/1225006969.PDF#page=23",
+    "products": [
+     {
+      "name": "烯烃产品",
+      "revenue_yi": 376.0557,
+      "share": 0.7864,
+      "yoy": 0.9519,
+      "cost_yi": 232.5548,
+      "gross_profit_yi": 143.5009,
+      "gross_margin": 0.3816
+     },
+     {
+      "name": "焦化产品",
+      "revenue_yi": 74.936,
+      "share": 0.1567,
+      "yoy": -0.2588,
+      "cost_yi": 52.1943,
+      "gross_profit_yi": 22.7417,
+      "gross_margin": 0.3035
+     },
+     {
+      "name": "精细化工产品",
+      "revenue_yi": 27.2001,
+      "share": 0.0569,
+      "yoy": -0.2065,
+      "cost_yi": 21.7481,
+      "gross_profit_yi": 5.4521,
+      "gross_margin": 0.2004
+     }
+    ],
+    "by_industry": {
+     "焦化行业": {
+      "revenue_yi": 74.936,
+      "cost_yi": 52.1943,
+      "gross_profit_yi": 22.7417,
+      "gross_margin": 0.3035,
+      "yoy": -0.2588
+     },
+     "化工行业": {
+      "revenue_yi": 403.2558,
+      "cost_yi": 254.3029,
+      "gross_profit_yi": 148.9529,
+      "gross_margin": 0.3694,
+      "yoy": 0.7769
+     }
+    },
+    "note": "分产品合计47,819,183,794.57元，与公司营业总收入48,037,593,136.78元差2.18亿元其他业务；毛利=营业收入-营业成本，未披露分产品净利润。"
+   },
+   "depreciation_2025": {
+    "total_yi": 33.04,
+    "fixed_asset_yi": 28.73,
+    "right_of_use_yi": 2.58,
+    "intangible_yi": 1.43,
+    "long_prepaid_yi": 0.3,
+    "source": "https://static.cninfo.com.cn/finalpage/2026-03-13/1225006969.PDF#page=196",
+    "note": "2025年报现金流量表补充资料：固定资产折旧2,873,206,066.10+使用权资产摊销258,047,160.00+无形资产摊销143,210,498.70+长期待摊费用摊销29,622,308.46=3,304,086,033.26元；东财F10 GCASHFLOW同口径分项为28.73/2.58/1.43/0.30亿元。"
+   },
+   "valuation_peers": {
+    "asof": "2026-12-31",
+    "source": "东方财富 datacenter（RPT_VALUEANALYSIS_DET；RPT_F10_FINANCE_GINCOME/GBALANCE/GCASHFLOW）",
+    "definition": {
+     "pe_ttm": "PE_TTM，东方财富，2026-12-31",
+     "pb_mrq": "PB_MRQ，东方财富，2026-12-31",
+     "ev_ebitda": "EV=总市值+有息负债(短期借款+一年内到期非流动负债+长期借款+应付债券+租赁负债)-货币资金；EBITDA=利润总额+利息费用+固定资产折旧/油气资产折耗+无形资产摊销+使用权资产摊销+长期待摊费用摊销；财务数据取2025年报；市值取2026-12-31",
+     "caveat": "同行口径与业务结构存在差异，仅作横向估值参考，不构成估值结论；EV/EBITDA为自行计算，非第三方发布值。"
+    },
+    "target": {
+     "code": "600989.SH",
+     "name": "宝丰能源",
+     "pe_ttm": 9.77,
+     "pb_mrq": 2.88,
+     "ev_ebitda": 11.79,
+     "market_cap_yi": 1633.14,
+     "ev_yi": 1920.43,
+     "ebitda_yi": 162.92,
+     "is_target": true
+    },
+    "peers": [
+     {
+      "code": "600426.SH",
+      "name": "华鲁恒升",
+      "pe_ttm": 12.9,
+      "pb_mrq": 1.48,
+      "ev_ebitda": 8.25,
+      "market_cap_yi": 530.46,
+      "ev_yi": 619.14,
+      "ebitda_yi": 75.02,
+      "is_target": false
+     },
+     {
+      "code": "002648.SZ",
+      "name": "卫星化学",
+      "pe_ttm": 8.51,
+      "pb_mrq": 2.21,
+      "ev_ebitda": 9.51,
+      "market_cap_yi": 903.13,
+      "ev_yi": 1060.78,
+      "ebitda_yi": 111.58,
+      "is_target": false
+     },
+     {
+      "code": "000830.SZ",
+      "name": "鲁西化工",
+      "pe_ttm": 18.43,
+      "pb_mrq": 0.95,
+      "ev_ebitda": 8.1,
+      "market_cap_yi": 186.05,
+      "ev_yi": 297.16,
+      "ebitda_yi": 36.68,
+      "is_target": false
+     }
+    ],
+    "peer_median": {
+     "pe_ttm": 12.9,
+     "pb_mrq": 1.48,
+     "ev_ebitda": 8.25
+    }
+   }
+  }
+ }
+}

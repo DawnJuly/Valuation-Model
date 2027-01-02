@@ -28,7 +28,7 @@
     ]
   },
   "电力": {
-    "method": "可分配现金流 DCF（扣非/现金代理）",
+    "method": "统一所有者收益 DCF（超额现金单列）",
     "family": "cash",
     "growth": 0.02,
     "down": 0.17,
@@ -52,19 +52,19 @@
     "source_name": "Damodaran 多阶段估值"
   },
   "化工": {
-    "method": "钾锂 FCFF＋参股铜矿权益有限期分红",
+    "method": "化工分赛道：资源型与煤化工 FCFF、精细化工所有者收益",
     "family": "cycle",
     "growth": 0.018,
     "down": 0.24,
     "up": 0.18,
     "conversion": 0.72,
     "horizon": 0,
-    "drivers": "钾肥、锂盐价格与销量，巨龙铜业 30.78% 权益的产量、分红、折现率与有限期限",
+    "drivers": "资源型看钾锂价格、销量与参股铜矿权益；煤化工看煤制烯烃价差、产能利用率与资本开支；精细化工看维生素、蛋氨酸等产品价格与板块盈利",
     "source": "https://pages.stern.nyu.edu/~adamodar/pdfiles/DSV2/DSV2.pdf#page=566",
     "source_name": "Damodaran 大宗原材料正常化"
   },
   "家电": {
-    "method": "盈利锚 DCF（未做内需/出口分部）",
+    "method": "统一所有者收益 DCF（未做内需/出口分部）",
     "family": "growth",
     "growth": 0.025,
     "down": 0.18,
@@ -88,7 +88,7 @@
     "source_name": "Damodaran 资源企业估值"
   },
   "汽车及零部件": {
-    "method": "中周期净利率与股东现金流",
+    "method": "统一所有者收益 DCF（三年显式）",
     "family": "cycle",
     "growth": 0.027,
     "down": 0.28,
@@ -100,7 +100,7 @@
     "source_name": "Siblis 汽车及零部件倍数"
   },
   "食品饮料": {
-    "method": "经营现金流 DCF（按流动资产与负债证据桥接）",
+    "method": "统一所有者收益 DCF",
     "family": "growth",
     "growth": 0.035,
     "down": 0.16,
@@ -112,7 +112,7 @@
     "source_name": "Kraft Heinz 品牌现金流假设"
   },
   "通信": {
-    "method": "资本开支后经营现金流 DCF",
+    "method": "统一所有者收益 DCF",
     "family": "cash",
     "growth": 0.021,
     "down": 0.16,

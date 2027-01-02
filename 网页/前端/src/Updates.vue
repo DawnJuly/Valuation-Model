@@ -14,7 +14,7 @@ const elapsed = computed(() => {
   return [Math.floor(seconds/60),seconds%60].map(x=>String(x).padStart(2,'0')).join(':')
 })
 const buttons = [
-  ['market','更新最新收盘价',ChartCandlestick,'核对最近已完成交易的 A/H 同日收盘，更新估值与排名'],
+  ['market','刷新收盘价',ChartCandlestick,'核对最近已完成交易的 A/H 同日收盘，更新估值与排名'],
   ['reports','更新全部财报',Files,'扫描本地 A/H 财报，核对公告与三表，补齐缺件和变更文件']
 ]
 let timer, clock, events, disposed = false

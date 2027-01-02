@@ -13,10 +13,10 @@
 | --- | --- | --- |
 | [financials.py](financials.py) | 银行、保险 | 银行资本／不良／拨备缓冲与 ROE 复核；险企 NBV 分层 P/EV、偿付率缓冲和 RI 交叉口径 |
 | [infrastructure.py](infrastructure.py) | 电力、通信、高速公路 | 电力与通信的现金流模型，收费公路按期限折现分路段现金流 |
-| [materials.py](materials.py) | 化工、煤炭、油气与石化 | 资源与周期品的正常化利润、分部权益与专用预测输入 |
-| [manufacturing.py](manufacturing.py) | 计算机设备、汽车及零部件、家电 | 收入与现金利润率、中周期净利率及股东现金流 |
-| [consumer.py](consumer.py) | 食品饮料 | 现金利润与超额流动资产等 |
-| [specialized.py](specialized.py) | 有色金属、证券、港口 | 分品种盈利、证券剩余收益、港口经营 PE 与投资 NAV |
+| [materials.py](materials.py) | 化工、煤炭、油气与石化 | 化工按资源型／煤化工企业 FCFF、精细化工所有者收益分派；煤炭、油气正常化营业利润 FCFF；联营权益与煤油分部核验 |
+| [manufacturing.py](manufacturing.py) | 计算机设备、汽车及零部件、家电 | 计算机设备收入与现金利润率、汽车中周期所有者收益、家电所有者收益 |
+| [consumer.py](consumer.py) | 食品饮料 | 统一所有者收益与超额现金桥接（公司级现金桥配置当前为空，保留通用现金桥输入接口） |
+| [specialized.py](specialized.py) | 有色金属、证券、港口 | 分品种盈利、证券剩余收益、港口核心经营 PE 与投资 NAV |
 
 行业类都由 `shared/registry.py` 注册；扩展行业时在对应行业文件中继承 `shared/base.py` 的 `IndustryModel` 并加入注册表，公用模块不必加分支。
 

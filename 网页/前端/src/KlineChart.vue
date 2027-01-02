@@ -32,7 +32,10 @@ function toggleMA(n) {
 }
 
 let observer
+let mounted = false
 onMounted(()=>{
+  if (chart.value?.clientWidth) width.value = Math.floor(chart.value.clientWidth)
+  mounted = true
   observer = new ResizeObserver(([entry])=>{
     if (entry.contentRect.width>0) width.value = Math.floor(entry.contentRect.width)
   })
@@ -62,6 +65,10 @@ watch([()=>props.stock, ()=>props.date, retry, ()=>props.references], async ([st
   if (!data) {
     notice.value='暂无与估值日匹配的日线'
     return
+  }
+  if (!mounted) {
+    await nextTick()
+    if (cancelled) return
   }
   days.value=data.bars
   checked.value=data.checked

@@ -194,7 +194,7 @@ def stage_progress(script, text):
     text = text.removeprefix('INFO ').rstrip('。')
     if script.endswith(('update_daily_market.py', 'collect_kline.py')):
         for phase, start, width in [('行情核验', 8, 10), ('日线补缺与核验', 18, 6),
-                                    ('同花顺估值走势', 24, 13), ('日线核验', 94, 1)]:
+                                    ('同花顺估值走势', 24, 13), ('日线核验', 62, 11)]:
             match = re.fullmatch(phase + r' (\d+)/(\d+)', text)
             if match and 0 < int(match[1]) <= int(match[2]):
                 return start + width * int(match[1]) // int(match[2]), text
@@ -274,15 +274,23 @@ def scan_archive(root):
 
 
 def archive_digest(root):
-    """Compare bytes, not just file times. Ignore temporary files and research evidence."""
+    """Compare bytes, not just file times. Ignore temporary files and research evidence.
+
+    Model code and model data are part of the digest: a rule or parameter edit
+    must invalidate the reports cache and rebuild the workbook just like a
+    financial-report edit does.
+    """
     paths = []
     def fail(error):
         raise error
-    for folder in ('财报', '采集/代码', '采集/数据'):
+    for folder in ('财报', '采集/代码', '采集/数据', '模型/代码', '模型/数据'):
         for base,dirs,files in os.walk(root/folder,onerror=fail):
-            dirs[:] = [d for d in dirs if d not in ('核验证据','__pycache__','node_modules')]
+            dirs[:] = [d for d in dirs if d not in ('核验证据','__pycache__','node_modules','_chem_work')
+                       and not d.startswith('_')]
             paths.extend((Path(base)/name).relative_to(root) for name in files
-                         if not name.startswith('~$') and not name.endswith(('.tmp','.part','.pyc')))
+                         if not name.startswith('~$') and not name.startswith('_')
+                         and not name.endswith(('.tmp','.part','.pyc','.log'))
+                         and '.tmp.' not in name)
     def fingerprint(path):
         check_cancelled()
         digest = hashlib.sha256()
@@ -335,11 +343,19 @@ def update_market(stage, day):
         '--refresh-ths', *([] if covered else ['--refresh']))
     priced = 'priced.json'
     run(stage, 52, '逐家选择已披露报告并重算三表', SHARED+'assemble_model.py',
-        '--snapshot', MODEL, '--source', source, '--output', priced)
+        '--snapshot', MODEL, '--source', source, '--inputs-only', '--output', priced)
     from broker_risk import collect
     collect(stage, read(stage/priced)['stocks'], archive=ROOT)
-    run(stage, 57, '按已披露年报或中报切换比较期', CODE+'collect_leaders.py','--snapshot',priced)
-    run(stage, 61, '核对 A/H 同日行情和汇率', SHARED+'cross_listing.py', '--fetch', '--snapshot', priced)
+    # 日线与除权参考必须先于 β 回归。同行、两地行情和日线写入不同文件。
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        leaders = pool.submit(run, stage, 57, '按已披露年报或中报切换比较期',
+                              CODE+'collect_leaders.py', '--snapshot', priced, emit=lambda *_: None)
+        pairs = pool.submit(run, stage, 57, '核对 A/H 同日行情和汇率',
+                            SHARED+'cross_listing.py', '--fetch', '--snapshot', priced, emit=lambda *_: None)
+        chart_summary = run(stage, 62, '同步日线与除权参考', CODE+'collect_kline.py',
+                            '--snapshot', priced, '--chart-quotes', chart_quotes)
+        leaders.result()
+        pairs.result()
     run(stage, 74, '重算行业估值', SHARED+'industry_valuation.py', '--snapshot', priced, '--output', MODEL)
     run(stage, 89, '生成估值工作簿和报告', SHARED+'rebuild.py', '--write-snapshot')
     result = read(stage / MODEL)
@@ -356,8 +372,6 @@ def update_market(stage, day):
     ordered = sorted(stocks,key=lambda s:(-s['score'],s['code']))
     if any(s['full_rank']!=i for i,s in enumerate(ordered,1)):
         raise ValueError('全样本排名与得分顺序不一致。')
-    chart_summary = run(stage, 94, '同步不复权日线、成交量与成交额', CODE+'collect_kline.py',
-                        '--chart-quotes', chart_quotes)
     moved = sum(s['full_rank']!=ranks[s['code']] for s in stocks)
     held = sum(bool(s.get('publication_hold')) for s in stocks)
     substitutes = sum(bool(s.get('pe_fallback')) and not s.get('publication_hold') for s in stocks)
@@ -366,17 +380,25 @@ def update_market(stage, day):
             f'{sum(s["selected"] for s in stocks)} 家入选。{chart_summary}')
 
 
-def financial_digest(stage):
+def financial_digest(stage, memo=None):
     """比较实际三表内容。压缩时间戳变化不触发重算。"""
     digest = hashlib.sha256()
     for path in sorted((stage/DATA/'采集缓存/finance/ths').glob('*.json.gz')):
         digest.update(path.name.encode('utf8'))
-        digest.update(hashlib.sha256(gzip.decompress(path.read_bytes())).digest())
+        raw = path.read_bytes()
+        # 只在同一个隔离任务内复用。文件名、长度与时间戳都不足以识别同日修订。
+        entry = memo.get(path) if memo is not None else None
+        if entry is None or entry[0] != raw:
+            entry = (raw, hashlib.sha256(gzip.decompress(raw)).digest())
+            if memo is not None:
+                memo[path] = entry
+        digest.update(entry[1])
     return digest.digest()
 
 
 def update_reports(stage):
-    before_finance = financial_digest(stage)
+    verified = {}
+    before_finance = financial_digest(stage, verified)
     a_codes = {r['代码'] for r in records(stage / DATA / 'companies.csv')}
     h_codes = {r['a_code'] for r in records(stage / HK / 'companies_h.csv')}
     if not a_codes or not h_codes or not h_codes <= a_codes:
@@ -427,9 +449,9 @@ def update_reports(stage):
         day = read(stage/MODEL)['asof']
         def available(rows):
             return sorted(tuple(sorted(r.items())) for r in rows if r.get('披露日期') and r['披露日期']<=day)
-        if before_finance != financial_digest(stage) or available(a) != available(old_a):
+        if before_finance != financial_digest(stage, verified) or available(a) != available(old_a):
             run(stage,92,'按报告期结转年度分红',CODE+'collect_dividend_history.py')
-            run(stage,93,'匹配已披露的三表',SHARED+'assemble_model.py','--output','priced.json')
+            run(stage,93,'匹配已披露的三表',SHARED+'assemble_model.py','--inputs-only','--output','priced.json')
             from broker_risk import collect
             collect(stage, read(stage/'priced.json')['stocks'])
             run(stage,93,'核对同行同周期扣非利润',CODE+'collect_leaders.py','--snapshot','priced.json')

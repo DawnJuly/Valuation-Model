@@ -2,15 +2,19 @@ package cn.valuation;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.zip.ZipInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.time.Duration;
+import java.util.zip.GZIPOutputStream;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,12 +26,23 @@ public class Dashboard implements WebMvcConfigurer {
     private final Path workbook;
     private final Path klines;
     private record Chart(byte[] content, String tag) {}
+    private record Asset(byte[] content, byte[] gzip, String tag, MediaType type) {}
     private final java.util.Map<Path, Chart> charts = java.util.Collections.synchronizedMap(
             new java.util.LinkedHashMap<Path, Chart>(16, .75f, true) {
                 @Override protected boolean removeEldestEntry(java.util.Map.Entry<Path, Chart> entry) {
                     return size() > 16;
                 }
             });
+    // Vite 产物 Immutable，进程内缓存压缩结果，避免每个请求重复压缩同一份资源。
+    private final java.util.concurrent.ConcurrentHashMap<String, Asset> assets = new java.util.concurrent.ConcurrentHashMap<>();
+    private final java.util.Map<String, MediaType> assetTypes = java.util.Map.of(
+            "js", MediaType.parseMediaType("text/javascript;charset=UTF-8"),
+            "css", MediaType.parseMediaType("text/css;charset=UTF-8"),
+            "svg", MediaType.parseMediaType("image/svg+xml"),
+            "png", MediaType.IMAGE_PNG,
+            "woff2", MediaType.parseMediaType("font/woff2"),
+            "json", MediaType.APPLICATION_JSON,
+            "map", MediaType.APPLICATION_JSON);
 
     public Dashboard(@Value("${valuation.root}") String root) {
         Path base = Path.of(root).toAbsolutePath().normalize();
@@ -47,7 +62,9 @@ public class Dashboard implements WebMvcConfigurer {
     }
 
     public static void main(String[] args) {
-        SpringApplication.run(Dashboard.class, args);
+        ConfigurableApplicationContext context = SpringApplication.run(Dashboard.class, args);
+        // 构建脚本用该开关做一次正常退出的预热运行，以生成 AppCDS 归档；正常服务不设置此属性。
+        if (Boolean.getBoolean("valuation.exitAfterReady")) System.exit(0);
     }
 
     @Override
@@ -65,6 +82,36 @@ public class Dashboard implements WebMvcConfigurer {
             return parts[1].trim().matches("(?i)q *= *(1(?:[.]0{0,3})?|0[.]0{0,2}[1-9][0-9]{0,2})");
         }
         return false;
+    }
+
+    static byte[] gzip(byte[] content) throws IOException {
+        var out = new java.io.ByteArrayOutputStream(Math.max(64, content.length / 3));
+        try (var gz = new GZIPOutputStream(out)) { gz.write(content); }
+        return out.toByteArray();
+    }
+
+    @GetMapping("/assets/{name}")
+    ResponseEntity<byte[]> asset(@PathVariable String name,
+            @RequestHeader(name = HttpHeaders.ACCEPT_ENCODING, defaultValue = "") String encodings) throws IOException {
+        if (!name.matches("[A-Za-z0-9][A-Za-z0-9_.-]*") || name.contains("..")) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        var asset = assets.get(name);
+        if (asset == null) {
+            try (InputStream input = new ClassPathResource("static/assets/" + name).getInputStream()) {
+                byte[] content = input.readAllBytes();
+                var suffix = name.substring(name.lastIndexOf('.') + 1).toLowerCase();
+                asset = new Asset(content, gzip(content), "\"" + org.springframework.util.DigestUtils.md5DigestAsHex(content) + "\"",
+                        assetTypes.getOrDefault(suffix, MediaType.APPLICATION_OCTET_STREAM));
+                if (assets.size() < 128) assets.put(name, asset);
+            } catch (IOException e) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+            }
+        }
+        var response = ResponseEntity.ok().contentType(asset.type())
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePublic().immutable())
+                .eTag(asset.tag()).varyBy(HttpHeaders.ACCEPT_ENCODING);
+        if (acceptsGzip(encodings))
+            return response.header(HttpHeaders.CONTENT_ENCODING, "gzip").body(asset.gzip());
+        return response.body(asset.content());
     }
 
     @Value("${valuation.instance:}")
@@ -91,7 +138,7 @@ public class Dashboard implements WebMvcConfigurer {
 
     @GetMapping("/api/kline/{code}")
     ResponseEntity<byte[]> kline(@PathVariable String code) throws IOException {
-        if (!code.matches("[0-9]{6}[.](SH|SZ)")) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        if (!code.matches("[0-9]{6}[.](SH|SZ|BJ)")) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return chartFile(klines.resolve(code + ".json.gz"));
     }
 

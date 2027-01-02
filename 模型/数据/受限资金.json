@@ -1,0 +1,276 @@
+{
+  "asof": "2026-12-31",
+  "purpose": "2026年半年度报告披露的受限货币资金，与2026年三季度货币资金减现金等价物余额交叉核对；估值仅扣减可证明未进入现金等价物的部分，避免把三个月以上定期存款整体视为受限。",
+  "rows": [
+    {
+      "code": "000408.SZ",
+      "name": "藏格矿业",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.274305,
+      "q3_cash_minus_ce_yi": 0.172172,
+      "deduct_yi": 0.172172,
+      "basis": "2026中报p108受限资产表货币资金27,430,524.96元；按三季度货币资金减现金等价物余额封顶",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "002001.SZ",
+      "name": "新和成",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.61825,
+      "q3_cash_minus_ce_yi": 0.925605,
+      "deduct_yi": 0.61825,
+      "basis": "2026中报p104受限资产表61,825,034.41元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600989.SH",
+      "name": "宝丰能源",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 1.152737,
+      "q3_cash_minus_ce_yi": 1.108221,
+      "deduct_yi": 1.108221,
+      "basis": "2026中报p98受限资产表115,273,730.21元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "000333.SZ",
+      "name": "美的集团",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 74.29712,
+      "q3_cash_minus_ce_yi": 122.63855,
+      "deduct_yi": 74.29712,
+      "basis": "2026中报p164受限资产表含三个月以上定期存款；p146其他货币资金与法定准备金合计真受限74.297120亿元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "000651.SZ",
+      "name": "格力电器",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 139.630449,
+      "q3_cash_minus_ce_yi": 918.444596,
+      "deduct_yi": 139.630449,
+      "basis": "2026中报p137受限资产表13,963,044,908.63元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600690.SH",
+      "name": "海尔智家",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 9.069685,
+      "q3_cash_minus_ce_yi": 14.289716,
+      "deduct_yi": 9.069685,
+      "basis": "2026中报p158非现金等价物货币资金9.8658亿元中的保证金与受限专户合计9.069685亿元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600066.SH",
+      "name": "宇通客车",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.449953,
+      "q3_cash_minus_ce_yi": 0,
+      "deduct_yi": 0,
+      "basis": "2026中报p64在途资金44,995,322元；p88现金等价物6,049,758,622.74元，三季度无差额",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600660.SH",
+      "name": "福耀玻璃",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.311456,
+      "q3_cash_minus_ce_yi": 0.332192,
+      "deduct_yi": 0.311456,
+      "basis": "2026中报p75其他货币资金保函及信用证保证金31,145,603元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600938.SH",
+      "name": "中国海油",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0,
+      "q3_cash_minus_ce_yi": 1647.08,
+      "deduct_yi": 0,
+      "basis": "2026中报p119受限现金为0；三季度差额为三个月以上定期存款，不作受限扣减",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "601088.SH",
+      "name": "中国神华",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 181.97,
+      "q3_cash_minus_ce_yi": 734.19,
+      "deduct_yi": 181.97,
+      "basis": "2026中报p20受限资产表银行存款限制用途18,197百万元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "601225.SH",
+      "name": "陕西煤业",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 99.070294,
+      "q3_cash_minus_ce_yi": 106.61,
+      "deduct_yi": 99.070294,
+      "basis": "2026中报p91受限合计10,014,769,497.11元，剔除应计利息107,740,068.81元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "002128.SZ",
+      "name": "电投能源",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 1.424678,
+      "q3_cash_minus_ce_yi": 4.571691,
+      "deduct_yi": 1.424678,
+      "basis": "2026中报p145受限货币资金142,467,829.68元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600886.SH",
+      "name": "国投电力",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 59.790745,
+      "q3_cash_minus_ce_yi": 43.087065,
+      "deduct_yi": 43.087065,
+      "basis": "2026中报p132受限货币资金5,979,074,477.53元；按三季度差额封顶",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600900.SH",
+      "name": "长江电力",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.463726,
+      "q3_cash_minus_ce_yi": 0.451858,
+      "deduct_yi": 0.451858,
+      "basis": "2026中报p137受限货币资金46,372,561.52元；按三季度差额封顶",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "002415.SZ",
+      "name": "海康威视",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 4.078678,
+      "q3_cash_minus_ce_yi": 4.821486,
+      "deduct_yi": 4.078678,
+      "basis": "2026中报p100-101受限资产表407,867,779.21元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600941.SH",
+      "name": "中国移动",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 27.81,
+      "q3_cash_minus_ce_yi": 986.34,
+      "deduct_yi": 27.81,
+      "basis": "2026中报p75受限制银行存款2,781百万元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "601728.SH",
+      "name": "中国电信",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 30.539986,
+      "q3_cash_minus_ce_yi": 242.93668,
+      "deduct_yi": 30.539986,
+      "basis": "2026中报p91受限货币资金3,053,998,649.19元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600600.SH",
+      "name": "青岛啤酒",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 4.371008,
+      "q3_cash_minus_ce_yi": 75.037887,
+      "deduct_yi": 4.371008,
+      "basis": "2026中报p67、p119受限存放央行402,972,882元与受限其他货币资金34,127,914元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600887.SH",
+      "name": "伊利股份",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 26.964841,
+      "q3_cash_minus_ce_yi": 30.948986,
+      "deduct_yi": 26.964841,
+      "basis": "2026中报p147法定准备金2,656,550,068.76元、担保保证金35,522,443.96元、已抵押及其他4,411,615.66元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "603288.SH",
+      "name": "海天味业",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.138493,
+      "q3_cash_minus_ce_yi": 97.211187,
+      "deduct_yi": 0.138493,
+      "basis": "2026中报p112受限货币资金13,849,263.55元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "605499.SH",
+      "name": "东鹏饮料",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.08468,
+      "q3_cash_minus_ce_yi": 96.35689,
+      "deduct_yi": 0.08468,
+      "basis": "2026中报p137受限货币资金8,468,012.25元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "601600.SH",
+      "name": "中国铝业",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 11.76422,
+      "q3_cash_minus_ce_yi": 12.37868,
+      "deduct_yi": 11.76422,
+      "basis": "2026中报p125受限货币资金1,176,422千元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "000807.SZ",
+      "name": "云铝股份",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 1.172512,
+      "q3_cash_minus_ce_yi": 1.219213,
+      "deduct_yi": 1.172512,
+      "basis": "2026中报p96受限货币资金117,251,195.63元（土地复垦及环境治理）",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600018.SH",
+      "name": "上港集团",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.119334,
+      "q3_cash_minus_ce_yi": 0.126134,
+      "deduct_yi": 0.119334,
+      "basis": "2026中报p155受限货币资金11,933,350.25元（冻结）",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600236.SH",
+      "name": "桂冠电力",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.352897,
+      "q3_cash_minus_ce_yi": 0.352897,
+      "deduct_yi": 0.352897,
+      "basis": "2026中报p143受限货币资金35,289,700元",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600377.SH",
+      "name": "宁沪高速",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 0.000743,
+      "q3_cash_minus_ce_yi": 0,
+      "deduct_yi": 0,
+      "basis": "2026中报p149受限货币资金74,266.86元；三季度货币资金等于现金等价物，无差额",
+      "cash_diff_date": "2026-09-30"
+    },
+    {
+      "code": "600350.SH",
+      "name": "山东高速",
+      "report_date": "2026-06-30",
+      "restricted_cash_yi": 2.081137,
+      "q3_cash_minus_ce_yi": 2.256723,
+      "deduct_yi": 2.081137,
+      "basis": "2026中报p184受限货币资金208,113,659.73元",
+      "cash_diff_date": "2026-09-30"
+    }
+  ]
+}

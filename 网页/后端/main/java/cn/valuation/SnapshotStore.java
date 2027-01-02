@@ -21,7 +21,7 @@ final class SnapshotStore {
     private static final List<String> FIELDS = List.of(("""
             code name sector track date period notice price market pe pb em_pe em_pb pe_pos pb_pos pe_start pb_start
             pe_n pb_n peg roe roa gross div_yield div_year div_cash div_count div_yield_3y dps shares leverage bps cfo cfo_per_share fcf rev parent adj score full_rank
-            selected rank global_rank price_status fair_plo fair_phi val_stress val_central_final val_recovery val_note
+            selected rank global_rank price_status fair_plo fair_phi val_stress val_central_final val_recovery val_note central_dcf terminal_share_equity_lo
             valuation_conflict valuation_disagreement dividend_quality_label dividend_quality_note
             dividend_5y payout_avg payout_cum dividend_streak dividend_cash_yield_5y
             ah_spread ah_tier leader_status risk_note
@@ -87,7 +87,7 @@ final class SnapshotStore {
             if (!reason.isTextual()) throw new IOException("无效的入选说明");
         if (!source.path("publication_hold").asText("").isEmpty()) {
             for (String key : List.of("fair_plo", "fair_phi", "val_stress", "val_central_final", "val_recovery", "central_gap",
-                    "val_note", "valuation_conflict", "valuation_disagreement"))
+                    "central_dcf", "terminal_share_equity_lo", "val_note", "valuation_conflict", "valuation_disagreement"))
                 row.putNull(key);
             row.put("price_status", "暂停估值");
             row.put("eligible", false);
@@ -202,6 +202,22 @@ final class SnapshotStore {
         if ("估值缺失".equals(s.path("price_status").asText()) && !eligible) return;
         double lo = s.path("fair_plo").asDouble(), hi = s.path("fair_phi").asDouble();
         double center = s.path("val_central_final").asDouble(), price = s.get("price").asDouble();
+        var dcf = s.path("central_dcf");
+        if (!dcf.isMissingNode() && !dcf.isNull()) {
+            for (String key : List.of("explicit", "terminal", "bridge", "rate", "growth", "years"))
+                if (!finite(dcf.path(key))) throw new IOException("中性现金流字段缺失 " + code);
+            double terminal = dcf.get("terminal").asDouble();
+            double equity = dcf.get("explicit").asDouble() + terminal + dcf.get("bridge").asDouble();
+            var economic = s.path("forecast_inputs").path("economic_minority");
+            double parentShare = economic.isObject() && finite(economic.path("share"))
+                    ? 1 - economic.get("share").asDouble() : 1.0;
+            if (!Double.isFinite(equity) || Math.abs(Math.max(0, equity) - center) > 1e-8 * Math.max(1, center)
+                    || dcf.get("rate").asDouble() - dcf.get("growth").asDouble() < .02 - 1e-12
+                    || (center > 0 && terminal > 0 && (!finite(s.path("terminal_share_equity_lo"))
+                    || Math.abs(s.get("terminal_share_equity_lo").asDouble() * center - terminal * parentShare)
+                        > 1e-8 * Math.max(1, terminal))))
+                throw new IOException("中性现金流拆解与股权价值不一致 " + code);
+        }
         String status = price < lo ? "低于区间" : price > hi ? "高于区间" : "区间内";
         if (!meetsFloor(s, "fair_plo", 0) || !finite(s.path("fair_phi"))
                 || !finite(s.path("val_central_final")) || !Double.isFinite(center/price)
@@ -296,6 +312,8 @@ final class SnapshotStore {
             var central = row.path("val_central_final");
             if (!finite(central) || central.asDouble() < 0 || s.path("val_partial").asBoolean()
                     || "估值缺失".equals(row.path("price_status").asText())) {
+                row.putNull("central_dcf");
+                row.putNull("terminal_share_equity_lo");
                 row.putNull("central_gap");
             } else {
                 double gap = central.asDouble() / s.get("price").asDouble() - 1;

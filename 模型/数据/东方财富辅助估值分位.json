@@ -14,7 +14,7 @@
     "points": "fraction × 100。仅作方向性交叉核验；可得样本较短，不等同于同花顺十年分位。"
   },
   "coverage": {
-    "instrument_count": 45,
+    "instrument_count": 47,
     "sample_start_min": "2018-01-02",
     "sample_start_max": "2022-04-21",
     "sample_end_max": "2026-12-31",
@@ -1460,6 +1460,70 @@
         "ths_points": 93.407499,
         "gap_vs_ths_points": -1.3745319670329792,
         "relative_value_gap_vs_ths": 9.938324641307026e-10
+      }
+    },
+    "002001.SZ": {
+      "code": "002001.SZ",
+      "name": "新和成",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 11.27433575,
+        "percentile_fraction": 0.1671245421245421,
+        "percentile_points": 16.71245421245421,
+        "observations": 2184,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-31",
+        "min": 8.8756984,
+        "max": 44.95906227,
+        "ths_points": 15.904409,
+        "gap_vs_ths_points": 0.8080452124542123,
+        "relative_value_gap_vs_ths": 8.86891509238151e-13
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 2.25531785,
+        "percentile_fraction": 0.23717948717948717,
+        "percentile_points": 23.717948717948715,
+        "observations": 2184,
+        "sample_start": "2018-01-02",
+        "sample_end": "2026-12-31",
+        "min": 1.84161679,
+        "max": 5.00488592,
+        "ths_points": 19.200659,
+        "gap_vs_ths_points": 4.517289717948714,
+        "relative_value_gap_vs_ths": 2.2741803095349395e-10
+      }
+    },
+    "600989.SH": {
+      "code": "600989.SH",
+      "name": "宝丰能源",
+      "pe": {
+        "field": "PE_TTM",
+        "value": 9.76923563,
+        "percentile_fraction": 0.025889967637540454,
+        "percentile_points": 2.5889967637540456,
+        "observations": 1854,
+        "sample_start": "2019-05-16",
+        "sample_end": "2026-12-31",
+        "min": 8.45321825,
+        "max": 36.87155253,
+        "ths_points": 2.914193,
+        "gap_vs_ths_points": -0.3251962362459544,
+        "relative_value_gap_vs_ths": 3.698755227176642e-10
+      },
+      "pb": {
+        "field": "PB_MRQ",
+        "value": 2.87822775,
+        "percentile_fraction": 0.33980582524271846,
+        "percentile_points": 33.980582524271846,
+        "observations": 1854,
+        "sample_start": "2019-05-16",
+        "sample_end": "2026-12-31",
+        "min": 2.30624189,
+        "max": 8.39736143,
+        "ths_points": 29.681597,
+        "gap_vs_ths_points": 4.2989855242718455,
+        "relative_value_gap_vs_ths": 1.2738741706018447e-09
       }
     }
   }

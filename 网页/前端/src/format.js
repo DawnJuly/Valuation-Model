@@ -40,7 +40,7 @@ export function publishedStock(stock) {
   if (!stock.publication_hold) return stock
   return { ...stock, selected:false, eligible:false, rank:null, global_rank:null, price_status:'暂停估值',
     fair_plo:null, fair_phi:null, val_stress:null, val_central_final:null, val_recovery:null, central_gap:null,
-    val_note:null, valuation_conflict:null, valuation_disagreement:false }
+    central_dcf:null, terminal_share_equity_lo:null, val_note:null, valuation_conflict:null, valuation_disagreement:false }
 }
 // 因子定义的第 4 列是业务键。数值索引取自 factor_ids，始终和定义一起移动。
 export function orderedFactors({ factors, factor_ids }) {

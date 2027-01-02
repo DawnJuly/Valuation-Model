@@ -74,7 +74,7 @@ class NonFerrousMetals(IndustryModel):
         anchor = base * price_factor
         normal = anchor * conversion
         start = min(base, 1.5 * anchor) * conversion
-        fcf = stock.get('fcf')
+        fcf = stock.get('equity_cash', {}).get('ttm', stock.get('fcf'))
         share = stock.get('cash_parent_share')
         if positive(fcf) and positive(share):
             start = min(start, fcf * share)
@@ -148,7 +148,7 @@ class Securities(IndustryModel):
 
     def quality_note(self, ctx, lines, items):
         lines.extend(['', '### 正常化 ROE 与 PB-ROE 剩余收益', '',
-                      '证券以 PB-ROE 剩余收益为主口径：正常化 ROE 封顶综合券商 9.5%、互联网券商 13.0%，起点 ROE 取当前（TTM）ROE（封顶），账面按留存收益复利增长；2025 年日均股基成交额 2.05 万亿元（+70%）、两融均值 2.08 万亿元（+33%）为高基数，不预测成交量与自营投资收益周期。国泰海通 2025 年归母含合并海通一次性项（278.09 亿元；扣非 213.88 亿元），正常化 ROE 以三年/五年中位锚为准并封顶，不采用一次性收益。东财当前 PB 与 ROE 隐含的成长预期高于正常化假设，若现价明显高于模型中性值以分歧提示呈现，不调参迎合。', ''])
+                      '证券以 PB-ROE 剩余收益为主口径：正常化 ROE 封顶综合券商 9.5%、互联网券商 13.0%，起点 ROE 取当前（TTM）ROE（封顶），账面按留存收益复利增长；2025 年日均股基成交额 2.05 万亿元（+70%）、两融均值 2.08 万亿元（+33%）为高基数，不预测成交量与自营投资收益周期。正常化 ROE 以三年/五年中位锚为准并封顶，不采用一次性并购收益；若现价明显高于模型中性值，以分歧提示呈现，不调参迎合。', ''])
         rows = []
         for stock in items:
             cap = SECURITIES_CAP.get(stock.get('track')) or .095
@@ -207,8 +207,18 @@ class Ports(IndustryModel):
         return forecast or None
 
     def quality_note(self, ctx, lines, items):
+        sotp = next(((s.get('forecast_inputs') or {}) for s in items
+                     if (s.get('forecast_inputs') or {}).get('method') == 'sotp_core_investments'), None)
+        if sotp:
+            pe = sotp.get('core_pe') or [10, 12, 14]
+            discount = sotp.get('portfolio_discount') or [.55, .70, .85]
+            basis = (f'港口样本采用核心经营PE＋股权投资组合NAV：先按正常化核心利润率计算税后核心归母'
+                     f'（已剔除投资净收益和公允价值变动），给{pe[0]:g}／{pe[1]:g}／{pe[2]:g}倍，'
+                     f'再加长期股权投资及其他权益投资账面价值的{discount[0]:.2f}／{discount[1]:.2f}／{discount[2]:.2f}倍。')
+        else:
+            basis = '港口样本未触发核心经营PE＋股权投资组合NAV，按港口主业 FCFF 与已披露投资组合估值。'
         lines.extend(['', '### 港口主业 FCFF 与投资组合加回', '',
-                      '上港集团为核心经营PE＋股权投资组合NAV：先按正常化核心利润率计算税后核心归母（已剔除投资净收益和公允价值变动），给10／12／14倍，再加长期股权投资账面价值的0.55／0.70／0.85倍。两段避免重复计价，但投资账面价值与可回收价值、核心利润率正常化仍是主要不确定性。', ''])
+                      basis + '两段避免重复计价，但投资账面价值与可回收价值、核心利润率正常化仍是主要不确定性。', ''])
         rows = []
         for stock in items:
             f = stock.get('forecast_inputs') or {}

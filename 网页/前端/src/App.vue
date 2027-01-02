@@ -1,13 +1,20 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import { LayoutDashboard, Settings2, Layers3, BookOpen, Download, CalendarDays, Search, ChevronDown,
   Star, X, ArrowDown, ArrowUp, ChevronsUpDown, Building2, BookmarkCheck, ChartNoAxesCombined,
   ArrowUpRight, RefreshCw, Columns2, Sun, Moon } from '@lucide/vue'
-import Detail from './Detail.vue'
+// 桌面首屏必需详情，让组件请求和榜单解析并行。窄屏仍按需加载。
+let detailImport
+const loadDetail = () => detailImport ??= import('./Detail.vue').catch(error => {
+  detailImport = undefined
+  throw error
+})
+const Detail = defineAsyncComponent(loadDetail)
 import { chartEntry, invalidateCharts } from './kline'
+import StockRow from './StockRow.vue'
 import ColumnEditor from './ColumnEditor.vue'
 import { defaults, headers as makeHeaders, cleanColumns, restoreColumns, preferenceKey, dashboardStock } from './columns'
-import Updates from './Updates.vue'
+const Updates = defineAsyncComponent(() => import('./Updates.vue'))
 import Comparison from './Comparison.vue'
 import { num, pct, status, industryStats, orderedFactors, ranking, sortRows } from './format'
 const pages = [['估值总览',LayoutDashboard],['行业对比',Layers3],['模型说明',BookOpen]]
@@ -24,6 +31,7 @@ const key = ref('displayRank'), direction = ref(1), current = ref(''), mobile = 
 const table = ref(), compare = ref(), slider = ref()
 const compact = window.matchMedia('(max-width: 960px)')
 const narrow = ref(compact.matches)
+if (!narrow.value) loadDetail().catch(()=>{})
 function resize(event) {
   narrow.value = event.matches
   mobile.value = false
@@ -54,14 +62,14 @@ watch([table,columns],([el],_,cleanup)=>{
   const grid=el.querySelector('table')
   let pinned=0, edges=[], clipped=new Set()
   function sync() {
-    const x=el.scrollLeft
+    const x=el.scrollLeft, width=el.clientWidth
     bar.value=x
     // 冻结列或窗口边缘遮住数字时隐藏该格，避免把 6.47% 的尾数看成 47%。
     const next=new Set()
     for (const {key,start,end} of edges) {
       const left=start-x, right=end-x
-      if (right-left>el.clientWidth-pinned) continue
-      if ((left<pinned-1 && right>pinned) || (right>el.clientWidth+1 && left<el.clientWidth)) next.add(key)
+      if (right-left>width-pinned) continue
+      if ((left<pinned-1 && right>pinned) || (right>width+1 && left<width)) next.add(key)
     }
     for (const key of clipped) if (!next.has(key)) grid.style.removeProperty(key)
     for (const key of next) if (!clipped.has(key)) grid.style.setProperty(key,'inset(50%)')
@@ -307,20 +315,11 @@ function setFilter(label) {
                     </button>
                   </th>
                 </tr></thead>
-                <tbody><tr v-for="s in rows" :key="s.code" v-memo="[s,s===active,favoriteSet.has(s.code),board.rank(s),columns]" :class="{focus:s===active}" @click="choose(s)">
-                  <td v-for="c in columns" :key="c.key" :data-column="c.key" :class="c.color?.(s[c.key])">
-                    <template v-if="c.key==='name'">
-                      <button class="name" @click.stop="choose(s)">{{ s.name }}<Star v-if="favoriteSet.has(s.code)" class="gold" :size="13"/></button><small>{{ s.code.slice(0,6) }} · {{ s.sector }}</small>
-                      <small v-if="s.publication_hold && !visibleKeys.includes('price_status')" class="p4">暂停估值</small>
-                    </template>
-                    <div v-else :style="{clipPath:`var(--clip-${c.key}, none)`}">
-                      <span v-if="c.key==='displayRank'" class="rank" :class="'r'+board.rank(s)">{{ board.rank(s) ?? '—' }}</span>
-                      <template v-else-if="c.key==='score'"><b class="score">{{ num(s.score) }}</b><div class="track"><i :style="{width:s.score+'%'}"/></div></template>
-                      <span v-else-if="c.key==='price_status'" class="pill" :class="'p'+status.indexOf(s.price_status)">{{ s.price_status }}</span>
-                      <template v-else>{{ c.format(s[c.key]) }}</template>
-                    </div>
-                  </td>
-                </tr></tbody>
+                <tbody>
+                  <StockRow v-for="s in rows" :key="s.code" :s="s" :columns="columns" :active="s===active"
+                    :favorite="favoriteSet.has(s.code)" :rank="board.rank(s)" :show-status="visibleKeys.includes('price_status')"
+                    @choose="choose"/>
+                </tbody>
               </table>
               <div v-if="!rows.length" class="empty"><Search :size="24"/><p>{{ scope===2&&!starred?'打开企业详情后点击星标加入自选':'当前条件没有匹配企业' }}</p><button class="on" @click="navigate(page,'',0)">查看样本池</button></div>
             </div>
@@ -349,7 +348,7 @@ function setFilter(label) {
         <p>涨跌幅 =（本期收盘价 ÷ 可比前收 − 1）× 100%。可比前收取上一交易周期收盘价，跨除权除息时按因子折算。日线参考价按分取整。首根无前收或缺少可靠因子时显示「—」。核心指标使用标注日期的快照，不随光标回溯。</p>
         <h3>数据更新与排名</h3>
         <p>「排名」在研究池显示研究池排名，在样本池和自选中显示样本池排名。选择行业、搜索、筛选和点击表头排序都不会重新编号。</p>
-        <p>「更新最新收盘价」调用采集脚本，抓取并核对 A/H 股最近共同收盘行情、汇率、分红和估值序列。市值、PE、PB 和股息率使用当日收盘价、生效股本及已核验的财报和分红数据。历史分位影响评分，行业模型根据经营假设计算三种情景价格。审计通过后按行业名额确定入选企业，计算样本池和研究池排名，并自动载入。手工排序和筛选条件保留。</p>
+        <p>「刷新收盘价」调用采集脚本，抓取并核对 A/H 股最近共同收盘行情、汇率、分红和估值序列。市值、PE、PB 和股息率使用当日收盘价、生效股本及已核验的财报和分红数据。历史分位影响评分，行业模型根据经营假设计算三种情景价格。审计通过后按行业名额确定入选企业，计算样本池和研究池排名，并自动载入。手工排序和筛选条件保留。</p>
         <p>「更新全部财报」先扫描归档，再核对公告、三表和比较工作簿。按收盘日逐家选取已披露的完整三表，重算 ROE、毛利率和排名。未披露新一期时标明沿用的报告期。</p>
         <h3>估值区间</h3>
         <p>压力、中性和修复情景来自行业模型。蓝色带表示估值区间，竖线表示中性价，菱形表示收盘价。区间不代表统计置信水平。中性价空间 = 中性价 ÷ 收盘价 − 1。正空间标红，负空间标绿。缺失或不适用显示为「—」。十年分位仅用同花顺。同花顺 PE 缺失时用已核对的东方财富同日倍数，PE 分位留空。归母亏损、倍数非正或重大差异无法解释时单独暂停该企业估值。</p>

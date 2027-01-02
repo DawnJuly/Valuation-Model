@@ -16,13 +16,19 @@
     "observations": "官方日度 trend_list 在 period=10 窗口内的记录数；上市不足十年者从可得日期起算。"
   },
   "coverage": {
-    "instrument_count": 45,
-    "metric_count": 90,
+    "instrument_count": 47,
+    "metric_count": 94,
     "missing_metric_count": 0,
     "earliest_sample_start": "2017-01-03",
     "latest_sample_start": "2022-04-21",
-    "full_window_count": 39,
+    "full_window_count": 40,
     "shorter_history": [
+      {
+        "code": "600989.SH",
+        "name": "宝丰能源",
+        "start": "2019-05-16",
+        "observations": 1854
+      },
       {
         "code": "600938.SH",
         "name": "中国海油",
@@ -236,6 +242,96 @@
         "history_min": 0.92255955030134,
         "history_max": 9.8585880134399,
         "industry_last": 2.05945802,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      }
+    },
+    "002001.SZ": {
+      "code": "002001.SZ",
+      "name": "新和成",
+      "sector": "化工",
+      "pe": {
+        "field": "stock_pe",
+        "value": 11.27433575001,
+        "model_value_relative_gap": null,
+        "quantile_points": 15.904409,
+        "quantile_fraction": 0.15904409,
+        "quantile_points_raw": "15.90440900",
+        "thirty": 15.0312952328476,
+        "seventy": 19.6410356820063,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 8.6184317780562,
+        "history_max": 41.343051897087,
+        "industry_last": 19.916149512075,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      },
+      "pb": {
+        "field": "stock_pb",
+        "value": 2.2553178505129,
+        "model_value_relative_gap": null,
+        "quantile_points": 19.200659,
+        "quantile_fraction": 0.19200659,
+        "quantile_points_raw": "19.20065900",
+        "thirty": 2.39277207442284,
+        "seventy": 3.17873105937215,
+        "observations": 2428,
+        "sample_start": "2017-01-03",
+        "sample_end": "2026-12-31",
+        "history_min": 1.8965904305544,
+        "history_max": 6.8196148360249,
+        "industry_last": 1.8883506216089,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      }
+    },
+    "600989.SH": {
+      "code": "600989.SH",
+      "name": "宝丰能源",
+      "sector": "化工",
+      "pe": {
+        "field": "stock_pe",
+        "value": 9.7692356263866,
+        "model_value_relative_gap": null,
+        "quantile_points": 2.914193,
+        "quantile_fraction": 0.02914193,
+        "quantile_points_raw": "2.91419300",
+        "thirty": 15.7336392920149,
+        "seventy": 19.1819564834448,
+        "observations": 1854,
+        "sample_start": "2019-05-16",
+        "sample_end": "2026-12-31",
+        "history_min": 8.4532182541747,
+        "history_max": 32.869315041989,
+        "industry_last": 17.6631665,
+        "extension": {
+          "extended": false,
+          "official_last_date": "2026-12-31"
+        }
+      },
+      "pb": {
+        "field": "stock_pb",
+        "value": 2.8782277536665,
+        "model_value_relative_gap": null,
+        "quantile_points": 29.681597,
+        "quantile_fraction": 0.29681597,
+        "quantile_points_raw": "29.68159700",
+        "thirty": 2.880473110936,
+        "seventy": 3.38817503927489,
+        "observations": 1854,
+        "sample_start": "2019-05-16",
+        "sample_end": "2026-12-31",
+        "history_min": 2.438415786959,
+        "history_max": 8.3973614310069,
+        "industry_last": 1.06281169,
         "extension": {
           "extended": false,
           "official_last_date": "2026-12-31"

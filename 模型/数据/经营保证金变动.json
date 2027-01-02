@@ -1,0 +1,72 @@
+{
+  "basis": "合并经营现金流中的票据、保函等经营保证金变动，元。收回为正，缴存为负。annual 为全年净影响，ytd_delta 为本年累计与上年同期的影响之差。",
+  "rows": [
+    {
+      "code": "000651.SZ",
+      "period": "2021-12-31",
+      "notice": "2022-04-30",
+      "source": "https://static.cninfo.com.cn/finalpage/2022-04-30/1213262535.PDF",
+      "pages": [
+        203
+      ],
+      "kind": "annual",
+      "cfo_effect_yuan": 365621858.72
+    },
+    {
+      "code": "000651.SZ",
+      "period": "2022-12-31",
+      "notice": "2023-04-29",
+      "source": "https://static.cninfo.com.cn/finalpage/2023-04-29/1216702261.PDF",
+      "pages": [
+        195
+      ],
+      "kind": "annual",
+      "cfo_effect_yuan": 630231744.37
+    },
+    {
+      "code": "000651.SZ",
+      "period": "2023-12-31",
+      "notice": "2024-04-30",
+      "source": "https://static.cninfo.com.cn/finalpage/2024-04-30/1219928418.PDF",
+      "pages": [
+        211
+      ],
+      "kind": "annual",
+      "cfo_effect_yuan": -5911533582.83
+    },
+    {
+      "code": "000651.SZ",
+      "period": "2024-12-31",
+      "notice": "2025-04-28",
+      "source": "https://static.cninfo.com.cn/finalpage/2025-04-28/1223330631.PDF",
+      "pages": [
+        205,
+        206
+      ],
+      "kind": "annual",
+      "cfo_effect_yuan": -950809072.53
+    },
+    {
+      "code": "000651.SZ",
+      "period": "2025-12-31",
+      "notice": "2026-04-29",
+      "source": "https://static.cninfo.com.cn/finalpage/2026-04-29/1225250396.PDF",
+      "pages": [
+        180
+      ],
+      "kind": "annual",
+      "cfo_effect_yuan": 15667164024.7
+    },
+    {
+      "code": "000651.SZ",
+      "period": "2026-09-30",
+      "notice": "2026-10-27",
+      "source": "https://static.cninfo.com.cn/finalpage/2026-10-27/1225627217.PDF",
+      "pages": [
+        3
+      ],
+      "kind": "ytd_delta",
+      "cfo_effect_yuan": -13617000000
+    }
+  ]
+}

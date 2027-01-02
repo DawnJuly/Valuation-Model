@@ -364,9 +364,10 @@ def update_prices_and_scores(d, eligibility_date, *, sensitivity=False):
        s['val_ev_multiple']=ratio(s['market'],ev['amount']) if ev else None
        s['history_reference']=bool(active)
        s['history_applied']=False
+       s.pop('central_dcf',None)
        s['terminal_share_lo']=s['terminal_share_hi']=None
        s['terminal_share_equity_lo']=s['terminal_share_equity_hi']=None
-       # 银行ROE复核已在Banks.inputs内按显式白名单判断；不再传递整个字典的真值。
+       # 银行正常化ROE分支由Banks.inputs按年报ROE路径统一判定；不再传递整个字典的真值。
        stress, central, recovery=((None,None,None) if s.get('publication_hold') else
                                   run_cases(s,industry[group],d['sectors'][group],d['asof'],False))
        s.update(val_stress=stress,val_central=central,val_recovery=recovery)

@@ -22,8 +22,9 @@
   ``unverified``（结构有效但内容无法确认），不会被当作 ``verified``。
 * 文本提取优先用 PyMuPDF（对中文 CID 字体、乱码 PDF 的还原明显更稳），
   没有安装时自动退回 pypdf。两者都只作为可选后端，模块导入不强制要求任何
-  第三方 PDF 库；结构校验在有 pypdf 时检查可打开与页数，没有 pypdf 时退回
-  PyMuPDF，再没有就只做头尾/大小检查。
+  第三方 PDF 库；结构校验先检查文件头尾与大小，再用 PyMuPDF 确认可打开与
+  页数（大文件通常只需几毫秒），PyMuPDF 不可用或打不开时退回 pypdf，
+  两者都没有就只做头尾/大小检查。
 * 多页策略：先读前 ``FIRST_PAGES`` 页，只有未通过时才继续读更多页，最多
   ``MAX_PAGES`` 页。真实归档里不少报告的标题/公司名在封面目录之后（第 5~20 页），
   只看首页会大面积误杀。
@@ -565,8 +566,28 @@ def check_structure(path: str | Path) -> tuple[bool, str, int]:
     if b"%%EOF" not in tail:
         return False, "缺少 %%EOF 文件尾", 0
 
-    # 能被解析器打开且至少一页；优先 pypdf（可捕获 xref/对象损坏）。
+    # 能被解析器打开且至少一页。PyMuPDF 校验大文件通常只要几毫秒，先跑它；
+    # 打不开或不可用时再用 pypdf 复核（两者任一可打开即视为结构有效，
+    # 与原先"pypdf 优先、PyMuPDF 兜底"的最终判定一致）。
+    fitz_error = ""
     pypdf_error = ""
+    try:
+        import pymupdf  # type: ignore
+    except Exception:  # pragma: no cover - 取决于环境
+        pymupdf = None
+    if pymupdf is not None:
+        try:
+            doc = pymupdf.open(str(p))
+            try:
+                n = doc.page_count
+            finally:
+                doc.close()
+            if n > 0:
+                return True, f"结构有效（PyMuPDF 可打开，{n} 页）", n
+            fitz_error = "页数为 0"
+        except Exception as exc:
+            fitz_error = f"{type(exc).__name__}: {exc}"
+
     try:
         import pypdf  # noqa: WPS433 (延迟导入，保持模块导入无三方依赖)
     except Exception:  # pragma: no cover - 取决于环境
@@ -582,30 +603,18 @@ def check_structure(path: str | Path) -> tuple[bool, str, int]:
             n = len(reader.pages)
             if n <= 0:
                 return False, "PDF 页数为 0", 0
+            if fitz_error:
+                return True, f"结构有效（PyMuPDF 打开失败: {fitz_error}；pypdf 可打开，{n} 页）", n
             return True, f"结构有效（pypdf 可打开，{n} 页）", n
         except Exception as exc:
             pypdf_error = f"{type(exc).__name__}: {exc}"
 
-    # pypdf 不可用或打不开：有 PyMuPDF 时作为兜底再确认一次。
-    try:
-        import pymupdf  # type: ignore
-    except Exception:
-        pymupdf = None
-    if pymupdf is not None:
-        try:
-            doc = pymupdf.open(str(p))
-            n = doc.page_count
-            doc.close()
-            if n <= 0:
-                return False, "PDF 页数为 0", 0
-            if pypdf_error:
-                return True, f"结构有效（pypdf 打开失败: {pypdf_error}；PyMuPDF 可打开，{n} 页）", n
-            return True, f"结构有效（PyMuPDF 可打开，{n} 页）", n
-        except Exception as exc:
-            return False, f"PDF 无法打开：pypdf={pypdf_error or '不可用'}；PyMuPDF={type(exc).__name__}: {exc}", 0
-
-    if pypdf_error:
-        return False, f"PDF 无法打开：{pypdf_error}", 0
+    if pymupdf is not None or pypdf is not None:
+        return (
+            False,
+            f"PDF 无法打开：PyMuPDF={fitz_error or '不可用'}；pypdf={pypdf_error or '不可用'}",
+            0,
+        )
     # 两个库都没有时只能依赖头尾/大小，至少保证不崩。
     return True, "仅完成文件头/尾/大小检查（未安装 pypdf/PyMuPDF）", 0
 
@@ -774,6 +783,83 @@ def _extract_once(
     return extract_pages(path, n_pages, backend=backend)
 
 
+class _PageCursor:
+    """在同一个已打开的文档上增量抽页。
+
+    ``validate_pdf`` 按 2 → 10 → 24 页逐级读取；原先每一级都重新打开文档并
+    重抽前面的页。这里保留同一个解析器句柄与已抽出的页，逐级只追加新页，
+    返回的仍是"前 limit 页"的完整列表，文本与 ``extract_pages`` 完全一致。
+    任何抽取异常都退回 ``extract_pages`` 的原有降级路径（auto 模式换后端重试）。
+    """
+
+    def __init__(self, path: Path, backend: str):
+        self.path = path
+        self.backend = backend
+        self.kind = ""
+        self.handle = None
+        self.pages: list[str] = []
+
+    def _order(self) -> list[str]:
+        if self.backend == "pypdf":
+            return ["pypdf"]
+        if self.backend == "fitz":
+            return ["fitz"]
+        return ["fitz", "pypdf"]
+
+    def _open(self) -> None:
+        for name in self._order():
+            try:
+                if name == "fitz":
+                    import pymupdf  # type: ignore
+
+                    handle = pymupdf.open(str(self.path))
+                else:
+                    import pypdf
+
+                    handle = pypdf.PdfReader(str(self.path), strict=False)
+                    if getattr(handle, "is_encrypted", False):
+                        try:
+                            handle.decrypt("")
+                        except Exception:
+                            pass
+            except Exception:  # 尝试下一个后端；全部失败时由调用方走原降级路径
+                continue
+            self.kind = name
+            self.handle = handle
+            self.pages = []
+            return
+
+    def _extend(self, limit: int) -> tuple[list[str], str]:
+        if self.kind == "fitz":
+            upto = min(self.handle.page_count, limit)
+            for i in range(len(self.pages), upto):
+                self.pages.append(self.handle.load_page(i).get_text("text") or "")
+        else:
+            upto = min(len(self.handle.pages), limit)
+            for i in range(len(self.pages), upto):
+                self.pages.append(self.handle.pages[i].extract_text() or "")
+        return list(self.pages), self.kind
+
+    def read(self, limit: int) -> tuple[list[str], str]:
+        if self.handle is None:
+            self._open()
+            if self.handle is None:
+                return extract_pages(self.path, limit, backend=self.backend)
+        try:
+            return self._extend(limit)
+        except Exception:
+            self.close()
+            return extract_pages(self.path, limit, backend=self.backend)
+
+    def close(self) -> None:
+        handle, self.handle = self.handle, None
+        if handle is not None and self.kind == "fitz":
+            try:
+                handle.close()
+            except Exception:
+                pass
+
+
 def validate_pdf(
     path: str | Path,
     *,
@@ -808,24 +894,33 @@ def validate_pdf(
     last_pages: list[str] = []
     backend_used = ""
     pages_read = 0
-    for limit in _page_windows():
-        if page_count and limit > page_count:
-            limit = page_count
-        if pages_read and limit <= pages_read:
-            continue
-        pages, backend_used = _extract_once(p, limit, text_extractor, backend)
-        pages_read = len(pages)
-        # 合并本次抽到的全部页；空文本页也保留分隔符。
-        last_pages = pages
-        combined = "\n".join(pages)
-        last = analyze_text(combined, company=company, year=year, kind=kind, code=code, aliases=aliases)
-        if last.status == STATUS_VERIFIED:
-            break
-        # 已经读到实际页数上限时不再重复。
-        if not page_count and len(pages) < limit:
-            break
-        if page_count and pages_read >= page_count:
-            break
+    # 注入提取器由测试控制每次调用参数，保持逐级调用；内置提取器复用同一文档增量抽页。
+    cursor = _PageCursor(p, backend) if text_extractor is None else None
+    try:
+        for limit in _page_windows():
+            if page_count and limit > page_count:
+                limit = page_count
+            if pages_read and limit <= pages_read:
+                continue
+            if cursor is not None:
+                pages, backend_used = cursor.read(limit)
+            else:
+                pages, backend_used = _extract_once(p, limit, text_extractor, backend)
+            pages_read = len(pages)
+            # 合并本次抽到的全部页；空文本页也保留分隔符。
+            last_pages = pages
+            combined = "\n".join(pages)
+            last = analyze_text(combined, company=company, year=year, kind=kind, code=code, aliases=aliases)
+            if last.status == STATUS_VERIFIED:
+                break
+            # 已经读到实际页数上限时不再重复。
+            if not page_count and len(pages) < limit:
+                break
+            if page_count and pages_read >= page_count:
+                break
+    finally:
+        if cursor is not None:
+            cursor.close()
 
     # 元数据标题兜底：正文已 verified 时不看标题；正文 mismatch 时不被标题推翻；
     # 只有正文 unverified（封面图片/文字层错位/无文字层）才尝试，且标题自身必须

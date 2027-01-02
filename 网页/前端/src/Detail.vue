@@ -80,6 +80,18 @@ const cash = [['派现所属年度','div_year',n=>n??'—'], ['派现次数','di
         </p>
       </div>
       <template v-if="!stock.publication_hold">
+      <template v-if="stock.central_dcf && scale">
+        <h3>中性价拆解 · 元 / 股</h3>
+        <dl class="dcf">
+          <div><dt>前 {{ stock.central_dcf.years }} 年现值</dt><dd>{{ num(stock.central_dcf.explicit) }}</dd></div>
+          <div><dt>终值现值</dt><dd>{{ num(stock.central_dcf.terminal) }}</dd></div>
+          <div><dt>净调整</dt><dd>{{ signedNum(stock.central_dcf.bridge) }}</dd></div>
+          <div><dt>终值占股权</dt><dd>{{ pct(stock.terminal_share_equity_lo) }}</dd></div>
+          <div><dt>折现率</dt><dd>{{ pct(stock.central_dcf.rate) }}</dd></div>
+          <div><dt>永续增长率</dt><dd>{{ pct(stock.central_dcf.growth) }}</dd></div>
+        </dl>
+        <p class="hint">净调整含单列现金，或从企业价值到归母股权的债务、少数股东和投资等调整。终值占比越高，越应核查长期假设。</p>
+      </template>
       <h3>估值依据</h3>
       <p><b>{{ model.industry_valuation[stock.sector].method }}</b></p>
       <p>{{ stock.val_note || '暂无说明' }}</p>

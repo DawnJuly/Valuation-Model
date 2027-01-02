@@ -21,7 +21,7 @@ class Computer(IndustryModel):
 class Autos(IndustryModel):
     sector = '汽车及零部件'
     family = 'cycle'
-    method = '中周期净利率与股东现金流'
+    method = '统一所有者收益 DCF（三年显式）'
     forecast_sectors = ('汽车及零部件',)
 
     def forecast(self, env):
@@ -37,7 +37,7 @@ class Autos(IndustryModel):
 class HomeAppliances(IndustryModel):
     sector = '家电'
     family = 'growth'
-    method = '盈利锚 DCF（未做内需/出口分部）'
+    method = '统一所有者收益 DCF（未做内需/出口分部）'
 
     def audit(self, ctx):
         for stock in ctx.sector(self.sector):

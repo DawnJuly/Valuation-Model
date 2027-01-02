@@ -112,13 +112,17 @@ def pboc_rate(asof, session=None):
 
 
 def fx_reference(asof):
-    """取收盘采集环节保存的同日央行中间价，历史快照不跨日套用。"""
+    """取收盘采集环节保存的同日央行中间价，历史快照不跨日套用。
+
+    Fail closed: missing market file, stale as-of or missing FX reference is an
+    error, never a silent bypass of the 3% cross-check.
+    """
     path = DATA / '行情股本与分红.json'
     if not path.is_file():
-        return None
+        raise ValueError(f'{asof} 缺少行情股本与分红快照，无法核验港元汇率')
     market = json.loads(path.read_bytes())
     if market.get('asof') != asof:
-        return None
+        raise ValueError(f'行情股本与分红快照日期 {market.get("asof")} 与估值日 {asof} 不一致，无法核验港元汇率')
     reference = market.get('fx_reference')
     if not isinstance(reference, dict) or reference.get('asof') != asof or reference.get('cny_per_hkd') is None:
         raise ValueError(f'{asof} 缺少同日港元汇率核验值')
@@ -127,9 +131,11 @@ def fx_reference(asof):
 
 def check_fx(rate, reference):
     """按央行中间价作分母，严格小于 3%。十进制比较避免边界舍入。"""
+    if reference is None:
+        raise ValueError('缺少同日人民银行港元汇率参考值')
     try:
         used = Decimal(str(rate))
-        ref = Decimal(str(reference)) if reference is not None else used
+        ref = Decimal(str(reference))
     except InvalidOperation as exc:
         raise ValueError('无效港元汇率') from exc
     if any(not n.is_finite() or not Decimal('0.5') < n < Decimal('1.5') for n in (used, ref)):
@@ -143,7 +149,9 @@ def fx_rates(asof, session=None, *, reference=None):
     """取 Frankfurter 的港元/人民币日度中间价；当日未发布时以人民银行公告补齐。"""
     rates = request(f'{FX}/2016-01-01..{asof}', {'base': 'HKD', 'symbols': 'CNY'})['rates']
     if asof not in rates:
-        rate = reference if reference is not None else pboc_rate(asof, session)
+        if reference is None:
+            raise ValueError(f'{asof} 缺少同日港元汇率参考值，拒绝以行情自身充当基准')
+        rate = reference
         rates[asof] = {'CNY': rate}
         print(f'Frankfurter 尚未发布 {asof} 港元/人民币中间价，采用人民银行公告值 {rate:.5f}')
     return rates
@@ -250,6 +258,8 @@ def observations():
     with FILE.open(encoding='utf-8-sig') as f:
         for r in csv.DictReader(f):
             a, h, fx = (float(r[k]) for k in ('A股元','港股港元','元每港元'))
+            if not (a > 0 and h > 0 and fx > 0):
+                raise ValueError(f'{r.get("A代码")} {r.get("日期")} A/H 价格或汇率非正，拒绝计算折溢价')
             yield r, a, h, fx, a / (h * fx) - 1
 
 
@@ -265,6 +275,8 @@ def current_spreads(model):
             if r['日期'] != model['asof']:
                 continue
             a, h, fx = (float(r[k]) for k in ('A股元','港股港元','元每港元'))
+            if not (a > 0 and h > 0 and fx > 0):
+                raise ValueError(f"{r['A代码']} {r['日期']} A/H 价格或汇率非正，拒绝计算折溢价")
             check_fx(fx, reference)
             if shared_rate is not None and shared_rate != fx:
                 raise ValueError(f"{model['asof']} 配对间折算汇率不一致")

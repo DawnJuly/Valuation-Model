@@ -1,4 +1,4 @@
-"""同步看板不复权日线，成交量单位为股。图表数据不参与估值。"""
+"""同步看板不复权日线，成交量单位为股。收盘与除权参考同时用于总回报 β。"""
 import argparse
 import gzip
 import hashlib
@@ -237,9 +237,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--chart-quotes', type=Path, help='同日行情核对时取得的量额')
     parser.add_argument('--backfill', action='store_true', help='使用 BaoStock 和 AKShare 补缺历史成交额')
+    parser.add_argument('--snapshot', type=Path, default=ROOT/'模型/数据/model.json')
     args = parser.parse_args()
     quotes = json.loads(args.chart_quotes.read_bytes()) if args.chart_quotes else {}
-    model = json.loads((ROOT / '模型/数据/model.json').read_text(encoding='utf8'))
+    model = json.loads(args.snapshot.read_bytes())
     stocks = model['stocks']
     monthly = {s['code']: {} for s in stocks}
     for code, _, stamp, close, *_ in model['history']:

@@ -12,7 +12,7 @@ DATA = HERE.parents[1] / "数据"
 INSURANCE_FILE = DATA / "保险NBV分层.json"
 BANK_FILE = DATA / "银行DDM输入与分红口径.json"
 CACHE = DATA.parents[1] / "采集/数据/采集缓存/finance/ths"
-DDM_CENTRAL = {"rate": 0.105, "g": 0.025, "roe_adj": 0.0}
+DDM_CENTRAL = {"rate": 0.105, "roe_adj": 0.0}
 DDM_STRESS = {"rate": 0.125, "g": 0.015, "roe_adj": -0.01}
 DDM_RECOVERY = {"rate": 0.085, "g": 0.035, "roe_adj": 0.003}
 
@@ -30,25 +30,30 @@ def attach_inputs(data, inputs=None):
     """Attach explicit model inputs before valuation; no YAML or implicit flag changes ROE regimes."""
     inputs = inputs or load_inputs()
     layers = {c["code"]: c for c in inputs["insurance"].get("companies", [])}
-    banks = {c["code"]: c for c in inputs["banks"].get("banks", [])}
     for s in data["stocks"]:
         code = s["code"]
         if s["sector"] == "保险" and code in layers and layers[code].get("ev_date")==s.get("ev_period") and s.get("ev_amount") and s.get("ev_per_share"):
             s["nbv_layer"] = dict(layers[code], ev_per_share=s["ev_per_share"], ev_amount=s["ev_amount"])
         else:
             s.pop("nbv_layer", None)
-        if s["sector"] == "银行" and code in banks:
-            s.pop('payout_fy2025', None)
-            s['payout_fy'] = s.get('annual_payout')
-        else:
-            s.pop("payout_fy2025", None)
+        s.pop("payout_fy2025", None)
+        if s["sector"] == "银行":
+            s["payout_fy"] = s.get("annual_payout")
+
+
+MIN_TERMINAL_SPREAD = 0.02
 
 
 def dcf_detail(revenue, shares, start, end, h, r, g):
-    """Eight-year revenue x linear FCF-margin model; yi for flows, yuan/share for value."""
+    """Eight-year revenue x linear FCF-margin model; yi for flows, yuan/share for value.
+
+    The perpetual growth is capped at ``r - 2%`` exactly as in the main revenue
+    engine so the reverse diagnosis reconciles with the published valuation.
+    """
     if (not all(map(finite, (revenue, shares, start, end, h, r, g)))
             or not (shares > 0 and r > g > -1 and h > -1)):
         raise ValueError("DCF requires finite inputs, positive shares, h > -1 and r > g > -1")
+    g = min(g, r - MIN_TERMINAL_SPREAD)
     flows, pv = [], 0.0
     for t in range(1, 9):
         sales = revenue * (1 + h) ** min(t, 4) * (1 + (h + g) / 2) ** max(0, t - 4)
@@ -101,31 +106,39 @@ def _bisect(fn, lo, hi, target, iterations=100):
 def reverse_dcf(stock, profile, parameters, histmax):
     """Solve required single-lever values strictly inside this stock's existing revenue DCF."""
     f = stock["forecast_inputs"]
+    from cost_of_capital import scenario_parameters
+    parameters = scenario_parameters(stock, parameters)
     rev, shares, price = float(f["revenue"]), float(stock["shares"]), float(stock["price"])
     start, anchor, extra = float(f["begin"]), float(f["anchor"]), float(f["extra"])
     rlo, rhi, glo, ghi = map(float, parameters[1:5])
     r0, g0 = (rhi + rlo) / 2, (glo + ghi) / 2
     growth, up = float(profile["growth"]), float(profile["up"])
     h0 = growth + extra
-    base = dcf_detail(rev, shares, start, anchor, h0, r0, g0)["value"]
     down = float(profile["down"])
-    stress = dcf_detail(rev, shares, start, anchor * (1 - down), min(0.28, max(-0.035, h0 * .5)), rhi, glo)["value"]
-    recovery = dcf_detail(rev, shares, start, anchor * (1 + up), min(0.28, max(-0.035, h0 * 1.5)), rlo, ghi)["value"]
+    excess = (float(stock.get("excess_cash_ps") or 0.0)
+              + float(stock.get("post_period_capital_ps") or 0.0))
+    def revenue_value(s=start, e=anchor, h=h0, r=r0, g=g0):
+        return dcf_detail(rev, shares, s, e, h, r, g)["value"] + excess
+    base = revenue_value()
+    stress = revenue_value(e=anchor * (1 - down), h=h0 * .5, r=rhi, g=glo)
+    recovery = revenue_value(e=anchor * (1 + up), h=h0 * 1.5, r=rlo, g=ghi)
     def v(start=start, end=anchor, h=h0, r=r0, g=g0):
-        return dcf_detail(rev, shares, start, end, h, r, g)["value"]
-    k = price / base
+        return revenue_value(start, end, h, r, g)
+    if base <= excess or price <= excess:
+        raise ValueError('经营价值或扣除单列现金后的市价非正')
+    k = (price - excess) / (base - excess)
     delta = _bisect(lambda x: v(start=start + x, end=anchor + x), -0.5, 1.0, price)
     start_root = _bisect(lambda x: v(start=x), -0.4, 10.0, price)
     end_root = _bisect(lambda x: v(end=x), 0.0, 2.0, price)
     h_root = _bisect(lambda x: v(h=x), -0.3, 0.28, price)
-    g_root = _bisect(lambda x: v(g=x), -0.5, r0 - 1e-8, price)
-    r_root = _bisect(lambda x: v(r=x), g0 + 1e-8, 0.5, price)
+    g_root = _bisect(lambda x: v(g=x), -0.5, r0 - MIN_TERMINAL_SPREAD, price)
+    r_root = _bisect(lambda x: v(r=x), g0 + MIN_TERMINAL_SPREAD, 0.5, price)
     rlo_hist = v(r=rlo, end=histmax)
     central_hist = v(end=histmax)
     return {
         "price": price, "shares": shares, "stress": stress, "central": base, "recovery": recovery,
         "gap_per_share": price - base, "gap_market_value": (price - base) * shares,
-        "price_to_central": k, "price_to_recovery": price / recovery,
+        "price_to_central": price / base, "price_to_recovery": price / recovery,
         "inputs": {"revenue": rev, "start": start, "anchor": anchor, "h": h0, "r": r0, "g": g0,
                    "extra": extra, "growth": growth, "up": up, "down": down, "rlo": rlo, "rhi": rhi, "glo": glo, "ghi": ghi,
                    "histmax_attributable_proxy": histmax},
@@ -149,30 +162,41 @@ def reverse_dcf(stock, profile, parameters, histmax):
     }
 
 
-def _ddm(stock, rate, g, roe_adj, payout):
-    """五年收敛后按清洁盈余计算终值。参数越界时仅该情景无解。"""
-    if not all(map(finite, (rate, g, roe_adj, payout, stock.get("val_normal"),
+def _ddm(stock, rate, roe_adj, payout, fade_years=10):
+    """Clean-surplus DDM with a finite ROE fade, matching the primary RI path.
+
+    The first five years move ROE linearly from the current level to the
+    normalized level; the next ``fade_years`` move it linearly to the cost of
+    equity.  After the fade, residual income is zero and the terminal value is
+    book value.  Parameters outside the domain make only that scenario
+    unavailable.  ``g`` is deliberately absent: a perpetual excess-ROE growth
+    rate is the assumption this fade replaces.
+    """
+    if not all(map(finite, (rate, roe_adj, payout, stock.get("val_normal"),
                             stock.get("roe"), stock.get("bps")))):
         return None
     r = rate
     term_roe = stock["val_normal"] + roe_adj
-    if not (stock["bps"] > 0 and term_roe > g and r - g > 0.01 + 1e-12
-            and abs(stock["roe"]) < 1 and 0 < payout < 1):
-        return None
-    p_term = 1 - g / term_roe
-    if not (0 < p_term < 1):
+    if not (stock["bps"] > 0 and r > 0 and abs(stock["roe"]) < 1
+            and abs(term_roe) < 2 and fade_years >= 0 and 0 < payout < 1):
         return None
     book, pv, flows = float(stock["bps"]), 0.0, []
-    for t in range(1, 6):
-        roe = stock["roe"] + (term_roe - stock["roe"]) * t / 5
-        pay = max(0, min(1, payout + (p_term - payout) * t / 5))
+
+    def add_year(t, roe):
+        nonlocal book, pv
         eps = book * roe
-        dividend = eps * pay
+        dividend = eps * payout
         pv += dividend / (1 + r) ** t
         book += eps - dividend
-        flows.append({"t": t, "roe": roe, "payout": pay, "eps": eps, "dividend": dividend})
-    terminal = book * (term_roe - g) / (r - g)
-    terminal_pv = terminal / (1 + r) ** 5
+        flows.append({"t": t, "roe": roe, "payout": payout, "eps": eps, "dividend": dividend})
+
+    for t in range(1, 6):
+        add_year(t, stock["roe"] + (term_roe - stock["roe"]) * t / 5)
+    for step in range(1, fade_years + 1):
+        add_year(5 + step, term_roe + (r - term_roe) * step / fade_years)
+    horizon = 5 + fade_years
+    terminal = book
+    terminal_pv = terminal / (1 + r) ** horizon
     value = pv + terminal_pv
     if not all(map(finite, (pv, terminal, value))) or value <= 0:
         return None
@@ -180,21 +204,38 @@ def _ddm(stock, rate, g, roe_adj, payout):
             "terminal_value": terminal, "terminal_share": terminal_pv / value, "flows": flows}
 
 
-def bank_ddm(stock, evidence):
-    """Two-stage clean-surplus DDM using annual cash DPS / same-year parent earnings for payout."""
+def bank_ddm(stock, evidence=None):
+    """Clean-surplus DDM using annual cash DPS / same-year parent earnings for payout.
+
+    The discount rate reuses the stock's CAPM cost of equity and the same
+    +-150bp / +-100bp scenario geometry as the primary residual-income model,
+    and the same five-year convergence plus ten-year ROE fade, so the two
+    valuations are directly comparable and their terminal assumptions agree.
+    """
     for key in ("payout_fy", "price", "annual_parent", "shares", "bps"):
         if not finite(stock.get(key)) or stock[key] <= 0:
             raise ValueError(f"{key} 缺失或无效")
     p0, price = stock["payout_fy"], stock["price"]
+    equity_cost = (stock.get("cost_of_capital") or {}).get("cost_of_equity")
+    if not finite(equity_cost):
+        equity_cost = DDM_CENTRAL["rate"]
+    def scenario(rate, roe_adj):
+        return {"rate": rate, "roe_adj": roe_adj}
+
+    configs = {
+        "central": scenario(equity_cost, 0.0),
+        "stress": scenario(equity_cost + 0.015, -0.01),
+        "recovery": scenario(equity_cost - 0.015, 0.003),
+    }
 
     def value(**changes):
-        result = _ddm(stock, **{**DDM_CENTRAL, "payout": p0, **changes})
+        result = _ddm(stock, **{**configs["central"], "payout": p0, **changes})
         return result["value"] if result is not None else None
 
     central = value()
     if central is None:
-        raise ValueError("中性情景不满足 ROE、派息率或折现利差约束")
-    low, high = value(**DDM_STRESS), value(**DDM_RECOVERY)
+        raise ValueError("中性情景不满足 ROE、派息率或折现率约束")
+    low, high = value(**configs["stress"]), value(**configs["recovery"])
     zone = "区间不可用"
     if low is not None and high is not None and low <= central <= high:
         zone = "低于压力值" if price < low else "高于修复值" if price > high else "区间内"
@@ -215,7 +256,7 @@ def bank_ddm(stock, evidence):
     gap_pct = (central / ri_final - 1) * 100 if ri_final and ri_final > 0 else None
     sensitivity = {
         "r9_5": value(rate=.095), "r11_5": value(rate=.115),
-        "g2_0": value(g=.02), "g3_0": value(g=.03),
+        "fade_5": value(fade_years=5), "fade_15": value(fade_years=15),
         "roe_minus_1pp": value(roe_adj=-.01), "roe_plus_1pp": value(roe_adj=.01),
         "payout_plus_5pp": value(payout=p0+.05), "payout_minus_5pp": value(payout=p0-.05),
     }
@@ -278,11 +319,13 @@ def margin_history(stock,cache):
     if not share:
         return []
     samples=[]
-    for item in stock['annual_finance'][:5]:
+    net = stock.get('equity_cash', {}).get('annual')
+    for index,item in enumerate(stock['annual_finance'][:5]):
         sales=field(profit,f"{item['year']}-12-31",'operating_income_total')
-        if sales and sales>0 and item['fcf'] is not None:
-            samples.append(dict(year=item['year'],revenue=sales/1e8,fcf=item['fcf'],
-                                margin=item['fcf']*share/(sales/1e8)))
+        amount = net[index] if net is not None else item['fcf']
+        if sales and sales>0 and amount is not None:
+            samples.append(dict(year=item['year'],revenue=sales/1e8,fcf=amount,
+                                margin=amount*share/(sales/1e8)))
     return samples
 
 
@@ -337,7 +380,6 @@ def dividend_anchors(data, ddms, reverse):
 def build(data, profiles, inputs=None, *, cache=CACHE):
     """Build diagnostic-only output after primary valuations and scores are final."""
     inputs = inputs or load_inputs()
-    banks = {b["code"]: b for b in inputs["banks"].get("banks", [])}
     reverse, issues = [], []
     for s in data["stocks"]:
         if not s.get("publication_hold") and s.get("forecast_inputs", {}).get("method") == "revenue":
@@ -351,15 +393,15 @@ def build(data, profiles, inputs=None, *, cache=CACHE):
                 issues.append(dict(code=s['code'], name=s['name'], reason=f'反向DCF在设定区间内无可用解（{exc}）'))
                 continue
             r.update(code=s["code"], name=s["name"], history_max_year=best['year'],history=annual,
-                     history_note=f"近五个完整年度共 {len(annual)} 个有效样本，合并自由现金流按当期归母占比分摊。",
+                     history_note=f"近五个完整年度共 {len(annual)} 个有效样本，扣除融资利息后的现金流按归母占比分摊。",
                      central_model=s.get("val_central_final"))
             reverse.append(r)
     ddms = []
     for s in data['stocks']:
-        if s['sector'] != '银行' or s['code'] not in banks or s.get('publication_hold') or s.get('val_central_final') is None:
+        if s['sector'] != '银行' or s.get('publication_hold') or s.get('val_central_final') is None:
             continue
         try:
-            ddms.append(bank_ddm(s,banks[s['code']]))
+            ddms.append(bank_ddm(s))
         except (ValueError,ArithmeticError) as exc:
             issues.append(dict(code=s['code'],name=s['name'],reason=f'银行DDM无法计算（{exc}）'))
     ins = insurance_rows(data, inputs["insurance"])
@@ -392,13 +434,13 @@ def company_notes(diag):
                  + ('可达到或高于现价，但仍依赖联合参数边界' if row['history_margin_reaches_price_at_rlo'] else '仍低于现价'))
         notes[row['code']] = (
             '反向DCF复核（仅诊断，不计分）：维持其余中心假设，单靠折现率需'
-            f"降至{unit['required'] * 100:.2f}%（低{unit['required_drop_bp']:.1f}个基点），单靠永续增长需"
+            f"调整至{unit['required'] * 100:.2f}%（相差{-unit['required_drop_bp']:+.1f}个基点），单靠永续增长需"
             f"{row['g_only']['required'] * 100:.2f}%，单靠前四年收入增速h需{h_only['required'] * 100:.2f}%，单靠期末归母现金率需"
             f"{end_only['required'] * 100:.2f}%；近五年最高归母现金率代理为{row['history_max'] * 100:.2f}%。" + joint + '。')
     for row in diag.get('bank_ddm', []):
         notes[row['code']] = (
             '银行DDM交叉（仅诊断，不计分）：以完整年度现金分红／年度归母为派息率，'
-            f"{row['payout_fy'] * 100:.2f}%，五年过渡后清洁盈余终值的压力／中性／修复价为"
+            f"{row['payout_fy'] * 100:.2f}%，五年收敛加十年衰减的清洁盈余路径压力／中性／修复价为"
             f"{ddm_summary(row)}。与RI共用净资产、ROE和派息假设，两者相近不能独立验证输入。")
     for row in diag.get("dividend_anchor", []):
         if row["code"] in notes and row["value"] is not None:
@@ -419,25 +461,32 @@ def implied_driver(stock, profile, parameters):
         return None
     if f.get('associate'):
         a = f['associate']
-        label, current, unit = '巨龙吨铜净利',a['net_profit_per_ton'][1],'万元/吨'
+        label, current, unit = f"{a.get('asset_name') or '联营企业'}吨铜净利", a['net_profit_per_ton'][1], '万元/吨'
         def value(x):
             a['net_profit_per_ton'][1] = x
             return cases_for(s,profile,parameters)[1]
     elif f.get('method') in ('owner_cycle','revenue') and not f.get('service_sales'):
-        label = '中周期扣非净利率' if f['method']=='owner_cycle' else '末期归母现金率'
+        label = ('归母所有者收益率' if f.get('owner_earnings') else '中周期扣非净利率') if f['method']=='owner_cycle' else '末期归母现金率'
         current, unit = f['anchor'], '%'
         def value(x):
             f['anchor'] = x
             return cases_for(s,profile,parameters)[1]
-    elif s['sector']=='电力' and s['track']=='水电' and not f:
-        label, current, unit = '归母年现金流中枢',s['val_normal'],'亿元'
-        r = sum(parameters[1:3])/2
-        g = sum(parameters[3:5])/2
-        start = s['val_start']
+    elif (not f and profile['family'] != 'roy' and s['sector'] != '高速公路'
+          and s.get('val_normal') and s.get('val_start') == s.get('val_normal')):
+        from cost_of_capital import scenario_parameters
+        label = '正常化现金利润' if s['sector'] == '有色金属' else '归母所有者收益中枢'
+        current, unit = s['val_normal'], '亿元'
+        effective = scenario_parameters(s, parameters)
+        r = sum(effective[1:3])/2
+        g = min(sum(effective[3:5])/2, r - MIN_TERMINAL_SPREAD)
+        growth = profile['growth']
+        excess = ((s.get('excess_cash_ps') or 0.0)
+                  + (s.get('post_period_capital_ps') or 0.0))
         def value(x):
-            end = x*(1+profile['growth'])**YEARS
-            explicit = sum((start*(1-w)+end*w)/(1+r)**t for t,w in enumerate(s['cycle_progress'],1))
-            return (explicit + end*(1+g)/(r-g)/(1+r)**YEARS)/s['shares']
+            target = x*(1+growth)**YEARS
+            explicit = sum((x+(target-x)*t/YEARS)/(1+r)**t for t in range(1, YEARS+1))
+            terminal = target*(1+g)/(r-g)/(1+r)**YEARS
+            return (explicit + terminal)/s['shares'] + excess
     else:
         return None
     if not finite(current) or current<=0 or not math.isclose(value(current),base,rel_tol=1e-8):

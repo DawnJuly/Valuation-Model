@@ -30,6 +30,9 @@ with sync_playwright() as pw:
     if page.get_by_label('收起更新结果').count():
         page.get_by_label('收起更新结果').click()
     expect(page.locator('.gapline b')).to_have_text(f"{first['val_central_final']/first['price']-1:+.2%}")
+    if parts := first.get('central_dcf'):
+        expect(page.locator('.dcf dd')).to_have_count(6)
+        expect(page.locator('.dcf dd').nth(1)).to_have_text(f"{parts['terminal']:.2f}")
     expect(page.locator('.detail')).not_to_contain_text('中值空间')
     expect(page.locator('.price-scale')).to_have_accessible_name(re.compile(first['price_status']))
     for viewport in (1440, 390):
@@ -545,7 +548,7 @@ with sync_playwright() as pw:
     page.get_by_label('返回榜单').click()
     # The browser tests never start a live crawl. Exercise both controls against fixture job responses.
     panel=page.get_by_role('region',name='数据更新')
-    market=panel.get_by_role('button',name='更新最新收盘价')
+    market=panel.get_by_role('button',name='刷新收盘价')
     reports=panel.get_by_role('button',name='更新全部财报')
     if page.get_by_label('收起更新结果').count():
         page.get_by_label('收起更新结果').click()

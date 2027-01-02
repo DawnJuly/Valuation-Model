@@ -1,14 +1,16 @@
 # 模型公用代码
 
-本目录是 `模型/代码` 的公用模块层：数据准备、评分、估值引擎、跨市场、诊断、报告与工作簿生成都在这里。根目录的六个行业文件只放行业差异（评分规则、专用预测、审计口径），公用实现不重复写在各行业文件中。
+组装阶段用 assemble_model.py --inputs-only 固定收盘、股本和财报。日线与除权资料齐备后由 industry_valuation.py 执行定价。每股拆分在 central_dcf 中，explicit、terminal、bridge 依次为显式期现值、终值现值、净调整。equity_cash 保存扣息代理和缺项估计，原表字段继续供现金质量与历史核对使用。详见[模型说明](../../说明/模型说明.md)。
+
+本目录是 `模型/代码` 的公用模块层：数据准备、评分、估值引擎、跨市场、诊断、报告与工作簿生成都在这里。根目录的六个行业文件只放行业差异（评分规则、专用预测、审计口径），公用实现不重复写在各行业文件中。保险内含价值按数据文件中的滚动率滚至估值日并扣已除息现金；环境义务只在企业 FCFF 路径按归母份额扣减一次；证券业适用 8.0% 股权成本下限，其余行业不设下限。
 
 ## 文件分组
 
 | 分组 | 文件 | 作用 |
 | --- | --- | --- |
 | 行情请求 | `market_batch.py` | 限制并发与任务启动间隔，每个工作线程独立维护会话，按输入顺序交付结果。 |
-| 数据与评分 | `assemble_model.py`、`history.py`、`refresh_prices.py`、`dividend_quality.py`、`screen_latest.py`、`base.py`、`registry.py`、`audit.py` | 组装快照、刷新行情/财务/分位、计算红利质量与因子加减分、按行业取规则、输出审计检查。 |
-| 预测与估值 | `forecast.py`、`industry_valuation.py`、`valuation_engines.py`、`relative_valuation.py` | 预测输入、正常化利润率、通用 DCF/RI/EV-EBITDA 与专项方法、三情景估值。 |
+| 数据与评分 | `assemble_model.py`、`history.py`、`refresh_prices.py`、`dividend_quality.py`、`screen_latest.py`、`base.py`、`registry.py`、`audit.py`、`post_period.py`、`restricted_cash.py`、`environmental_obligations.py`、`cash_reconciliation.py` | 组装快照、刷新行情/财务/分位、计算红利质量与因子加减分、按行业取规则、核对期后资本与分派、受限资金、企业环境义务净额及实施分红证据、输出审计检查。 |
+| 预测与估值 | `forecast.py`、`industry_valuation.py`、`valuation_engines.py`、`relative_valuation.py` | 预测输入、正常化利润率、经济少数股东、结构负增长护栏、通用 DCF/RI/EV-EBITDA 与专项方法、三情景估值。 |
 | 跨市场 | `cross_listing.py` | A/H 同日价格、历史分位与相对价值加分；`--fetch` 取腾讯 H 股日线与汇率（Frankfurter 缺失时回退人民银行中间价），`--snapshot` 指定带当日 `asof` 的快照。 |
 | 诊断复核 | `diagnostics.py` | 反向 DCF、银行 DDM、保险 NBV 等复核；只作为交叉证据，不直接进入评分主值。 |
 | 输出与检查 | `generate_reports.py`、`build_workbook.py`、`rebuild.py`、`research_checks.py`、`valuation_percentiles.py` | 生成研究报告、七表 Excel、重建快照，以及执行报告/分位口径检查。 |

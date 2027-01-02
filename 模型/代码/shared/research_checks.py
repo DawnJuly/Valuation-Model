@@ -6,28 +6,7 @@ from pathlib import Path
 from valuation_engines import cases_for
 
 DATA = Path(__file__).resolve().parents[2]/'数据'
-FOCUS = dict(line.split(' ',1) for line in """中国太保 检验内含价值对投资回报和退保率的敏感度，折价不等同低估
-藏格矿业 巨龙铜业权益分红独立核算，避免把矿山收益计入钾肥倍数
-美的集团 核对外销结构、关税和工业自动化资本回报
-宇通客车 海外大巴交付、单车毛利和公交应收回款
-福耀玻璃 天幕渗透、单车玻璃面积与海外工厂能源成本
-中国神华 长协煤兑现量与铁路、电厂内部抵销，核对注入范围
-国投电力 雅砻江来水、权益装机与少数股东分配
-长江电力 梯级来水、外送电价与偿债后可分红现金
-海康威视 海外限制、创新业务毛利与回款减值
-中国移动 云业务收入需扣智算折旧与资本支出，交叉核对股息
-青岛啤酒 高端销量、千升价与包材成本
-伊利股份 原奶价差、渠道库存、奶粉盈利和现金转化
-海天味业 餐饮复苏、吨价与经销商库存，分离超额现金
-东鹏饮料 单点动销、渠道扩张和冰柜投入，避免外推铺货
-陕西煤业 经济可采储量、长协与现货价差及资本开支
-江苏银行 城投信用成本、息差与资本留存
-工商银行 息差、拨备前利润与风险加权资产
-邮储银行 代理费率变化与县域贷款信用成本
-建设银行 按揭重定价、信用成本和资本充足率
-中信银行 企业贷款利差与不良生成率
-招商证券 关注经纪及资管净收入、自营回报、净资本与利息成本
-中国银河 关注财富管理净费率、融资融券收益、资本消耗与信用风险""".splitlines())
+TRACK_FILE = DATA / '赛道经营与估值口径.json'
 
 
 def required(stock, data):
@@ -36,6 +15,8 @@ def required(stock, data):
     sector = s['sector']
     params = data['sectors'][sector]
     profile = data['industry_valuation'][sector]
+    from cost_of_capital import scenario_parameters
+    params = scenario_parameters(s, params)
     _, lo, hi, gl, gh, *_ = params
     r, g = (lo+hi)/2, (gl+gh)/2
     price, shares = s['price'], s['shares']
@@ -54,22 +35,62 @@ def required(stock, data):
             else:
                 right = f[key]
         value = '超过100%' if left>.999999 else '低于0%' if right<1e-8 else f'{right:.1%}'
-        label = {'enterprise':'EBIT率','owner_cycle':'净利率'}.get(method,'现金率')
+        label = {'enterprise':'EBIT率','owner_cycle':'所有者收益率' if f.get('owner_earnings') else '净利率'}.get(method,'现金率')
         return f'{label} {value}，假设 {base:.1%}'
     if method=='assets':
         return f"额外权益 {(price-s['val_central'])*shares:.1f} 亿元"
     if s.get('ev_per_share'):
         return f"隐含 P/EV {price/s['ev_per_share']:.2f}×"
     if profile['family']=='roy':
-        # 仅作稳态 PB-ROE 互检，非五年剩余收益模型的精确逆解。
-        return f"稳态 ROE {g+price/s['bps']*(r-g):.1%}，锚 {s['val_normal']:.1%}"
+        # 对主模型同一剩余收益路径二分反求正常化 ROE：五年线性收敛到目标，
+        # 随后线性衰减到股权成本；不再用永续稳态公式近似。
+        from industry_valuation import RI_FADE_YEARS, YEARS
+        start, anchor, book = s.get('val_start'), s.get('val_normal'), s.get('bps')
+        payout = s.get('payout_fy') if sector == '银行' else s.get('payout_proxy')
+        retention = 0.0 if profile.get('zero_growth') or payout is None else max(0.0, min(1.0, 1.0 - payout))
+        if RI_FADE_YEARS <= 0:
+            return f"稳态 ROE {g+price/s['bps']*(r-g):.1%}，锚 {anchor:.1%}"
+        def value_at(target):
+            b = float(book)
+            pv = 0.0
+            for year in range(1, YEARS + 1):
+                roe = start + (target - start) * year / YEARS
+                pv += (roe - r) * b / (1 + r) ** year
+                b *= 1 + roe * retention
+            for step in range(1, RI_FADE_YEARS + 1):
+                roe = target + (r - target) * step / RI_FADE_YEARS
+                pv += (roe - r) * b / (1 + r) ** (YEARS + step)
+                b *= 1 + roe * retention
+            return float(book) + pv
+        left, right = 0.0, 1.0
+        if start is None or not (book and book > 0):
+            return f"正常化 ROE 反推不可用，锚 {anchor:.1%}" if anchor is not None else "正常化 ROE 反推不可用"
+        if value_at(left) >= price:
+            implied_roe = 0.0
+        elif value_at(right) < price:
+            return f"反推所需正常化 ROE 超过100%，锚 {anchor:.1%}"
+        else:
+            for _ in range(40):
+                mid = (left + right) / 2
+                if value_at(mid) < price:
+                    left = mid
+                else:
+                    right = mid
+            implied_roe = (left + right) / 2
+        return f"反推所需正常化 ROE {implied_roe:.1%}，锚 {anchor:.1%}"
+    if s['sector'] == '高速公路' and s.get('val_central') is not None:
+        gap = (price - s['val_central']) * shares
+        if gap > 0:
+            return f"市场价高于现有收费权价值的差额 {gap:.1f} 亿元（占现价市值 {gap/(price*shares):.1%}，市场隐含续期、改扩建、新路及未核定路段价值）"
+        return f"显式路产价值高于现价 {-gap:.1f} 亿元"
     if method:
         return f"权益差 {(price-s['val_central'])*shares:.1f} 亿元"
-    progress = s.get('cycle_progress') or [i/5 for i in range(1,6)]
-    first = sum((1-w)*s['val_start']/(1+r)**t for t,w in enumerate(progress,1))
-    coefficient = sum(w/(1+r)**t for t,w in enumerate(progress,1))+(1+g)/(r-g)/(1+r)**5
-    implied = (price*shares-first)/coefficient/(1+profile['growth'])**5
-    return f"常态现金 {implied:.1f}，假设 {s['val_normal']:.1f} 亿元"
+    from diagnostics import implied_driver
+    result = implied_driver(s, profile, data['sectors'][sector])
+    if not result:
+        return '单变量反推无可核对的正解'
+    label, unit, current, target = result
+    return f"{label} {target:.1f}，假设 {current:.1f} {unit}"
 
 
 def reports(data, emit, status):
@@ -86,7 +107,7 @@ def reports(data, emit, status):
         f"巨潮公告跟踪截至 {stocks[0]['governance_through']}，专项证据基准日 {risk['asof']}，估值日 {data['asof']}，{len(stocks)} 家上市公司。巨潮索引 {sum(x['screened'] for x in firms.values()):,} 条，"
         f"筛出 {sum(sum(x['candidates'].values()) for x in firms.values())} 份发债、减持及披露候选原文，另核对股权操作公告和定期报告。"
         f"发债 {counts['bond']} 家，其中银行、保险、证券持牌金融机构经营负债豁免 {exempt} 家。高位减持 {counts['reduction']} 家，披露质量 {counts['disclosure']} 家，重大会计事项 {counts['accounting']} 家。股权扣分 {sum(s['equity_penalty']>0 for s in stocks)} 家，回购注销加分 {sum(s['buyback_bonus']>0 for s in stocks)} 家。各项可重叠。",'',
-        '见[公告原文索引](../数据/治理公告索引.csv)及[逐项证据与阈值](../数据/公司治理风险核查.json)。索引表列示 170 条巨潮原文；另有 4 份非巨潮来源的候选原文（招商证券 2 份、中国银河 2 份）直接保留在逐项证据的原文链接中。披露筛查从2024年起，保留已查实的历史事项。债券与减持窗口从2025年12月21日起。标题筛查涵盖更正、警示、监管、处罚、融资券、票据、公司债、减持结果和权益变动。候选原文已提取文本，扣分事项按证据判断。仅在银行间市场披露的发行、未单独公告的交易或非标准标题可能遗漏。','',
+        '见[公告原文索引](../数据/治理公告索引.csv)及[逐项证据与阈值](../数据/公司治理风险核查.json)。索引表列示全部巨潮原文；非巨潮来源的候选原文直接保留在逐项证据的原文链接中。披露筛查从2024年起，保留已查实的历史事项。债券与减持窗口从2025年12月21日起。标题筛查涵盖更正、警示、监管、处罚、融资券、票据、公司债、减持结果和权益变动。候选原文已提取文本，扣分事项按证据判断。仅在银行间市场披露的发行、未单独公告的交易或非标准标题可能遗漏。','',
         '银行、证券、保险等持牌金融机构的债券发行通常用于负债经营、流动性或资本工具管理，不与普通工商企业的融资稀释同罚。普通工商企业按近一年已核实发行规模相对净资产分档。金额可能只是下限，未扣到期偿还。缺同口径金额时暂扣1分。','',
         '潜在稀释单独观察：已获注册但未实施的定增、存量可转债的未转股余额，不按发行上限或全额转股视作已发生，不计分；在风险备注与Excel列示。同一批次新股发行和其后解禁只按发行计一次。','',
         '高位减持按比例扣 0.5 至 5 分，无金额或股数下限。核实重要股东及董监高成交价，对照交易起点前一年新浪未复权收盘价第 80 百分位。部分依据持股变化及区间价格推断，证据较弱。只公告计划、跨期无法确认成交、仅解除质押均不扣。','',
@@ -146,18 +167,17 @@ def reports(data, emit, status):
         rows.append(f"|{s['name']}|{s['sector']}|{s['rank'] or '—'}|{s['score']:.2f}|{reason}|")
     emit(Path('模型/研究/公司治理与财务风险核查.md'), rows)
     rows = ['# 市场分歧与经营情景','',
-        f"{data['asof']}。同时覆盖价格双向偏离、估值分位冲突、重点行业与持续跟踪企业。以基本面中性情景为基准，保持其他变量不变。案例金额为人民币元/股，常态现金为亿元。反推结果只描述市场需要的条件，不回填评分。",'',
-        '对现金流类专用预测，保持其余变量不变，反求达到现价所需的正常化利润率或现金率；对正常化 EV/EBITDA 反求市场隐含倍数。剩余收益类只作稳态 ROE ≈ g + PB × (股权成本 − g) 互检，P/EV 类列市场隐含 P/EV。反推结果是市场定价所隐含的条件，不是预测，不回填评分。对比[实际计价方法与风险](估值复核.md)及[研究依据](行业估值方法研究.md)。','',
+        f"{data['asof']}。覆盖全部有完整估值的样本。以基本面中性情景为基准，保持其他变量不变。案例金额为人民币元/股，归母所有者收益为亿元。反推结果只描述市场需要的条件，不回填评分。",'',
+        '对统一所有者收益与分阶段现金流预测，保持其余变量不变，反求达到现价所需的正常化利润率或归母所有者收益；对正常化 EV/EBITDA 反求市场隐含倍数。剩余收益类按五年显式加十年衰减的同一路径反求所需正常化 ROE，P/EV 类列市场隐含 P/EV。反推结果是市场定价所隐含的条件，不是预测，不回填评分。对比[实际计价方法与风险](估值复核.md)及[研究依据](行业估值方法研究.md)。','',
         '|公司|收盘|中性|价格/中性|反推条件|核查重点|','|---|---:|---:|---:|---|---|']
+    tracks = {row['赛道']: row for row in json.loads(TRACK_FILE.read_text('utf8'))}
     for s in stocks:
         c = s['code']
         if s.get('val_central_final') is None:
             continue
-        focus = FOCUS.get(s['name'])
-        if not (focus or s.get('valuation_conflict') or '优先' in status(s)
-                or s['price'] >= 1.5*s['val_central'] or s['val_central']>=1.5*s['price']):
-            continue
-        focus = focus or data['industry_valuation'][s['sector']]['drivers']
-        ratio = s['price']/s['val_central'] if s['val_central'] else float('inf')
-        rows.append(f"|{s['name']} {c}|{s['price']:.2f}|{s['val_central']:.2f}|{ratio:.2f}|{required(s,data)}|{focus}|")
+        row = tracks.get(s.get('track')) or tracks.get(s.get('valuation_track'))
+        notes = [row.get('经营预测口径'), row.get('估值方法')] if row else [data['industry_valuation'][s['sector']]['drivers']]
+        focus = '；'.join(x for x in notes if x) or data['industry_valuation'][s['sector']]['drivers']
+        ratio = f"{s['price']/s['val_central']:.2f}" if s['val_central'] else "—"
+        rows.append(f"|{s['name']} {c}|{s['price']:.2f}|{s['val_central']:.2f}|{ratio}|{required(s,data)}|{focus}|")
     emit(Path('模型/研究/市场分歧与经营情景.md'), rows)

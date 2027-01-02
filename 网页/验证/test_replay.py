@@ -142,7 +142,7 @@ class Replay(unittest.TestCase):
         self.assertAlmostEqual(value(1),value(scale))
 
     @given(codes)
-    def test_model_rebuild_uses_latest_snapshot_without_legacy_price(self,code):
+    def test_model_rebuild_uses_snapshot_price(self,code):
         stock=STOCKS[code]
         self.assertEqual(stock['date'],day)
         self.assertAlmostEqual(stock['price'],src['prices'][code][day.replace('-','')])

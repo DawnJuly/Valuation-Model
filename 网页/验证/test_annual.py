@@ -246,8 +246,7 @@ class FiscalDividends(unittest.TestCase):
         from collections import Counter
         from openpyxl import load_workbook
         files=list((context.ROOT/'财报').glob('*/行业财务对比.xlsx'))
-        if not files:
-            self.skipTest('本机未下载行业比较工作簿')
+        self.assertTrue(files, '缺少财报目录下的行业财务对比工作簿')
         with (context.ROOT/'采集/数据/采集清单.csv').open(encoding='utf-8-sig',newline='') as handle:
             rows=list(csv.DictReader(handle))
         counts=Counter((r['证券代码'],int(r['报告期'][:4])) for r in rows if r['PDF状态']=='已下载')

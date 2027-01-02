@@ -12,9 +12,11 @@ import math
 import os
 import re
 import sys
+import threading
 import time
 from collections import Counter, OrderedDict
-from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack, contextmanager
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -262,19 +264,83 @@ def atomic_path(path: Path):
         temporary.unlink(missing_ok=True)
 
 
+class _RateLimiter:
+    """线程安全的全局请求启动间隔控制（``--delay`` 的语义）。
+
+    并发 worker 共享同一个限速器时，相邻请求的启动时刻仍至少间隔 ``delay``
+    秒；并发只用来隐藏网络等待，不放大对数据源的请求频率。
+    """
+
+    def __init__(self, delay: float, *, clock=time.monotonic, sleep=time.sleep):
+        self.delay = max(0.0, float(delay))
+        self._clock = clock
+        self._sleep = sleep
+        self._lock = threading.Lock()
+        self._next = 0.0
+
+    def wait(self) -> None:
+        if self.delay <= 0:
+            return
+        with self._lock:
+            now = self._clock()
+            slot = max(now, self._next)
+            self._next = slot + self.delay
+        if slot > now:
+            self._sleep(slot - now)
+
+
+class _ThreadSessions:
+    """为每个工作线程提供一个独立的 requests.Session（独立连接池）。"""
+
+    def __init__(self, factory):
+        self._factory = factory
+        self._local = threading.local()
+        self._created: list = []
+        self._lock = threading.Lock()
+
+    def get(self):
+        session = getattr(self._local, "session", None)
+        if session is None:
+            session = self._factory()
+            self._local.session = session
+            with self._lock:
+                self._created.append(session)
+        return session
+
+    def close(self) -> None:
+        with self._lock:
+            created, self._created = self._created, []
+        for session in created:
+            try:
+                session.close()
+            except Exception:
+                pass
+
+
 class Eastmoney:
-    def __init__(self, session: requests.Session, cache_dir: Path, refresh: bool, delay: float):
+    def __init__(self, session: requests.Session, cache_dir: Path, refresh: bool, delay: float,
+                 limiter: _RateLimiter | None = None, session_factory=None):
         self.session = session
+        self._session_factory = session_factory
+        self._sessions = _ThreadSessions(session_factory) if session_factory else None
         self.cache_dir = cache_dir
         self.refresh = refresh
         self.delay = delay
+        self.limiter = limiter or _RateLimiter(delay)
         self.last_request = 0.0
 
+    def _session(self):
+        return self._sessions.get() if self._sessions is not None else self.session
+
+    def close(self) -> None:
+        if self._sessions is not None:
+            self._sessions.close()
+
     def page(self, report: str, filter_text: str, columns: str, page_number: int) -> dict:
-        time.sleep(max(0.0, self.last_request + self.delay - time.monotonic()))
+        self.limiter.wait()
         self.last_request = time.monotonic()
         try:
-            response = self.session.get(
+            response = self._session().get(
                 API,
                 params={
                     "reportName": report, "columns": columns, "filter": filter_text,
@@ -369,11 +435,14 @@ def checkpoint(path, symbol, now):
 
 
 class Ths:
-    def __init__(self, session, cache_dir, refresh, delay):
+    def __init__(self, session, cache_dir, refresh, delay, limiter: _RateLimiter | None = None,
+                 session_factory=None):
         self.session = session
+        self._sessions = _ThreadSessions(session_factory) if session_factory else None
         self.cache_dir = cache_dir / "ths"
         self.refresh = refresh
         self.delay = delay
+        self.limiter = limiter or _RateLimiter(delay)
         self.last_request = 0.0
         self.refreshed = set()
         self.refresh_symbols = set()
@@ -381,15 +450,25 @@ class Ths:
         self.restart = os.environ.get("VALUATION_RESUME")
         # 同一采集进程内复用整张报表，强刷与普通读取共享同一个键。
         self._tables = OrderedDict()
+        # 并发采集时多个工作线程共享本实例，状态读写统一加锁；网络下载不持锁。
+        self._lock = threading.RLock()
+
+    def _session(self):
+        return self._sessions.get() if self._sessions is not None else self.session
+
+    def close(self) -> None:
+        if self._sessions is not None:
+            self._sessions.close()
 
     def fetch(self, symbol: str, table: str, force: bool = False) -> list[dict]:
         key = (symbol, table)
-        if key in self.errors:
-            return []
-        refresh = (self.refresh or force or symbol in self.refresh_symbols) and key not in self.refreshed
-        if not refresh and key in self._tables:
-            self._tables.move_to_end(key)
-            return self._tables[key]
+        with self._lock:
+            if key in self.errors:
+                return []
+            refresh = (self.refresh or force or symbol in self.refresh_symbols) and key not in self.refreshed
+            if not refresh and key in self._tables:
+                self._tables.move_to_end(key)
+                return self._tables[key]
         query = THS_TABLES[table]
         cache = self.cache_dir / f"{symbol}-{query}.json.gz"
         records = cached_records(cache, refresh)
@@ -404,14 +483,17 @@ class Ths:
                         cache_records(resume,records)
             except SourceError as exc:
                 LOG.warning("%s %s 同花顺采集失败：%s", symbol, table, exc)
-                self.errors.add(key)
+                with self._lock:
+                    self.errors.add(key)
                 return []
             cache_records(cache, records)
-            self.refreshed.add(key)
-        self._tables[key] = records
-        self._tables.move_to_end(key)
-        if len(self._tables) > 192:
-            self._tables.popitem(last=False)
+            with self._lock:
+                self.refreshed.add(key)
+        with self._lock:
+            self._tables[key] = records
+            self._tables.move_to_end(key)
+            if len(self._tables) > 192:
+                self._tables.popitem(last=False)
         return records
 
     def download(self, symbol: str, report: str) -> list[dict]:
@@ -429,10 +511,10 @@ class Ths:
         oldest = None
         expected_total = None
         while True:
-            time.sleep(max(0.0, self.last_request + self.delay - time.monotonic()))
+            self.limiter.wait()
             self.last_request = time.monotonic()
             try:
-                response = self.session.get(
+                response = self._session().get(
                     THS_API,
                     params={
                         "code": code, "market": THS_MARKETS[market], "id": report,
@@ -506,9 +588,16 @@ class Ths:
             page += 1
 
 
+def _worker_count(workers) -> int:
+    try:
+        return max(1, min(8, int(workers)))
+    except (TypeError, ValueError):
+        return 1
+
+
 def fetch_verification(
     client: Eastmoney, periods: list[date], codes: list[str] | None, today: date,
-    force: bool | None = None,
+    force: bool | None = None, *, workers: int = 1,
 ) -> tuple[dict, dict]:
     selected = [period.isoformat() for period in periods if period <= today]
     tables: dict[str, dict[tuple[str, str], dict]] = {table: {} for table in TABLES}
@@ -521,6 +610,7 @@ def fetch_verification(
     date_filters = [selected] if codes is not None else [[period] for period in selected]
     batches = [codes[offset:offset + 20] for offset in range(0, len(codes), 20)] if codes else [None]
     query_keys = ["SECUCODE", "SECURITY_NAME_ABBR", "REPORT_DATE", "NOTICE_DATE", "UPDATE_DATE", "CURRENCY", "ORG_TYPE"]
+    tasks = []
     for table, variants in TABLES.items():
         fields = [field for name, field in AMOUNTS.values() if name == table]
         for dates in date_filters:
@@ -534,30 +624,69 @@ def fetch_verification(
                     columns = ",".join(
                         query_keys + (fields[:3] if variant in {"BBALANCE", "SBALANCE", "IBALANCE"} else fields)
                     )
-                    try:
-                        rows = client.fetch(report, filter_text, columns, force=refresh)
-                    except SourceError as exc:
-                        LOG.warning("东方财富核验查询失败：%s", exc)
-                        for period in dates:
-                            errors[(table, period)] = errors.get((table, period), 0) + 1
-                        continue
-                    for row in rows:
-                        try:
-                            symbol = security_code(row["SECUCODE"])
-                        except ValueError:
-                            continue
-                        period = date_text(row["REPORT_DATE"])
-                        notice = date_text(row.get("NOTICE_DATE"))
-                        if period not in dates or (batch and symbol not in batch) or notice > today.isoformat():
-                            continue
-                        key = (symbol, period)
-                        previous = tables[table].get(key)
-                        if previous is None or row_version(row) > row_version(previous):
-                            tables[table][key] = {**row, "SECUCODE": symbol, "SOURCE_REPORT": report}
+                    tasks.append((table, dates, batch, report, filter_text, columns))
+
+    def query(task):
+        table, dates, batch, report, filter_text, columns = task
+        try:
+            return table, dates, batch, report, None, client.fetch(report, filter_text, columns, force=refresh)
+        except SourceError as exc:
+            LOG.warning("东方财富核验查询失败：%s", exc)
+            return table, dates, batch, report, exc, []
+
+    def merge(result):
+        table, dates, batch, report, failure, rows = result
+        if failure is not None:
+            for period in dates:
+                errors[(table, period)] = errors.get((table, period), 0) + 1
+            return
+        for row in rows:
+            try:
+                symbol = security_code(row["SECUCODE"])
+            except ValueError:
+                continue
+            period = date_text(row["REPORT_DATE"])
+            notice = date_text(row.get("NOTICE_DATE"))
+            if period not in dates or (batch and symbol not in batch) or notice > today.isoformat():
+                continue
+            key = (symbol, period)
+            previous = tables[table].get(key)
+            if previous is None or row_version(row) > row_version(previous):
+                tables[table][key] = {**row, "SECUCODE": symbol, "SOURCE_REPORT": report}
+
+    workers = _worker_count(workers)
+    if workers <= 1:
+        for task in tasks:
+            merge(query(task))
+    else:
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="em-verify") as pool:
+            for result in pool.map(query, tasks):
+                merge(result)
     return tables, errors
 
 
-def collect_ths(client: Ths, symbols, periods, prior_periods, today):
+def _collect_symbol(client, symbol, selected, prior, refresh, prior_fields, standard_fields):
+    """采集单只证券的三张报表；只返回本证券的结果，由调用线程合并。"""
+    symbol_tables = {table: {} for table in TABLES}
+    symbol_baseline = {table: {} for table in TABLES}
+    for table in TABLES:
+        fields = standard_fields[table]
+        for raw in client.fetch(symbol, table, force=refresh):
+            period = raw["REPORT_DATE"]
+            key = (symbol, period)
+            if period in selected:
+                symbol_tables[table][key] = {
+                    **raw, **{field: raw.get(f"THS_{THS_FIELDS[field]}") for field in fields},
+                }
+            elif period in prior:
+                symbol_baseline[table][key] = {
+                    "CURRENCY": raw["CURRENCY"],
+                    **{field: raw.get(f"THS_{THS_FIELDS[field]}") for field in prior_fields[table]},
+                }
+    return symbol_tables, symbol_baseline
+
+
+def collect_ths(client: Ths, symbols, periods, prior_periods, today, *, workers: int = 1):
     tables = {table: {} for table in TABLES}
     baseline = {table: {} for table in TABLES}
     selected = {period.isoformat() for period in periods if period <= today}
@@ -571,21 +700,27 @@ def collect_ths(client: Ths, symbols, periods, prior_periods, today):
         "现金流量表": ("NETCASH_OPERATE",),
     }
     standard_fields = {table: [field for name, field in AMOUNTS.values() if name == table] for table in TABLES}
-    for index, symbol in enumerate(symbols, start=1):
+    symbols = list(symbols)
+    workers = _worker_count(workers)
+
+    def merge(index, part):
+        part_tables, part_baseline = part
+        for table in TABLES:
+            tables[table].update(part_tables[table])
+            baseline[table].update(part_baseline[table])
         if index % 250 == 0:
             LOG.info("同花顺已处理 %d/%d 个证券代码。", index - 1, len(symbols))
-        for table in TABLES:
-            fields = standard_fields[table]
-            for raw in client.fetch(symbol, table, force=refresh):
-                period = raw["REPORT_DATE"]
-                key = (symbol, period)
-                if period in selected:
-                    tables[table][key] = {**raw, **{field: raw.get(f"THS_{THS_FIELDS[field]}") for field in fields}}
-                elif period in prior:
-                    baseline[table][key] = {
-                        "CURRENCY": raw["CURRENCY"],
-                        **{field: raw.get(f"THS_{THS_FIELDS[field]}") for field in prior_fields[table]},
-                    }
+
+    def collect(symbol):
+        return _collect_symbol(client, symbol, selected, prior, refresh, prior_fields, standard_fields)
+
+    if workers <= 1:
+        for index, symbol in enumerate(symbols, start=1):
+            merge(index, collect(symbol))
+    else:
+        with ThreadPoolExecutor(max_workers=workers, thread_name_prefix="ths") as pool:
+            for index, part in enumerate(pool.map(collect, symbols), start=1):
+                merge(index, part)
     return tables, baseline
 
 
@@ -791,16 +926,30 @@ def write_csv(path, fields, rows):
 
 def run(args, codes, today):
     whitelist = load_missing_whitelist(getattr(args, "missing_whitelist", None))
-    with requests.Session() as session:
+    workers = _worker_count(getattr(args, "workers", 4))
+    with requests.Session() as session, ExitStack() as stack:
         session.trust_env = not args.direct
         retry = Retry(
             total=3, backoff_factor=0.75, status_forcelist=(429, 500, 502, 503, 504),
             allowed_methods={"GET"},
         )
+
+        def make_session():
+            worker_session = requests.Session()
+            worker_session.trust_env = not args.direct
+            worker_session.mount("https://", HTTPAdapter(max_retries=retry))
+            return worker_session
+
         session.mount("https://", HTTPAdapter(max_retries=retry))
-        client = Ths(session, args.cache_dir, args.refresh, args.delay)
+        limiter = _RateLimiter(args.delay)
+        factory = make_session if workers > 1 else None
+        client = Ths(session, args.cache_dir, args.refresh, args.delay, limiter=limiter, session_factory=factory)
+        if factory is not None:
+            stack.callback(client.close)
         client.refresh_symbols = getattr(args, "refresh_symbols", set())
-        verifier = Eastmoney(session, args.cache_dir, args.refresh, args.delay)
+        verifier = Eastmoney(session, args.cache_dir, args.refresh, args.delay, limiter=limiter, session_factory=factory)
+        if factory is not None:
+            stack.callback(verifier.close)
         annual = args.period == "annual"
         total_records = 0
         source_errors = False
@@ -812,16 +961,16 @@ def run(args, codes, today):
             prior_dates = report_dates(year - 1, annual)
             symbols = codes
             if args.all:
-                verification, errors = fetch_verification(verifier, dates, None, today)
+                verification, errors = fetch_verification(verifier, dates, None, today, workers=workers)
                 symbols = sorted({symbol for rows in verification.values() for symbol, _ in rows})
                 if not symbols and errors:
                     raise SourceError(f"{year} 年无法获取全市场核验范围，可用 --codes-file 提供证券清单。")
-            tables, baseline = collect_ths(client, symbols, dates, prior_dates, today)
+            tables, baseline = collect_ths(client, symbols, dates, prior_dates, today, workers=workers)
             previous = history_from(baseline)
             del baseline
             if not args.all:
                 verification, errors = fetch_verification(verifier, dates, symbols, today,
-                    force=True if year in getattr(args, "refresh_years", ()) else None)
+                    force=True if year in getattr(args, "refresh_years", ()) else None, workers=workers)
             add_verification_metadata(tables, verification)
             destination = args.output / str(year)
             for table, records in tables.items():
@@ -887,6 +1036,10 @@ def parse_args(argv=None, today=None):
     parser.add_argument("--refresh", action="store_true", help="重新请求接口并更新缓存")
     parser.add_argument("--direct", action="store_true", help="直接连接接口，忽略系统代理配置")
     parser.add_argument("--delay", type=float, default=0.2, help="请求启动间隔秒数，默认 0.2")
+    parser.add_argument(
+        "--workers", type=int, default=4, choices=range(1, 9),
+        help="并发请求线程数，1 为串行，默认 4；--delay 仍是全局请求启动间隔",
+    )
     parser.add_argument(
         "--missing-whitelist", type=Path, default=DEFAULT_MISSING_WHITELIST,
         help="缺失报表白名单 CSV；未列入的缺失报告期会阻止发布",

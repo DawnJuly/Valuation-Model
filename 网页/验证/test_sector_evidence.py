@@ -146,12 +146,13 @@ class Evidence(unittest.TestCase):
         else:
             self.assertGreater(required,current)
         if sector=='电力':
-            r=sum(params[1:3])/2
-            g=sum(params[3:5])/2
+            from cost_of_capital import scenario_parameters
+            effective=scenario_parameters(stock,params)
+            r=sum(effective[1:3])/2
+            g=min(sum(effective[3:5])/2,r-0.02)
             end=required*(1+profile['growth'])**5
-            pv=sum((stock['val_start']+(end-stock['val_start'])*w)/(1+r)**i
-                   for i,w in enumerate(stock['cycle_progress'],1))
-            price=(pv+end*(1+g)/(r-g)/(1+r)**5)/stock['shares']
+            pv=sum((required+(end-required)*i/5)/(1+r)**i for i in range(1,6))
+            price=(pv+end*(1+g)/(r-g)/(1+r)**5)/stock['shares']+(stock.get('excess_cash_ps') or 0)
         else:
             f=stock['forecast_inputs']
             if f.get('associate'):

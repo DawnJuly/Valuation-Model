@@ -117,9 +117,11 @@ class UpdateChecks(unittest.TestCase):
                 self.assertIn('0 家待核',jobs.update_market(stage,day))
             scripts = [Path(call.args[3]).name for call in run.call_args_list]
             self.assertIn('cross_listing.py',scripts)
-            for call in (run.call_args_list[0], run.call_args_list[-1]):
+            for call in (run.call_args_list[0], run.call_args_list[scripts.index('collect_kline.py')]):
                 self.assertEqual(call.args[-2:],('--chart-quotes','chart-quotes.json'))
-            self.assertEqual(scripts[-3:],['industry_valuation.py','rebuild.py','collect_kline.py'])
+            self.assertEqual(scripts[-2:],['industry_valuation.py','rebuild.py'])
+            self.assertIn('--inputs-only',run.call_args_list[scripts.index('assemble_model.py')].args)
+            self.assertEqual(set(scripts[-5:-2]),{'collect_leaders.py','cross_listing.py','collect_kline.py'})
             outputs=list(jobs.outputs(stage,'market'))
             self.assertEqual(outputs[-1],jobs.MODEL)
             report = Path('财报/护城河与估值分析.md')
@@ -138,11 +140,14 @@ class UpdateChecks(unittest.TestCase):
             def save(n, mtime):
                 file.write_bytes(gzip.compress(json.dumps({'THS_operating_cost':n}).encode(),mtime=mtime))
             save(cost,1)
-            original=jobs.financial_digest(stage)
+            memo={}
+            original=jobs.financial_digest(stage,memo)
+            with patch.object(jobs.gzip,'decompress',side_effect=AssertionError('重复解压')):
+                self.assertEqual(original,jobs.financial_digest(stage,memo))
             save(cost,2)
-            self.assertEqual(original,jobs.financial_digest(stage))
+            self.assertEqual(original,jobs.financial_digest(stage,memo))
             save(cost+1,2)
-            self.assertNotEqual(original,jobs.financial_digest(stage))
+            self.assertNotEqual(original,jobs.financial_digest(stage,memo))
 
     def test_reports_run_both_sources_without_replacing_model(self):
         with patch.object(jobs,'run') as run, patch('batch_finance.node_runtime',return_value=('node','modules')):
@@ -246,7 +251,7 @@ class UpdateChecks(unittest.TestCase):
         now=datetime(2026,12,27,15,tzinfo=jobs.BJ)
         with tempfile.TemporaryDirectory(dir=CACHE) as temp:
             root=Path(temp)
-            for d in ('财报','采集/代码','采集/数据'):(root/d).mkdir(parents=True)
+            for d in ('财报','采集/代码','采集/数据','模型/代码','模型/数据'):(root/d).mkdir(parents=True)
             pdf=root/'财报/a.pdf'
             pdf.write_bytes(raw)
             stamp=pdf.stat()

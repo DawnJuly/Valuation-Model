@@ -1,4 +1,4 @@
-"""Shared contract for the 21 industry models."""
+"""Shared contract for the industry models."""
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable

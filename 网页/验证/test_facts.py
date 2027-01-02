@@ -98,8 +98,7 @@ class FactChecks(TestCase):
         for r in rows:
             code=r['证券代码'][:6]
             p=next((ROOT/'财报').glob('*/'+code+'*/2025/年报.pdf'),None)
-            if not p:
-                self.skipTest('本地无完整 PDF 归档')
+            self.assertTrue(p, f'{code} 缺少 2025 年报 PDF 归档')
             def check(path, pages, values):
                 with pymupdf.open(path) as doc:
                     text=''.join(''.join(doc[int(n)-1].get_text().split()) for n in pages.split('-')).replace(',','')

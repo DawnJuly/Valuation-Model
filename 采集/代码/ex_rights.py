@@ -1,4 +1,4 @@
-"""核对除权除息参考序列，仅用于 K 线可比前收。"""
+"""核对除权除息参考序列，用于 K 线可比前收和总回报 β。"""
 from datetime import date
 import gzip
 import json

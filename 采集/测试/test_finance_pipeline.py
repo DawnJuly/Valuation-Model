@@ -3,7 +3,9 @@ import gzip
 import io
 import json
 import os
+import re
 import sys
+import threading
 import time
 import unittest
 from collections import Counter
@@ -565,6 +567,131 @@ class SourcePolicyTests(unittest.TestCase):
         asset = next(item for item in checks if item["报表"] == "资产负债表" and item["科目"] == "资产总额")
         self.assertEqual(asset["核验状态"], "仅东方财富有值")
         self.assertEqual(asset["同花顺金额"], None)
+
+
+class ConcurrencyTests(unittest.TestCase):
+    def test_rate_limiter_spaces_request_starts_by_delay(self):
+        clock = [100.0]
+        sleeps = []
+
+        def sleep(seconds):
+            sleeps.append(round(seconds, 6))
+            clock[0] += seconds
+
+        limiter = finance._RateLimiter(0.2, clock=lambda: clock[0], sleep=sleep)
+        limiter.wait()
+        limiter.wait()
+        limiter.wait()
+        self.assertEqual([0.2, 0.2], sleeps)
+
+        free = finance._RateLimiter(0, clock=lambda: clock[0], sleep=lambda s: sleeps.append(s))
+        free.wait()
+        free.wait()
+        self.assertEqual([0.2, 0.2], sleeps)
+        self.assertEqual(1, finance._worker_count(0))
+        self.assertEqual(8, finance._worker_count(99))
+        self.assertEqual(1, finance._worker_count("bad"))
+
+    def test_collect_ths_parallel_matches_serial_and_overlaps_requests(self):
+        class FakeThs:
+            def __init__(self):
+                self.lock = threading.Lock()
+                self.active = 0
+                self.peak = 0
+                self.calls = []
+
+            def fetch(self, symbol, table, force=False):
+                with self.lock:
+                    self.active += 1
+                    self.peak = max(self.peak, self.active)
+                    self.calls.append((symbol, table, force))
+                try:
+                    time.sleep(0.03 if table == "利润表" else 0.01)
+                    rows = []
+                    for period in ("2025-12-31", "2024-12-31"):
+                        row = {"REPORT_DATE": period, "CURRENCY": "CNY"}
+                        row.update({
+                            f"THS_{field}": f"{symbol}|{table}|{period}|{field}"
+                            for field in finance.THS_FIELDS.values()
+                        })
+                        rows.append(row)
+                    return rows
+                finally:
+                    with self.lock:
+                        self.active -= 1
+
+        symbols = [f"60000{index}.SH" for index in range(8)]
+        periods = [date(2025, 12, 31)]
+        prior = [date(2024, 12, 31)]
+        today = date(2026, 12, 23)
+
+        serial_client = FakeThs()
+        serial = finance.collect_ths(serial_client, symbols, periods, prior, today, workers=1)
+        self.assertEqual(1, serial_client.peak)
+
+        parallel_client = FakeThs()
+        parallel = finance.collect_ths(parallel_client, symbols, periods, prior, today, workers=4)
+        self.assertEqual(serial, parallel)
+        self.assertGreaterEqual(parallel_client.peak, 2)
+        self.assertLessEqual(parallel_client.peak, 4)
+        self.assertEqual(sorted(serial_client.calls), sorted(parallel_client.calls))
+
+    def test_fetch_verification_parallel_matches_serial_and_aggregates_failures(self):
+        class FakeEastmoney:
+            def __init__(self, fail_report=None):
+                self.fail_report = fail_report
+                self.lock = threading.Lock()
+                self.active = 0
+                self.peak = 0
+                self.calls = []
+
+            def fetch(self, report, filter_text, columns, force=False):
+                with self.lock:
+                    self.active += 1
+                    self.peak = max(self.peak, self.active)
+                    self.calls.append(report)
+                try:
+                    time.sleep(0.03)
+                    if report == self.fail_report:
+                        raise finance.SourceError("模拟核验失败")
+                    symbol = re.search(r'SECUCODE in \("([^"]+)"', filter_text).group(1)
+                    period = re.search(r"'(\d{4}-\d{2}-\d{2})'", filter_text).group(1)
+                    return [{
+                        "SECUCODE": symbol, "SECURITY_NAME_ABBR": "测试股份",
+                        "REPORT_DATE": period, "NOTICE_DATE": "2026-03-01",
+                        "UPDATE_DATE": "2026-04-01", "CURRENCY": "CNY", "ORG_TYPE": "一般企业",
+                        "TOTAL_ASSETS": "1000", "TOTAL_LIABILITIES": "800",
+                        "TOTAL_PARENT_EQUITY": "200", "TOTAL_CURRENT_ASSETS": "500",
+                        "TOTAL_CURRENT_LIAB": "300", "TOTAL_OPERATE_INCOME": "100",
+                        "OPERATE_INCOME": "90", "OPERATE_COST": "60", "NETPROFIT": "20",
+                        "PARENT_NETPROFIT": "18", "NETCASH_OPERATE": "25",
+                        "NETCASH_INVEST": "-5", "NETCASH_FINANCE": "3",
+                        "CONSTRUCT_LONG_ASSET": "10",
+                    }]
+                finally:
+                    with self.lock:
+                        self.active -= 1
+
+        periods = [date(2025, 12, 31)]
+        codes = ["600000.SH", "600001.SH"]
+        today = date(2026, 12, 23)
+        failed = "RPT_F10_FINANCE_IBALANCE"
+
+        serial_client = FakeEastmoney(failed)
+        serial = finance.fetch_verification(
+            serial_client, periods, codes, today, force=True, workers=1,
+        )
+        self.assertEqual(1, serial_client.peak)
+
+        parallel_client = FakeEastmoney(failed)
+        parallel = finance.fetch_verification(
+            parallel_client, periods, codes, today, force=True, workers=4,
+        )
+        self.assertEqual(serial, parallel)
+        self.assertEqual({("资产负债表", "2025-12-31"): 1}, serial[1])
+        self.assertGreaterEqual(parallel_client.peak, 2)
+        self.assertLessEqual(parallel_client.peak, 4)
+        self.assertEqual(sorted(serial_client.calls), sorted(parallel_client.calls))
 
 
 if __name__ == "__main__":

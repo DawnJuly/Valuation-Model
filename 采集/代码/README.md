@@ -1,5 +1,7 @@
 # 采集程序
 
+行情任务由 dashboard_update.py 在隔离目录运行。先核定同日收盘和股本，组装 priced.json，再并行取得可比公司、A/H 数据和日线。全部完成才估计 β 和 WACC。财报任务在单次扫描内对相同的压缩字节复用三表摘要，字节改变即解压核验，换任务不继承。先发布衍生文件，再替换模型，失败按逆序恢复。
+
 看板使用 [dashboard_update.py](dashboard_update.py)。它先按[正式清单](../数据/采集清单.csv)和[港股清单](../数据/港股采集清单.csv)扫描财报目录，再在独立目录核对公告与内容。两地公告查询并行运行，分别核对完成后才生成目录说明。手动命令与看板共用公告、三表和工作簿实现。
 
 看板调用 batch_finance.py 时传递 `--incremental`。公司范围与公告索引吻合时，按上次成功检索日回看三天，距离完整检索达到七日、索引缺失或范围变化时复查全部历史。巨潮与上交所的缺口补查保留，更正公告会触发相应公司及年度的三表核对。披露窗口与宽限期强制刷新，其他记录遵循七天缓存时限。仅复用公告身份、内容摘要和公司报告期核验均通过的文件。公司年度、逐年同比和行业工作簿分别比较模板、输入与成品摘要。无需导出时不启动 Node。清除本地索引会触发重验，不影响已归档原件。
@@ -14,7 +16,7 @@
 | [batch_finance.py](batch_finance.py) | 批量采集入口，调度公告、财务数据和 Excel 构建 |
 | [batch_reports.py](batch_reports.py) | 检索巨潮及交易所公告，匹配报告期，识别更正披露并保存 PDF 与公告索引 |
 | [pdf_validation.py](pdf_validation.py) | 校验 PDF 结构及内容：页数、公司名称/证券代码、报告期；区分 verified、unverified、mismatch、invalid |
-| [ashare_finance.py](ashare_finance.py) | 以同花顺三张财务报表为金额主源，获取东方财富数据做独立核验并输出年度 CSV；执行缺失报表阻断与白名单审计 |
+| [ashare_finance.py](ashare_finance.py) | 以同花顺三张财务报表为金额主源，获取东方财富数据做独立核验并输出年度 CSV；执行缺失报表阻断与白名单审计；`--workers` 控制并发线程数，`--delay` 为全局请求启动间隔 |
 | [ths_valuation_percentiles.py](ths_valuation_percentiles.py) | 逐公司请求同花顺F10官方估值走势接口，保存PE TTM与PB原始响应，校验日期、倍数和quantile后输出规范化分位快照 |
 | [validate_valuation_percentiles_em.py](validate_valuation_percentiles_em.py) | 读取东方财富PE TTM、PB的日度历史，在可得区间内独立计算辅助分位。同花顺缺少当日 PE 时可用经核验的东财同日 PE 补缺，十年 PE 分位留空 |
 | [update_daily_market.py](update_daily_market.py) | 每交易日收盘更新：同花顺当日收盘为主（腾讯备选、东财/新浪核验）、腾讯日线补缺、分红与股本、同花顺官方估值走势与 PB 分位延伸，原子写回行情和官方分位快照 |
@@ -24,7 +26,7 @@
 | [archive_readmes.py](archive_readmes.py) | 默认汇总清单，`--detailed` 另生成行业目录、公司目录、年度目录、历史披露稿及财务核验目录说明 |
 | [build_missing_whitelist.py](build_missing_whitelist.py) | 依据正式采集清单、上市前报告补查表与缺资产负债表补查表，重建缺失报表白名单及逐期依据；仅整理已审核的例外，不补造数据 |
 
-从[采集说明](../README.md)取得批量命令、依赖和工作流程。缓存默认保存在[采集缓存](../数据/采集缓存/README.md)，`batch_finance.py` 默认输出到[财报](../../财报/README.md)并同步正式采集清单；局部补查只允许写入独立目录。调整采集逻辑后运行[采集测试](../测试/README.md)。
+从[采集说明](../README.md)取得批量命令、依赖和工作流程。财报三表与核验请求默认并发 4 个线程（`ashare_finance.py --workers 1..8`，`batch_finance.py --finance-workers` 透传），限速器保证所有线程合计的请求启动间隔仍不小于 `--delay`；PDF 结构校验优先用 PyMuPDF 并回退 pypdf，内容校验扩页时只读取尚未解析的页面。缓存默认保存在[采集缓存](../数据/采集缓存/README.md)，`batch_finance.py` 默认输出到[财报](../../财报/README.md)并同步正式采集清单；局部补查只允许写入独立目录。调整采集逻辑后运行[采集测试](../测试/README.md)。
 
 归档采用“行业—公司—年份”布局：同一家公司同一年度的 A 股与港交所报告放在 `财报/{行业}/{6位代码+公司名}/{年份}/`，A 股定期报告名为 `一季报.pdf`、`中报.pdf`、`三季报.pdf`、`年报.pdf`，港交所定期报告前加“港交所”，业绩公告为 `港交所{报告类型}业绩公告.pdf`、个别 A 股转版为 `港交所{报告类型}业绩报告.pdf`；季度经营数据、比较数据线索和招股说明书单独标注为补充资料。年内环比留在年度目录，公司 `逐年财务同比.xlsx` 放在公司目录、行业 `行业财务对比.xlsx` 放在行业目录。`batch_reports.py` 复用旧稿时兼容新布局与早期“公司-年份”布局，`--reuse-root` 可指向旧归档根目录。
 

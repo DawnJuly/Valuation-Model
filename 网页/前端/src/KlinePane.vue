@@ -26,7 +26,19 @@ const graph = computed(()=>{
     const up = activity.value ? b[4]>=b[1] : n>=0
     return up?'var(--red)':'var(--green)'
   })
-  return { ...axis, paths, columns, fills, lines, empty }
+  const columnPaths = { red: '', green: '' }
+  if (columns) {
+    const { body } = props.frame
+    columns.forEach((value,i)=>{
+      if (value==null) return
+      const top = axis.y(Math.max(0,value)), bottom = axis.y(value)
+      const bx = (x(i)-body/2).toFixed(2), y = Math.min(top,bottom).toFixed(2)
+      const h = Math.abs(bottom-top).toFixed(2), w = body.toFixed(2)
+      const bucket = fills[i]==='var(--red)' ? 'red' : 'green'
+      columnPaths[bucket] += 'M'+bx+' '+y+'h'+w+'v'+h+'h-'+w+'Z'
+    })
+  }
+  return { ...axis, paths, columns, fills, columnPaths, lines, empty }
 })
 const labels = computed(()=>study.value.labels.slice(study.value.columns ? 1 : 0))
 const amount = computed(()=>graph.value.columns?.[props.index])
@@ -56,10 +68,8 @@ function compact(n) {
           <text :x="frame.left-6" y="11" text-anchor="end">{{ compact(graph.high) }}</text>
           <text :x="frame.left-6" :y="height-3" text-anchor="end">{{ compact(graph.low) }}</text>
           <line v-if="graph.low<0 && graph.high>0" :x1="frame.left" :x2="frame.right" :y1="graph.y(0)" :y2="graph.y(0)" stroke="var(--outline)"/>
-          <template v-for="(value,i) in graph.columns" :key="i">
-            <rect v-if="value!=null" :x="frame.x(i)-frame.body/2" :width="frame.body"
-              :y="graph.y(Math.max(0,value))" :height="Math.abs(graph.y(value)-graph.y(0))" :fill="graph.fills[i]" opacity=".74"/>
-          </template>
+          <path v-if="graph.columnPaths.red" :d="graph.columnPaths.red" fill="var(--red)" opacity=".74"/>
+          <path v-if="graph.columnPaths.green" :d="graph.columnPaths.green" fill="var(--green)" opacity=".74"/>
           <path v-for="(path,i) in graph.paths" :key="i" :d="path" :stroke="colors[i]" stroke-width="1.45" fill="none"/>
         </template>
       </g>

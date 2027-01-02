@@ -7,7 +7,6 @@ import json
 import re
 import sys
 from collections import defaultdict
-from copy import deepcopy
 from datetime import date
 from pathlib import Path
 
@@ -34,7 +33,14 @@ SOURCE = DATA / '行情股本与分红.json'
 STALE_VAL_KEYS = ('val_stress', 'val_central', 'val_recovery', 'val_central_final', 'val_ev_multiple',
                   'val_nonoperating_per_share', 'val_partial', 'val_note', 'val_start', 'val_normal',
                   'val_term', 'val_ri_lo', 'val_ri_hi', 'val_ev_lo', 'val_ev_hi',
-                  'val_central_lo', 'val_central_hi', 'valuation_review_hold', 'valuation_disagreement')
+                  'val_central_lo', 'val_central_hi', 'valuation_review_hold', 'valuation_disagreement',
+                  'post_period_dividend_yi', 'post_period_book_dividend_yi', 'post_period_capital_yi',
+                  'post_period_dividend_ps', 'post_period_book_dividend_ps', 'post_period_capital_ps',
+                  'book_value_ps', 'cash_distributed', 'excess_cash_ps', 'excess_cash_amount',
+                  'excess_cash_before_distribution_yi', 'environmental_obligation_yi',
+                  'environmental_related_dta_yi', 'environmental_dedicated_assets_yi',
+                  'environmental_remaining_yi', 'environmental_report_date', 'environmental_basis',
+                  'owner_earnings_components')
 # 东方财富独立核验字段与专项复核链接由采集/研究环节写入，重建基础财务时保留。
 PRESERVE_FIELDS = ('adjem', 'adjdiff', 'assets_em', 'assets_diff', 'q3em', 'q3diff', 'valuation_review_url')
 # 银行、保险不计算工业口径的自由现金流。券商保留当期三表推算值。
@@ -120,6 +126,11 @@ def build_stock(code, name, sector, meta, notice_row, cache, data, exceptions, g
     stock['pe_denominator'] = denominator/1e8 if denominator is not None else None
     adj5 = median([adj(day)/1e8 if adj(day) is not None else None for day in annual], 3)
     cagr = growth(stock['adj']*1e8, ttm(pnl, ago(end, 3).isoformat(), adj_key), 3) if stock['adj'] is not None else None
+    revenue_base = ttm(pnl, ago(end, 5).isoformat(), 'operating_income_total')
+    revenue_cagr5 = (growth(stock['rev'], revenue_base/1e8, 5)
+                     if stock['rev'] is not None and revenue_base and revenue_base > 0 else None)
+    profit_base = ttm(pnl, ago(end, 1).isoformat(), adj_key)
+    profit_yoy = growth(stock['adj'], profit_base/1e8) if stock['adj'] is not None and profit_base else None
     fcf = stock['cfo']-stock['capex'] if None not in (stock['cfo'], stock['capex']) else None
     annual_parent = field(pnl, annual[0], 'parent_holder_net_profit')
     stock.update(fcf=fcf, capex_ratio=ratio(stock['capex'], stock['rev']),
@@ -130,6 +141,7 @@ def build_stock(code, name, sector, meta, notice_row, cache, data, exceptions, g
                  net_margin=ratio(raw_profit/1e8, stock['rev']) if raw_profit is not None else None,
                  leverage=ratio(stock['liab'], stock['asset']),
                  adj5=adj5, fcf5=median(prior_fcf, 3), growth3=cagr,
+                 rev5_cagr=revenue_cagr5, adj_yoy=profit_yoy,
                  q_yoy=growth(latest_quarter, prior_quarter) if None not in (latest_quarter, prior_quarter) else None,
                  ytd_yoy=growth(adj(period), adj(year_ago)) if adj(period) is not None and adj(year_ago) is not None else None,
                  q3ths=field(pnl, period, 'parent_holder_net_profit')/1e8 if field(pnl, period, 'parent_holder_net_profit') is not None else None,
@@ -205,7 +217,7 @@ def apply_governance(stock, governance):
 
 
 def build(args):
-    return assemble(read_json(args.snapshot),args.cache,args.profiles,args.source,args.governance)
+    return assemble(read_json(args.snapshot),args.cache,args.profiles,args.source,args.governance, inputs_only=getattr(args, "inputs_only", False))
 
 
 def company_codes(rows, stocks):
@@ -217,7 +229,6 @@ def company_codes(rows, stocks):
     return codes
 
 
-@evidence_batch()
 def verify_balance(row):
     from decimal import Decimal
     values = [Decimal(str(row['THS_'+key])) for key in
@@ -230,8 +241,9 @@ def verify_balance(row):
         raise ValueError(f"{row.get('SECUCODE')} {row.get('REPORT_DATE')} 资产与负债权益不平")
 
 
+@evidence_batch()
 def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_path=SOURCE,
-             governance_path=DATA/'公司治理风险核查.json'):
+             governance_path=DATA/'公司治理风险核查.json', *, inputs_only=False):
     """从磁盘输入重算财务与行情，调用者提供可修改的行业研究底稿。"""
     from industry_valuation import attach_moat_inputs
     attach_moat_inputs(data)
@@ -259,8 +271,34 @@ def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_p
         raise ValueError('治理核查日晚于行情日期')
     data['industry_valuation'] = profiles
     data['special_valuation'] = read_json(DATA / '专项估值假设.json')
+    data['julong_valuation'] = read_json(DATA / '巨龙铜业权益假设.json')
+    chemical_cycle = read_json(DATA / '化工公司周期底稿.json')
+    chemical_codes = {stock['code'] for stock in data['stocks'] if stock['sector'] == '化工'}
+    if set(chemical_cycle.get('companies') or {}) != chemical_codes:
+        raise ValueError('化工周期底稿覆盖的公司与化工行业样本不一致')
+    data['chemical_cycle'] = chemical_cycle
+    data.pop('chemical_company_research', None)
+    resources = read_json(DATA / '资源储量与转化.json')
+    if resources.get('asof') != source['asof']:
+        raise ValueError('资源储量与转化数据未覆盖估值日')
+    by_code = {stock['code']: stock for stock in data['stocks']}
+    data['resource_conversion'] = {}
+    for row in resources.get('companies') or []:
+        stock = by_code.get(row['code'])
+        if stock is None or row.get('sector') != stock['sector']:
+            raise ValueError('资源储量与转化记录与股票样本或行业不一致')
+        series = row.get('conversion_series') or []
+        report_year = int(row['reserve_report_date'][:4])
+        if len(series) != 5 or sorted(item['year'] for item in series) != list(range(report_year - 4, report_year + 1)):
+            raise ValueError(f"{row['code']} 缺少完整五年FCF/NOPAT序列")
+        if row['proved_reserve_life_years'] <= 0 or row['proved_reserve_life_years'] >= 15:
+            raise ValueError(f"{row['code']} 资源寿命记录超出短寿命规则范围")
+        median_ratio = sorted(item['fcf_to_nopat'] for item in series)[2]
+        if abs(median_ratio - row['median_fcf_to_nopat']) > 1e-6:
+            raise ValueError(f"{row['code']} FCF/NOPAT中位与序列不一致")
+        data['resource_conversion'][row['code']] = row
     for stock in data['stocks']:
-        before = deepcopy(stock)
+        before = stock.copy()
         meta = {key: stock[key] for key in ('track', 'moat', 'cycle_reason', 'moat_scores', 'cycle_input',
                                              'price', 'shares', 'market')}
         meta['thesis'] = meta.pop('moat')
@@ -304,11 +342,14 @@ def assemble(data, cache, profiles_path=DATA/'行业估值方法.json', source_p
     data['leaders'] = from_model(dict(data, asof=source['asof']), cache, notices)
     data['periods']['leader_ttm'] = next(iter(data['leaders'].values()))['period']
     refresh_leaders(data)
-    prepare(data, cache)
-    cash_quality(data, cache)
-    reprice(data, source, cache, MANIFEST, [], [], preserve_history=True)
+    # 先按目标日刷新股数和市值。WACC 和每股现金不能使用输入快照的股本。
+    reprice(data, source, cache, MANIFEST, [], [], preserve_history=True, score=False)
     if 'dividend_verification' in source:
         data['dividends'] = source['dividend_verification']
+    if not inputs_only:
+        prepare(data, cache)
+        cash_quality(data, cache)
+        update_prices_and_scores(data, ago(date.fromisoformat(data['asof']),5).isoformat())
     return data, profiles
 
 
@@ -320,6 +361,7 @@ def main():
     parser.add_argument('--source', type=Path, default=SOURCE)
     parser.add_argument('--cache', type=Path, default=CACHE)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--inputs-only', action='store_true', help='仅组装同日财务、行情和月线，供同步日线后定价')
     args = parser.parse_args()
     data, profiles = build(args)
     args.output.parent.mkdir(parents=True, exist_ok=True)

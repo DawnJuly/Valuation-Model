@@ -11,6 +11,7 @@ from refresh_prices import ago, clip, update_prices_and_scores
 from registry import for_sector
 from base import ReportContext
 from diagnostics import ddm_summary
+import common
 
 
 def apply_zero_growth(scenario):
@@ -49,7 +50,15 @@ def scenarios(data):
         configs=[item for item in configs if item[2] not in ('earnings','history')]
         configs.append(('显式期及终值零增长',(), 'zero_forecast_growth'))
     for label, indices, adjustment in configs:
-        scenario = copy.deepcopy(data)
+        # 行情历史和审计底稿只读，情景隔离只复制会改写的状态。
+        scenario = dict(data)
+        for key in ('sectors','industry_valuation','selection','factors','valuation_history'):
+            scenario[key] = copy.deepcopy(data[key])
+        scenario['stocks'] = [dict(s) for s in data['stocks']]
+        if adjustment == 'zero_forecast_growth':
+            for s in scenario['stocks']:
+                if s.get('forecast_inputs'):
+                    s['forecast_inputs'] = dict(s['forecast_inputs'])
         for index in indices:
             ids=scenario.get('factor_ids',list(range(len(scenario['factors']))))
             scenario['factors'][ids.index(index)][1] = 0
@@ -85,6 +94,11 @@ def scenarios(data):
                 for index,factor in enumerate(scenario['factors']):
                     factor[1]=value if index==focal else factor[1]*multiplier
             else:
+                # 资本成本覆盖行业利率带，两个入口必须同步，实际定价只采用其中之一。
+                for stock in scenario['stocks']:
+                    if coc := stock.get('cost_of_capital'):
+                        stock['cost_of_capital'] = dict(coc, wacc=coc['wacc'] + value,
+                                                       cost_of_equity=coc['cost_of_equity'] + value)
                 for assumption in scenario['sectors'].values():
                     assumption[1]+=value
                     assumption[2]+=value
@@ -256,7 +270,7 @@ def sector_report(ind, ctx):
             '历史 PE/PB 用于观察交易倍数。市场 PE TTM 使用归母利润，模型 PE 使用混合扣非，比较现价时以各公司的价格区间为准。')]
     if method:
         lines.extend(['',f'**{method["method"]}。** 主要检验{method["drivers"]}。 '+web(method['source_name'],method['source']),
-                      '', '每家列出压力、中性与修复三种情景；基本面中性价用于估值评分。现价高于中性估值时，估值因子按差距自然下调并提示分歧，不以价格高低取消估值或入选资格。对现金流不适用的公司采用周期EV/EBITDA、正常化PE、账面NAV或分部价值，三情景在进入排名前给出；模型中性价≤0时按最低情景0元保留并提示风险。'])
+                      '', '每家列出压力、中性与修复三种情景；基本面中性价用于估值评分。现价与中性估值出现差距时，估值因子按差距自然调整；双向偏离达到1.5倍均提示分歧，不以价格高低取消估值或入选资格。对现金流不适用的公司采用周期EV/EBITDA、正常化PE、账面NAV或分部价值，三情景在进入排名前给出；模型中性价≤0时按最低情景0元保留并提示风险。'])
         held=[s for s in items if s.get('val_partial') or s['price_status']=='估值缺失']
         table(['公司','压力价 元','中性价 元','修复价 元','计分中性价 元','终值占比（中性／修复）','主要范围与缺口'],
               ([small(s),n(s['val_stress']),n(s['val_central']),n(s['val_recovery']),'—' if (s.get('val_partial') or s['price_status']=='估值缺失') else n(s['val_central_final']),share_range(s),s['val_note']]
@@ -265,7 +279,7 @@ def sector_report(ind, ctx):
             lines.extend(['', '数据不足未形成三情景区间：' + '、'.join(small(s) for s in held) + '；需补齐原始报表后再估值。'])
         disagree=[s for s in items if s.get('valuation_disagreement')]
         if disagree:
-            lines.extend(['', f'估值分歧提示：{"、".join(small(s) for s in disagree)} 现价达到中性价 1.5 倍以上，估值因子反映差距，请结合正常化区间与情景假设判断。'])
+            lines.extend(['', f'估值分歧提示：{"、".join(small(s) for s in disagree)} 现价与原始中性价偏离达到 1.5 倍（现价偏高或偏低均同规则处理），估值因子反映差距，请结合正常化区间、情景与现价隐含条件判断；中性价不是目标价。'])
         if ind=='银行':
             lines.extend(['', '银行账面净资产按留存收益复利增长：B_t＝B_(t−1)×(1＋当年 ROE×留存率)，留存率＝1−派息率（派息率缺失时按零留存估算）。'])
         high_terminal=[s['name'] for s in items if s.get('terminal_share_equity_hi') is not None and s['terminal_share_equity_hi']>.75]
@@ -437,12 +451,12 @@ def diagnostic_report_lines(data):
     for issue in diag.get('issues',[]):
         out.append(f"- {issue['name']} {issue['reason']}，不影响主模型。")
     for row in diag.get('reverse_dcf') or []:
-        joint = ('即使同时把r降至模型下沿10%并把第八年归母现金率提高到五年最高代理' if not row['history_margin_reaches_price_at_rlo'] else '把r降至模型下沿10%并推高终点归母现金率至五年最高代理附近')
-        out.append(f"- **{row['name']}反向DCF**：现价{row['price']:.2f}元、中性{row['central']:.2f}元、修复{row['recovery']:.2f}元。维持其他中心假设，单靠一个变量追平现价需r={row['r_only']['required']*100:.2f}%（较中心低{row['r_only']['required_drop_bp']:.1f}个基点）、g={row['g_only']['required']*100:.2f}%、前四年收入增速h={row['h_only']['required']*100:.2f}%、期末归母现金率={row['end_only']['required']*100:.2f}%；五年最高归母现金率代理为{row['history_max']*100:.2f}%。{joint}，模型价为{row['value_rlo_with_history_max_margin']:.2f}元"+('，仍低于现价。' if not row['history_margin_reaches_price_at_rlo'] else '，虽可高于现价，但仍属联合参数边界，不等同于稳态现金率已经兑现。'))
+        joint = f"同时把折现率降至模型下沿{row['inputs']['rlo']:.2%}并将期末归母现金率设为五年最高代理"
+        out.append(f"- **{row['name']}反向DCF**：现价{row['price']:.2f}元、中性{row['central']:.2f}元、修复{row['recovery']:.2f}元。维持其他中心假设，单靠一个变量追平现价需r={row['r_only']['required']*100:.2f}%（与中性相差{-row['r_only']['required_drop_bp']:+.1f}个基点）、g={row['g_only']['required']*100:.2f}%、前四年收入增速h={row['h_only']['required']*100:.2f}%、期末归母现金率={row['end_only']['required']*100:.2f}%；五年最高归母现金率代理为{row['history_max']*100:.2f}%。{joint}，模型价为{row['value_rlo_with_history_max_margin']:.2f}元"+('，仍低于现价。' if not row['history_margin_reaches_price_at_rlo'] else '，虽可高于现价，但仍属联合参数边界，不等同于稳态现金率已经兑现。'))
     nbv = [x for x in (diag.get('insurance_nbv') or []) if x.get('eligible_for_group_target')]
     if nbv:
         detail = '；'.join(f"{x['name']}{x['tier']}档：NBV同比{x['nbv_yoy_pct']:.2f}%、NBVM {x['nbvm_pct']:.2f}%，目标P/EV {x['target_pev_low']:.2f}/{x['target_pev_mid']:.2f}/{x['target_pev_high']:.2f}倍，压力/中性/修复{ x['val_stress']:.2f}/{x['val_central']:.2f}/{x['val_recovery']:.2f}元" for x in nbv)
-        out.append('- **保险NBV分层**：增速低/中/高分别<8%／8–20%／≥20%，NBV利润率低/中/高分别<18%／18–22%／≥22%，各给0/1/2分；目标P/EV中值＝0.55＋0.10×两项合计分，三档为中值±0.05倍。'+detail+'。这是透明的规则校准，不是统计置信区间；EV停留于2026-06-30，未加至年末的时间价值，集团与寿险口径均限制横比。')
+        out.append('- **保险NBV分层**：增速低/中/高分别<8%／8–20%／≥20%，NBV利润率低/中/高分别<18%／18–22%／≥22%，各给0/1/2分；目标P/EV中值＝0.55＋0.10×两项合计分，三档为中值±0.05倍。'+detail+'。这是透明的规则校准，不是统计置信区间；EV以披露值按10%年化滚至估值日并扣除期间已除息普通股现金，8%–12%敏感性见保险复核研究；集团与寿险口径均限制横比。')
     members = diag.get('insurance_nbv') or []
     outside = [x for x in members if not x.get('eligible_for_group_target')]
     if outside:
@@ -457,10 +471,10 @@ def diagnostic_report_lines(data):
         comparable = [x for x in banks if x.get('ddm_vs_ri_pct') is not None]
         consistent = sum(bool(x.get('consistent_with_ri')) for x in comparable)
         zones = Counter(x["price_zone"] for x in banks)
-        out.append(f'- **银行DDM交叉**：派息率取完整年度现金分红除以同年归母净利润，五年ROE线性收敛。'
+        out.append(f'- **银行DDM交叉**：派息率取完整年度现金分红除以同年归母净利润；前五年ROE线性收敛，随后十年线性衰减至股权成本、期末按账面值计，与主模型剩余收益同一路径。'
                    f'{len(comparable)}家可比较，其中{consistent}家DDM中性值落在RI主值±10%内。'
                    f'现价低于压力值{zones["低于压力值"]}家，在区间内{zones["区间内"]}家，高于修复值{zones["高于修复值"]}家，区间不可用{zones["区间不可用"]}家。'
-                   '两种模型共用净资产、ROE和派息假设，结果相近仍有同向偏差风险。RI用于主排名。')
+                   '两种模型共用净资产、ROE、派息与衰减假设，结果相近仍有同向偏差风险。RI用于主排名。')
         out.append('  - 逐家压力／中性／修复（元），超出模型约束的情景以“—”表示。'+detail+'。')
     anchors = diag.get("dividend_anchor", [])
     if anchors:
@@ -502,6 +516,9 @@ def summary():
     def gap_note(name,gaps):
         return (f'{name} 可比 {len(gaps)} 家，平均绝对差 {sum(gaps)/len(gaps):.2f}、最大 {max(gaps):.2f} 个百分点'
                 if gaps else f'{name} 无可比样本')
+    bank_branch = [s['name'] for s in STOCKS if s['sector'] == '银行' and common.bank_uses_recent_branch(s)]
+    bank_branch_note = '、'.join(bank_branch) if bank_branch else '本期无'
+    insurance_tiers = common.insurance_tier_summary([s for s in STOCKS if s['sector'] == '保险']) or '无可用分层'
     lines=['# A 股行业均衡研究池（未回测）','',
            f'**{len(SECTORS)} 个行业 · {len(STOCKS)} 家公司 · {len(chosen)} 家入选**','',
            f'收盘 {DATA["asof"]}，TTM 财报截至 {DATA["periods"]["ttm"]}。按合格人数分配名额，7 家及以上取前半、向上取整且最多 5 家。6 家及以下最多 3 家。最终得分至少 {SELECTION["min_score"]} 分，含全部加减分。同分按代码。','',
@@ -544,7 +561,7 @@ def summary():
            for label,result in scenarios(DATA)),lines)
     if industry:
         lines.extend(["零增长情景将显式期及永续期增长率设为零，经营现金流保持起点水平，"
-                      "剩余收益法固定起点ROE并将留存率设为零。净债务、投资资产、有限期矿山分红和直接倍数法（含P/EV）沿用原口径。", ""])
+                      "剩余收益法以起点ROE为正常化目标并将留存率设为零，随后按十年衰减至股权成本。净债务、投资资产、有限期矿山分红和直接倍数法（含P/EV）沿用原口径。", ""])
     lines.extend(ah_section())
     lines.extend([f'## {len(SECTORS)} 个行业估值与入选','',
       ('压力、中性、修复三种情景按行业估值。行业倍数由各公司估值区间折算后取中位数。历史汇总只纳入能验证上市满五年的公司。'
@@ -593,6 +610,16 @@ def summary():
        '用巴菲特关于持久资本回报的思路，把财务结果作为护城河的可量化代理。行业报告还列出了需要用公告核验的品牌、渠道、成本、转换壁垒或特许经营假设。'+web(*MOAT),'',
        '最终得分范围为 0–100 分。各行业按未四舍五入的最终得分排名、筛选。详见[逐公司核查](模型/研究/公司治理与财务风险核查.md)。'])
     table(['因子','默认权重','计分规则'],([f[0],f'{f[1]}%',f[2]] for f in FACTORS),lines)
+    method_labels = {'enterprise': '正常化企业FCFF', 'owner_cycle': '中周期股东现金流',
+                     'revenue': '收入与现金利润率折现', 'cash_bridge': '经营现金流＋超额现金',
+                     'sotp_core_investments': '核心经营PE＋股权投资NAV'}
+    sector_methods = {}
+    for stock in STOCKS:
+        method = (stock.get('forecast_inputs') or {}).get('method')
+        if method in method_labels:
+            sector_methods.setdefault(method, set()).add(stock['sector'])
+    special_text = '；'.join(f"{method_labels[method]}（{'、'.join(sorted(sector_methods[method]))}）"
+                             for method in method_labels if method in sector_methods)
     lines.extend([
       '1. 权重、入选规则与风险参数保存在模型快照和代码中；Excel「权重」只是当前参数的静态说明，不是公式输入区。修改后须重跑组装、估值和重建。',
       '2. 扩展因子仅为预留位置，默认权重为 0、当前不参与计分；启用须改模型数据和评分代码并重建，Excel 中没有填写该因子的输入区。',
@@ -601,11 +628,11 @@ def summary():
       '',
       '## 估值方法与结果边界','',
       '每家公司同时给出压力、中性、修复三种情景。中性价用于估值因子；压力与修复只定义区间，不表示修复情景必然兑现。逐家实际方法、参数和结果见[模型说明](模型/说明/模型说明.md)与[估值复核](模型/研究/估值复核.md)。','',
-      '- 银行与证券使用剩余收益（PB-ROE）。集团险企以2026年半年报每股内含价值乘按NBV增速与NBV利润率分层的目标P/EV作为主估值：平安A档0.80／0.85／0.90倍，新华、太保C档0.60／0.65／0.70倍。剩余收益只作交叉。',
+      '- 银行与证券使用剩余收益（PB-ROE）。集团险企以报告期每股内含价值乘按NBV增速与NBV利润率分层的目标P/EV作为主估值；本期分层：' + insurance_tiers + '。剩余收益只作交叉。',
       '- 其余公司按行业特征使用正常化企业现金流、中周期股东现金流、收入与现金利润率折现、正常化EV/EBITDA、金融股权加回等方法。专用预测仅用于有相应经营数据的企业，不能把行业通用名称套到每家公司。',
-      '- 剩余收益按行业永续增长率g计算标准终值：第五年末净资产乘目标ROE与要求回报率r之差，除r－g并折现，不再乘1＋g；它隐含第六年起派息率上升至1－g／目标ROE。若r－g不超过1个百分点，则不输出有限终值。',
-      '- 保险分层基于半年报NBV增速与利润率，EV时间价值未另加，属于透明规则而非统计校准；宇通客车及终值占比较高的企业依赖较强的经营假设。定量交叉诊断、折现率、利润率、期限与终值敏感性及逐家局限见估值复核，不能把模型误差当成确定高估或低估。',
-      '- 现价达到中性价1.5倍仅提示估值分歧，仍可参与综合评分；入选表示规则下综合得分及行业内相对次序靠前，不等于充分安全边际或买卖建议。','',
+      '- 剩余收益按五年显式计算，随后十年把目标ROE线性衰减至要求回报率r，衰减期后剩余收益为零、期末价值等于账面净资产；不再设永续超额ROE终值，g不控制剩余收益。银行股权成本在CAPM上统一加4个百分点行业特定风险溢价，其余行业不加。',
+      '- 保险分层基于半年报NBV增速与利润率，EV按统一规则滚至估值日并扣除期间股息，属于透明规则而非统计校准；终值占比较高的企业依赖较强的经营假设。定量交叉诊断、折现率、利润率、期限与终值敏感性及逐家局限见估值复核，不能把模型误差当成确定高估或低估。',
+      '- 现价与原始中性价双向偏离达到1.5倍仅提示估值分歧，仍可参与综合评分；入选表示规则下综合得分及行业内相对次序靠前，不等于充分安全边际或买卖建议。','',
       '## 估值复核、企业估值及真龙头加分','',
       '历史估值位置因子占6%，按同花顺官方分位计分：每项有效指标=100×(1−分位)，PE、PB均适用时各占一半；同花顺PE缺失且东方财富同日PE核对通过时，只用PB分位。滚动归母净利润、PE或PB非正，或存在重大差异时暂停该公司估值。东方财富分位只作辅助核验，不计入该因子。模型估值余量因子占10%，按中性情景股权价与收盘价计算；真龙头身份、护城河分和行业长波分均不直接改估值价。','',
       '行业历史倍数只作对照，当前主估值来自各行业的基本面模型、专用预测或行业专用方法；三档结果、计分中性价及敏感性见《逐公司估值复核》，个别高分歧或高终值依赖公司应优先复核经营假设。','',
@@ -634,20 +661,20 @@ def summary():
     if hold:
         review_notes += ['数据不足未形成三情景区间：'+'、'.join(small(s) for s in hold)+'；需补齐原始报表后再估值。','']
     if disagree:
-        review_notes += ['本期估值分歧提示：'+'、'.join(small(s) for s in disagree)+'（现价达到中性价 1.5 倍以上，保留低估值分并请结合正常化区间与情景假设判断）。','']
+        review_notes += ['本期估值分歧提示：'+'、'.join(small(s) for s in disagree)+'（现价与原始中性价偏离达到 1.5 倍，现价偏高或偏低均同规则提示；请结合正常化区间、情景与现价隐含条件判断，中性价不是目标价）。','']
     if industry:
         first=lines.index('## 估值方法与结果边界')
         last=lines.index('## 周期情景')
         lines[first:last]=[
             '## 估值情景与评分','',
-            '每家公司同时给出压力、中性、修复三种情景。r为要求回报率，企业现金流与股东现金流使用各自口径；g为永续增长率。中性档用于计分，压力档提高r、降低g并弱化经营假设，修复档反向调整；它们不是收益预测。逐家公司实际方法、计分结果与参数单位见下表及「行业估值」「企业估值」表。','',
-            '- 银行与证券：股权价值＝当前普通股净资产＋五年超额回报现值＋终值现值。期初净资产乘目标ROE得出盈利，超过要求回报的部分按r折现；留存收益按目标ROE和留存率复利增加净资产。终值为第五年末剩余收益除r－g后折现，不再乘1＋g；它隐含第六年起派息率升至1－g／目标ROE。g为行业情景而非模型倒推值；r－g不超过1个百分点时不输出有限终值。证券综合券商的目标ROE受9.5%上限约束，属于保守假设。'+web(*PB),
-            '- 银行的质量分支：仅对代码列明的11家银行启用，且须近三年年报ROE逐年下降、TTM ROE低于上一年年报，才把常态ROE改为85%TTM＋15%最近年报；其余情形保持65%TTM＋35%三年均值。名单、年报趋势及影响见公司治理与财务风险核查和估值复核；未列入名单或不符合条件的银行采用65%TTM＋35%三年均值。',
-            '- 保险：以2026年半年报每股集团内含价值乘分层目标P/EV作为压力／中性／修复价。2026H1 NBV同比与NBV利润率各按0/1/2分，合计分越高目标倍数越高；中国平安为A档0.80／0.85／0.90倍，新华保险、中国太保为C档0.60／0.65／0.70倍。目标倍数是透明规则而非统计置信区间；EV未加至年末的时间价值，集团/寿险范围等口径限制仍须横比，剩余收益只作交叉，不反向调整主值。',
-            '- 实业公司：没有专用预测时按行业通用引擎估计可分配现金流或正常化盈利，折现r、长期增长率g由行业参数与公司质量驱动。专用预测只用于有对应经营数据的企业：藏格矿业、中国海油、中国神华、陕西煤业、电投能源使用正常化企业FCFF；宇通客车、福耀玻璃使用三年向中周期过渡的股东现金流；海康威视使用收入与现金利润率分阶段折现；海天味业使用经营现金流并加回超额现金；上港集团使用核心经营PE＋股权投资NAV。其余公司按行业通用方法；估值复核表的“实际方法”列为逐家结果。',
-            '- 高敏感公司：宇通、煤炭、有色等依赖正常化利润率或高终值，必须连同专项压力情景阅读；敏感性检验与交叉诊断都不消除参数不确定性。',
+            '每家公司同时给出压力、中性、修复三种情景。r为要求回报率，企业现金流与股东现金流使用各自口径；g为永续增长率。中性档用于计分，压力档提高r、降低g并弱化经营假设，修复档反向调整；剩余收益模型不使用g，压力与修复通过要求回报率及正常化ROE调整体现。三种情景都不是收益预测。逐家公司实际方法、计分结果与参数单位见下表及「行业估值」「企业估值」表。','',
+            '- 银行与证券：股权价值＝当前普通股净资产＋五年显式剩余收益现值＋十年衰减期剩余收益现值。期初净资产乘ROE得出盈利，超过要求回报的部分按r折现；留存收益按ROE和留存率复利增加净资产。第六年起目标ROE线性衰减至要求回报率r，衰减期后剩余收益为零、期末价值等于账面净资产；不再设永续超额ROE终值，g不控制剩余收益。银行股权成本在CAPM上统一加4个百分点行业特定风险溢价（判断参数，来源与敏感性见模型说明）；证券综合券商的目标ROE受9.5%上限约束，属于保守假设。'+web(*PB),
+            '- 银行的质量分支：按年报数据自动判定，满足近三年年报ROE逐年下降且TTM ROE低于上一年年报的银行，把常态ROE改为85%TTM＋15%最近年报（本期：' + bank_branch_note + '）；其余情形保持65%TTM＋35%三年均值。年报趋势及影响见公司治理与财务风险核查和估值复核；条件由数据计算，不设公司名单。',
+            '- 保险：以报告期每股集团内含价值乘分层目标P/EV作为压力／中性／修复价。报告期NBV同比与NBV利润率各按0/1/2分，合计分越高目标倍数越高（0.55＋0.10×合计分，三档±0.05倍）；本期分层：' + insurance_tiers + '。目标倍数是透明规则而非统计置信区间；EV按10%年化从披露日滚至估值日并扣除期间已除息普通股现金，集团/寿险范围等口径限制仍须横比，8%–12%滚动敏感性见保险复核研究；剩余收益只作交叉，不反向调整主值。',
+            '- 实业公司：没有专用预测时按行业通用引擎估计可分配现金流或正常化盈利，折现r、长期增长率g由行业参数与公司质量驱动。专用预测按经营数据与行业特征分派，本期覆盖：' + (special_text or '无') + '；其余公司按行业通用方法；估值复核表的“实际方法”列为逐家结果。',
+            '- 高敏感公司：汽车、煤炭、有色等依赖正常化利润率或高终值，必须连同专项压力情景阅读；敏感性检验与交叉诊断都不消除参数不确定性。',
             *diagnostic_report_lines(DATA),
-            '- 计分：模型估值余量因子（权重10%）＝50＋50×tanh〔ln（中性价／收盘价）÷0.7〕，现价越高该因子越低；达到中性价1.5倍仅标记分歧，不禁止入选。历史估值位置因子（权重6%）使用同花顺官方PE、PB分位，越低得分越高；同花顺缺少PE且东财同日PE核验通过时只用PB分位。非正倍数或滚动亏损暂停估值。分红收益因子（权重6%）按年度股息率3%至8%映射，低于3%不入选；红利质量因子（权重2%）考察各公司完整五年窗口内各年、五年平均与五年累计支付率、连续分红和支付率稳定性。单年支付率超过100%但低于103%且五年仅1次的可容忍；五年内2次及以上超过100%、任一年达到103%或以上、任一年为负、五年平均或累计支付率越界、连续分红不足3年即未达标；未达标不直接排除，按最严一档扣8分后仍可入选，待核不进入研究池，未达标保留已得因子分。最终得分已计入治理和经营风险。入选还受红利质量非待核、行业内名次、评分阈值与不满足估值条件的限制，详见「权重」、模型快照 `leaders` 与[公司治理与财务风险核查](模型/研究/公司治理与财务风险核查.md)。','',
+            '- 计分：模型估值余量因子（权重10%）＝50＋50×tanh〔ln（中性价／收盘价）÷0.7〕，现价越高该因子越低；现价与中性价偏离达到1.5倍仅标记分歧，不禁止入选。历史估值位置因子（权重6%）使用同花顺官方PE、PB分位，越低得分越高；同花顺缺少PE且东财同日PE核验通过时只用PB分位。非正倍数或滚动亏损暂停估值。分红收益因子（权重6%）按年度股息率3%至8%映射，低于3%不入选；红利质量因子（权重2%）考察各公司完整五年窗口内各年、五年平均与五年累计支付率、连续分红和支付率稳定性。单年支付率超过100%但低于103%且五年仅1次的可容忍；五年内2次及以上超过100%、任一年达到103%或以上、任一年为负、五年平均或累计支付率越界、连续分红不足3年即未达标；未达标不直接排除，按最严一档扣8分后仍可入选，待核不进入研究池，未达标保留已得因子分。最终得分已计入治理和经营风险。入选还受红利质量非待核、行业内名次、评分阈值与不满足估值条件的限制，详见「权重」、模型快照 `leaders` 与[公司治理与财务风险核查](模型/研究/公司治理与财务风险核查.md)。','',
             *review_notes,
             f'行业通用引擎按{len(DATA.get("sectors", {}))}个行业的经营特征配置；实际主要估值方法可能因公司输入不同而与行业默认值不同。专用预测的输入来自冻结快照；其风险在人工核验，不在评分公式本身。','',
             '真龙头：按同花顺细分方向同行排名，第一名与第二名采用同一报告期的扣非净利润，方向内至少两家同行具备同期可比金额、前两名扣非净利润均为正时，第一名相对第二名达到3倍加1分、5倍加2分、7倍及以上加3分，最高3分；未达阈值不得加分。真龙头只加总分、不抬升估值价。核验数值、报告期、证据与模型内公司名次见模型快照 `leaders` 与《投资优先级汇总》的龙头核验表。','',
@@ -704,6 +731,8 @@ def summary():
 
 def review_status(stock):
     cases = [stock.get(key) for key in ('val_stress', 'val_central', 'val_recovery')]
+    if stock.get('publication_hold'):
+        return '估值暂停发布'
     if any(value is None or not math.isfinite(value) for value in cases):
         return '估值缺失'
     if stock.get('val_partial') or stock.get('valuation_review_hold'):
@@ -740,22 +769,22 @@ def valuation_review(data):
     # Qualitative limits are maintained separately from the recalculated scenario rows.
     limits = {
         '银行': '采用普通股剩余收益法。留存收益使用完整年度支付率，DDM 作为交叉诊断。',
-        '保险': '集团险企的主P/EV以2026H1 NBV同比与NBV利润率各按0/1/2分分层：平安合计3分为A档，目标P/EV 0.80／0.85／0.90倍；新华、太保合计1分为C档，0.60／0.65／0.70倍。这是可复核的规则校准，不是统计置信区间；EV日为2026-06-30，未计至年末的时间价值，NBV利润率存在集团/寿险及派生代理差异，不能把各公司当完全同质。剩余收益只作交叉，尤其新华、太保的RI与P/EV跨度仍大，不能据此反推主值。',
-        '电力': '国投水电、川投参股水电与长电六库在来水、投资收益、少数股东及资本开支上差异大，统一水电现金平滑路径只是代理；来水偏枯、上网电价与库容调度须另行压力测试。',
+        '保险': '集团险企的主P/EV以报告期NBV同比与NBV利润率各按0/1/2分分层，目标P/EV中值＝0.55＋0.10×合计分，三档±0.05倍；本期分层：' + (common.insurance_tier_summary([s for s in data['stocks'] if s['sector'] == '保险']) or '无') + '。这是可复核的规则校准，不是统计置信区间；EV按10%年化从披露日滚至估值日并扣除期间已除息普通股现金，8%–12%敏感性见保险复核研究；NBV利润率存在集团/寿险及派生代理差异，不能把各公司当完全同质。剩余收益只作交叉，部分公司RI与P/EV跨度仍大，不能据此反推主值。',
+        '电力': '水电样本的来水、投资收益、少数股东及资本开支差异大，统一所有者收益路径只是代理；来水偏枯、上网电价与库容调度须另行压力测试。',
         '计算机设备': '收入与现金利润率分阶段折现，回款、研发与资本开支影响现金转化。' + reverse_note('计算机设备'),
         '高速公路': '按权益份额汇总各路段现金流现值与经营权账面值之差，调整归母净资产。未知期限不外推。',
         '化工': '经营、权益法投资与现金分派须分开核算，避免重复计价。',
-        '家电': '美的、格力、海尔的专用或通用DCF隐含的盈利倍数可能明显低于市场PE，对永续增长率、要求回报率及全球渠道资本效率敏感；不能把同一折现率当成监管公允价值，也不能用旧券商DCF参数反向调参。',
+        '家电': '家电样本的专用或通用DCF隐含的盈利倍数可能明显低于市场PE，对永续增长率、要求回报率及全球渠道资本效率敏感；不能把同一折现率当成监管公允价值，也不能用旧券商DCF参数反向调参。',
         '煤炭': '经营利润剔除投资收益，长期股权投资按持股明细与可回收性单列。长期煤价、资源税及维持资本开支影响终值。',
-        '汽车及零部件': '宇通客车与福耀玻璃均用中周期股东现金流路径，三年即快速趋向正常现金率／利润率，属审慎情景而非券商一致预测。宇通的客车出口与新能源结构、福耀的美国关税、海外扩产与客户集中尚无足够SOTP证据，需以5–8年过渡及分部敏感性复核。',
-        '食品饮料': '啤酒、乳品、软饮料的通用DCF及海天的现金桥均对增长、费用率与现金转化敏感；海天现金桥需检视超额现金定义，东鹏的高增长实现度决定模型与市价差。PE/EV EBITDA仅作外部交叉，不能把券商目标价直接填入模型。',
-        '通信': '运营商采用资本开支后经营现金流折现，长期现金流高度依赖资本开支下行、ARPU、折旧税收护城及移动云盈利；终值占比高时须做Capex与分红桥的交叉核验。',
+        '汽车及零部件': '汽车及零部件样本均用统一所有者收益三年显式路径（起点=中枢），三年即快速趋向正常所有者收益率，属审慎情景而非券商一致预测。整车看出口与新能源结构，零部件看海外产能、关税与客户集中；缺少SOTP证据时需以5–8年过渡及分部敏感性复核。',
+        '食品饮料': '啤酒、乳品、软饮料均采用统一所有者收益 DCF；公司级现金桥配置已清空，超额现金统一在股权价值中单列。增长、费用率与现金转化均对估值敏感，高增长实现度决定模型与市价差。PE/EV EBITDA仅作外部交叉，不能把券商目标价直接填入模型。',
+        '通信': '运营商采用统一所有者收益 DCF（超额现金单列），长期现金流高度依赖资本开支下行、ARPU、折旧税收护城及移动云盈利；终值占比高时须做Capex与分红桥的交叉核验。',
         '油气与石化': '经营现金流受油价、桶油成本和产量接续影响。长期股权投资按合并净额封顶、按回收风险折价。',
-        '有色金属': '紫金、中铝、云铝均按品种中周期价格锚正常化归母盈利并折现；商品价格、产量、成本、冶炼加工费、少数股东与权益法收益均可能偏离稳态。紫金多矿种、多地区风险及中铝多分部未做SOTP，应作为高风险正常化代理而非点估值。',
+        '有色金属': '有色金属样本均按品种中周期价格锚正常化归母盈利并折现；商品价格、产量、成本、冶炼加工费、少数股东与权益法收益均可能偏离稳态。多矿种、多地区与多分部公司未做SOTP时，应作为高风险正常化代理而非点估值。',
         '证券': '按正常化ROE和账面净资产计算剩余收益。综合券商目标ROE上限9.5%，需检查自营波动、杠杆、净资本和财富管理费率。',
-        '港口': '上港集团以核心经营现金流＋长期股权投资价值为主，股权投资加回、NAV折扣与现金桥需逐项证明。港口PB-ROE或股息率可外部对照，但不能直接替代各自的平台估值。',
+        '港口': '港口样本以核心经营现金流＋长期股权投资价值为主，股权投资加回、NAV折扣与超额现金需逐项证明。港口PB-ROE或股息率可外部对照，但不能直接替代各自的平台估值。',
     }
-    methods = {'enterprise': 'FCFF', 'owner_cycle': '中周期股东现金流', 'assets': '调整后资产净值',
+    methods = {'enterprise': 'FCFF', 'owner_cycle': '统一所有者收益 DCF（三年显式）', 'assets': '调整后资产净值',
                'segments_pe': '分部倍数', 'cash_bridge': '经营现金流＋超额现金',
                'revenue': '收入与现金利润率折现',
                'ev_ebitda': '周期正常化EV/EBITDA',
@@ -770,17 +799,39 @@ def valuation_review(data):
     lines = ['# 行业与企业估值复核', '',
              f"基准日 {data['asof']}，覆盖 {len(stocks)} 家公司。三情景缺失 {counts['估值缺失']} 家，"
              f"计分估值缺失 {counts['计分估值缺失']} 家，模型暂停发布 {counts['估值暂停发布']} 家。"
-             f"收盘达到原始中性价 1.5 倍的公司有 {sum(1 for s in stocks if (s.get('val_central') or 0) > 0 and (s.get('price') or 0) >= 1.5 * s['val_central'])} 家。", '',
+             f"现价与原始中性价双向偏离达到 1.5 倍（现价偏高或偏低）的公司有 {sum(1 for s in stocks if (s.get('val_central') or 0) > 0 and (s.get('price') or 0) > 0 and ((s.get('price') or 0) >= 1.5 * s['val_central'] or s['val_central'] >= 1.5 * (s.get('price') or 0)))} 家。", '',
              f"**优先核查 {len(priority)} 家**　" + '、'.join(priority), '',
             '核查条件包括压力价为零、情景倒挂、中性值非正、中性终值占股权价值达到 90%、收盘达到修复价两倍，'
              '以及两种方法的中性价相差至少一倍或其中一项为零。这些条件用于安排核查顺序，独立于模型评分。', '',
              '价格单位为元/股，均为基本面模型口径。折现率上调一栏仅改变折现率，显式期经营路径固定。'
              '直接使用 P/EV、EV/EBITDA、PE、PB 或账面资产组合的主估值显示“不适用”。'
              '赛道核查项列出所需的经营数据，实际参与计算的假设见公司行。', '']
+    lines.extend(['## 中性价逐项复算', '',
+                  '空间按中性价除以收盘价减一。现金流折现行按每股列示，显式期现值、终值现值与净调整相加后以零托底。'
+                  '净调整包括超额现金或企业价值转股权价值的调整及独立计价资产。终值占比以股权为分母，可能超过 100%。',
+                  '', '增长对照仅将永续增速限制在模型无风险利率以内，收入法过渡期同步联动。'
+                  '有限期对照保留显式期和其后 20 年现金流，之后经营残值为零。'
+                  '两个对照独立计算，不代表储量年限或预测，不改变主值、名次或资格。其余方法见各行业表。', ''])
+    def decomposition():
+        from cost_of_capital import scenario_parameters
+        for s in sorted(stocks, key=lambda s: -(s.get('central_gap') if s.get('central_gap') is not None else -2)):
+            d = s.get('central_dcf')
+            if not d or s.get('val_partial') or s.get('publication_hold'):
+                continue
+            sector = s['sector']
+            parameters = scenario_parameters(s, data['sectors'][sector])
+            g = min(d['growth'], s['cost_of_capital']['risk_free'])
+            parameters[3:5] = [g, g]
+            capped = run_cases(copy.deepcopy(s), data['industry_valuation'][sector],
+                               parameters, data['asof'], market_rates=False)[1]
+            tail = d['terminal'] * ((1+d['growth']) / (1+d['rate']))**20
+            limited = max(0., d['explicit'] + d['terminal'] + d['bridge'] - tail)
+            yield [s['name'], n(s['price']), n(s['val_central_final']), p(s['central_gap']),
+                   p(d['rate'],2), p(d['growth'],2), str(d['years']), n(d['explicit']), n(d['terminal']),
+                   n(d['bridge']), p(s.get('terminal_share_equity_lo')), n(capped), n(limited)]
+    table(['企业','收盘','中性价','空间','折现率','永续增长','显式年数','显式现值','终值现值','净调整',
+           '终值占股权','增长对照','有限期对照'], decomposition(), lines)
     for sector, profile in data['industry_valuation'].items():
-        params = list(data['sectors'][sector])
-        params[1] += .01
-        params[2] += .01
         lines.extend(['## ' + sector, '', limits[sector], '',
                       profile['drivers'] + '。' + web(profile['source_name'], profile['source']), ''])
         members = [stock for stock in stocks if stock['sector'] == sector]
@@ -792,11 +843,9 @@ def valuation_review(data):
             method = methods.get(forecast.get('method'), profile['method'])
             if sector == '保险':
                 method = 'P/EV' if stock.get('ev_per_share') else '剩余收益'
-            elif sector == '食品饮料' and not forecast:
-                method = '经营现金流 DCF'
             central = stock.get('val_central')
-            shocked = None if stock.get('publication_hold') else run_cases(copy.deepcopy(stock), profile, params, data['asof'],
-                                False)[1]
+            shocked = None if stock.get('publication_hold') else run_cases(copy.deepcopy(stock), profile, data['sectors'][sector], data['asof'],
+                                False, rate_shift=.01)[1]
             direct = (method == 'P/EV'
                       or forecast.get('method') in ('ev_ebitda','normalized_pe','book_nav','sotp_core_investments'))
             status = statuses[stock['code']]

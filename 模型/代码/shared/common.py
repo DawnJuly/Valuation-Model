@@ -1,4 +1,5 @@
 """Shared financial-anchor helpers used by industry modules."""
+import math
 from statistics import median
 
 
@@ -52,6 +53,134 @@ def bank_factor2(model, capital, npl, provision):
     return sum(weight * part for weight, part in zip(weights, parts))
 
 
+def equity_cash_flow(fcf, expense, financing):
+    """按净借款为零估计付息后现金。融资支出合计含股息，只作列报证据。"""
+    if (not all(isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v)
+                for v in (fcf, expense, financing)) or expense < 0 or financing < 0):
+        return None
+    return fcf - expense
+
+
+def interest_cash_adjustment(stock, pnl, debt, share):
+    """扣除与超额现金同比例重复计入的利息，避免现金加回与盈利/经营现金双计。
+
+    仅对股权现金流路径使用：利润表财务利息收入按超额现金占扣受限后现金的
+    比例归因，并从盈利中扣除税后部分；经营现金流量表中的经营利息收入按同
+    比例从股权现金中扣除。投资性定期存款利息不在经营现金流内，只通过盈利
+    端扣除。该调整与超额现金同源，不把与超额现金无关的利息归因于现金。
+    """
+    from history import field, ttm
+    if share is None:
+        share = stock.get('cash_parent_share')
+    share = 1.0 if share is None else bounded(float(share), 0.0, 1.0)
+    if stock.get('sector') in ('银行', '保险', '证券', '高速公路'):
+        return None
+    restricted = stock.get('restricted_cash_deduct_yi')
+    if restricted is None:
+        raise ValueError(f"{stock['code']} 缺少受限资金扣减依据")
+    day = stock['period']
+    gross_cash = sum(field(debt, day, k) or 0.0 for k in ('cash', 'trade_financial_assets')) / 1e8 - restricted
+    if gross_cash <= 0:
+        return None
+    interest_debt = sum(field(debt, day, k) or 0.0 for k in (
+        'short_term_loans', 'year_non_current_debt', 'long_term_loan', 'bonds_payable', 'lease_debt')) / 1e8
+    excess = max(0.0, gross_cash - 0.04 * (stock.get('rev') or 0.0) - interest_debt)
+    ratio = min(1.0, excess / gross_cash)
+    if ratio <= 0:
+        return None
+    fin_income = ttm(pnl, day, 'financial_interest_income')
+    op_income = ttm(pnl, day, 'interest_income')
+    if not fin_income or fin_income <= 0:
+        return None
+    fin_income = fin_income / 1e8
+    op_income = max(0.0, (op_income or 0.0) / 1e8)
+    tax = ttm(pnl, day, 'income_tax_expense')
+    pretax = ttm(pnl, day, 'profit_total')
+    effective_tax = bounded(tax / pretax, 0.0, 0.35) if tax is not None and pretax and pretax > 0 else 0.0
+    return {
+        'ratio': ratio,
+        'gross_cash_after_restricted_yi': gross_cash,
+        'excess_cash_yi': excess,
+        'financial_interest_income_yi': fin_income,
+        'operating_interest_income_yi': op_income,
+        'effective_tax': effective_tax,
+        'share': share,
+        'earnings_deduction_yi': fin_income * ratio * (1 - effective_tax) * share,
+        'cash_deduction_yi': op_income * ratio * share,
+        'basis': '按超额现金占扣受限后现金比例归因利息；盈利端扣税后全部利息收入，经营现金端扣经营利息收入',
+    }
+
+
+def owner_earnings_detail(stock, share=None, current_only=False):
+    """盈利已含利息。现金端逐期扣融资利息后取中位数，保留缺口。
+
+    current_only 用于已确认结构性负增长的公司：历史中位会把下行前盈利带入
+    永续期，改以TTM盈利与TTM经营现金作为当前盈利能力锚。"""
+    if share is None:
+        share = stock.get('cash_parent_share')
+    share = 1.0 if share is None else bounded(float(share), 0.0, 1.0)
+    flows = stock.get('equity_cash')
+    if flows and flows.get('deposit_neutral'):
+        flows = flows['deposit_neutral']
+    if current_only:
+        earnings = stock.get('adj')
+        cash = ((flows.get('ttm') if flows is not None else stock.get('fcf')))
+        cash = None if cash is None else cash * share
+    else:
+        earnings = mix((stock.get('adj'), 40), (stock.get('adj3annual'), 35), (stock.get('adj5'), 25))
+        values = ([flows[k] for k in ('ttm','median3','median5')] if flows is not None
+                  else [stock.get(k) for k in ('fcf','fcf3','fcf5')])
+        cash = mix(*[(v * share, weight) for v, weight in zip(values, (40,35,25)) if v is not None])
+    owner = mix((earnings, 60), (cash, 40)) if positive(earnings) else None
+    credit = stock.get('interest_cash_credit')
+    earnings_before = earnings
+    cash_before = cash
+    if credit:
+        earnings = None if earnings is None else earnings - credit.get('earnings_deduction_yi', 0.0)
+        cash = None if cash is None else cash - credit.get('cash_deduction_yi', 0.0)
+        owner = mix((earnings, 60), (cash, 40)) if positive(earnings) else None
+    return {'earnings': earnings, 'cash': cash, 'owner': owner, 'share': share,
+            'weights': {'earnings': 0.60, 'cash': 0.40} if cash is not None else {'earnings': 1., 'cash': 0.},
+            'basis': 'ttm' if current_only else 'multi_year',
+            'before_interest_credit': {'earnings': earnings_before, 'cash': cash_before},
+            'interest_credit': credit}
+
+
+def owner_earnings(stock, share=None):
+    detail = owner_earnings_detail(stock, share)
+    return None if detail is None else detail['owner']
+
+
+def bank_uses_recent_branch(stock):
+    """Bank ROE anchor rule shared by the bank model and the generated report.
+
+    The rule is evaluated from each bank's annual finance rows, never from a
+    code list or company name: three declining annual ROEs and a TTM ROE below
+    the prior annual figure switch the anchor to 85% TTM + 15% latest annual.
+    """
+    recent = [row.get('roe') for row in (stock.get('annual_finance') or [])[:3]]
+    start = stock.get('roe')
+    return (len(recent) == 3 and all(value is not None for value in recent)
+            and start is not None and recent[0] < recent[1] < recent[2] and start < recent[1])
+
+
+def insurance_tier_summary(stocks):
+    """Summarise P/EV target bands from each insurer's attached NBV layer."""
+    groups = {}
+    for stock in stocks:
+        layer = stock.get('nbv_layer') or {}
+        try:
+            key = tuple(float(layer[name]) for name in ('target_pev_low', 'target_pev_mid', 'target_pev_high'))
+        except (KeyError, TypeError, ValueError):
+            continue
+        groups.setdefault((layer.get('tier') or '', key), []).append(stock['name'])
+    parts = []
+    for (tier, key), names in sorted(groups.items(), key=lambda item: (item[0][0], item[0][1])):
+        label = f'{tier}档' if tier else ''
+        parts.append(f"{label}{'/'.join(f'{value:.2f}' for value in key)}倍（{'、'.join(names)}）")
+    return '；'.join(parts)
+
+
 def inputs_for(model, stock, profile, asof, conflict_review=False):
     """Generic anchor inputs. Industry modules override this for special rules."""
     family = profile['family']
@@ -62,47 +191,15 @@ def inputs_for(model, stock, profile, asof, conflict_review=False):
         normal = stock.get('roe_anchor')
         limitation = '剩余收益代理；保险 P/EV 与 NBV 同口径后交叉核验' if model.sector == '保险' else '普通股净资产；核实资本、信用成本与优先分派'
     else:
-        earnings = stock['adj']
-        recent, midcycle = stock.get('adj3annual'), annual_years(stock, 'adj')
-        cash_midcycle = annual_years(stock, 'fcf')
-        fcf = stock.get('fcf')
-        if stock.get('cash_parent_share') is not None:
-            attribution = stock['cash_parent_share']
-            if fcf is not None:
-                fcf *= attribution
-            if cash_midcycle is not None:
-                cash_midcycle *= attribution
-        conversion = profile['conversion']
-        if family == 'cycle':
-            anchor = mix((midcycle, 70), (recent, 30))
-            if stock.get('valuation_track', stock['track']) in ('商用车', '汽车零部件') and positive(recent) and positive(earnings):
-                anchor = mix((anchor, 65), (min(earnings, recent * 1.5), 35))
-            if positive(anchor):
-                normal = anchor * conversion
-                start = earnings * conversion if earnings is not None else None
-                if positive(fcf) and positive(start):
-                    start = min(start, fcf)
-                elif fcf is not None and fcf < 0:
-                    start = min(start, fcf) if start is not None else fcf
-                if start is not None:
-                    start = max(-2 * normal, min(1.5 * normal, start))
-            limitation = '年报扣非正常化为现金代理；用产品价差、产能及实际现金流更新'
-        elif family == 'cash':
-            normalized_earnings = mix((earnings, 45), (recent, 55))
-            normal = mix((cash_midcycle, 70), (
-                normalized_earnings * conversion if normalized_earnings is not None else None, 30))
-            start = fcf
-            limitation = '经营现金流减资本开支，融资和维持性投资待验证'
-        else:
-            current_cash = earnings * conversion if earnings is not None else None
-            reference_cash = recent * conversion if recent is not None else None
-            normal = mix((current_cash, 65), (reference_cash, 35))
-            start = current_cash
-            if positive(current_cash) and fcf is not None:
-                start = mix((current_cash, 60), (max(-current_cash, min(1.25 * current_cash, fcf)), 40))
-            if positive(earnings) and positive(midcycle) and earnings < .7 * midcycle:
-                normal = min(normal, 1.3 * current_cash)
-            limitation = '持续扣非及现金验证；分部现金流尚未逐项估计'
+        structural_decline = bool(
+            (stock.get('rev5_cagr') is not None and stock.get('rev5_cagr') < 0)
+            and (stock.get('adj_yoy') is not None and stock.get('adj_yoy') < 0))
+        detail = owner_earnings_detail(stock, current_only=structural_decline)
+        if detail is not None and positive(detail['owner']):
+            normal = start = detail['owner']
+            limitation = '统一所有者收益＝归母扣非混合与归母经营现金流混合加权；超额现金在股权价值中单列'
+            if structural_decline:
+                limitation += '；近五年营业收入复合增速与滚动扣非归母净利润同比均为负，所有者收益改用TTM口径，避免把下行前盈利纳入永续期'
         if not positive(normal):
             limitation = '当前财务不足以确定持续现金流，缺少可比的资产及负债'
     return start, normal, core_term, limitation

@@ -17,7 +17,7 @@ class SnapshotTest {
     private static final Path FILE = Path.of("../模型/数据/model.json");
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    @Test void klineOnlyServesMarketFiles(@TempDir Path dir) throws Exception {
+    @Test void klineServesSnapshotMarketFiles(@TempDir Path dir) throws Exception {
         var mvc = MockMvcBuilders.standaloneSetup(new Dashboard(dir.toString())).build();
         var path = Files.createDirectories(dir.resolve("采集/数据/采集缓存/kline")).resolve("600018.SH.json.gz");
         var payload = new byte[]{1,2,3};
@@ -43,6 +43,7 @@ class SnapshotTest {
             tag = response.getHeader("ETag");
         }
         mvc.perform(get("/api/kline/000001.SZ")).andExpect(status().isNoContent());
+        mvc.perform(get("/api/kline/830799.BJ")).andExpect(status().isNoContent());
         mvc.perform(get("/api/ex-rights")).andExpect(status().isNoContent());
         Files.write(path.resolveSibling("除权参考.json.gz"),payload);
         mvc.perform(get("/api/ex-rights")).andExpect(status().isOk())
@@ -143,13 +144,28 @@ class SnapshotTest {
         assertFalse(held.get("selected").asBoolean());
         assertFalse(held.get("eligible").asBoolean());
         for (String field : List.of("global_rank","val_stress", "val_central_final", "val_recovery", "central_gap",
-                "rank", "val_note", "valuation_conflict")) assertTrue(held.get(field).isNull(), field);
+                "rank", "central_dcf", "terminal_share_equity_lo", "val_note", "valuation_conflict")) assertTrue(held.get(field).isNull(), field);
         assertEquals(root.path("stocks").size(), stocks.size());
         assertEquals(root.path("stocks").get(1).get("price"), stocks.get(1).get("price"));
         stock.put("publication_hold", false);
         assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
         stock.put("publication_hold", "").put("eligible", false);
         assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+    }
+
+    @Test void everyCashFlowBridgeReconciles() throws Exception {
+        var root = JSON.readTree(FILE.toFile());
+        int tested = 0;
+        for (var row : root.get("stocks")) {
+            if (!row.hasNonNull("central_dcf")) continue;
+            var dcf = (com.fasterxml.jackson.databind.node.ObjectNode) row.get("central_dcf");
+            double bridge = dcf.get("bridge").asDouble();
+            dcf.put("bridge", bridge + 1);
+            assertThrows(java.io.IOException.class, () -> SnapshotStore.project(JSON.writeValueAsBytes(root)));
+            dcf.put("bridge", bridge);
+            tested++;
+        }
+        assertTrue(tested > 0);
     }
 
     @Test void reloadAndRejectPartialWrites(@TempDir Path dir) throws Exception {
@@ -336,5 +352,34 @@ class SnapshotTest {
         Arrays.sort(warm);
         System.out.printf("Projection median %.4f -> %.4f ms, %.1fx, %d -> %d bytes%n",
                 cold[35]/1e6, warm[35]/1e6, 1.0*cold[35]/warm[35], Files.size(FILE), expected.bytes().length);
+    }
+
+    @Test void assetsArePrecompressedAndRevalidated() throws Exception {
+        Path assets = Path.of("前端/dist/assets");
+        org.junit.jupiter.api.Assumptions.assumeTrue(Files.isDirectory(assets));
+        Path bundle;
+        try (var files = Files.list(assets)) {
+            bundle = files.filter(p -> p.getFileName().toString().endsWith(".js")).findFirst().orElse(null);
+        }
+        org.junit.jupiter.api.Assumptions.assumeTrue(bundle != null);
+        String name = bundle.getFileName().toString();
+        byte[] raw = Files.readAllBytes(bundle);
+        var mvc = MockMvcBuilders.standaloneSetup(new Dashboard("..")).build();
+        var plain = mvc.perform(get("/assets/" + name)).andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("max-age=31536000")))
+                .andExpect(header().string("Vary", "Accept-Encoding")).andReturn().getResponse();
+        assertArrayEquals(raw, plain.getContentAsByteArray());
+        String tag = plain.getHeader("ETag");
+        assertNotNull(tag);
+        mvc.perform(get("/assets/" + name).header("Accept-Encoding", "gzip").header("If-None-Match", tag))
+                .andExpect(status().isNotModified()).andExpect(content().bytes(new byte[0]));
+        var encoded = mvc.perform(get("/assets/" + name).header("Accept-Encoding", "gzip"))
+                .andExpect(status().isOk()).andExpect(header().string("Content-Encoding", "gzip"))
+                .andExpect(header().string("ETag", tag)).andReturn().getResponse();
+        try (var input = new GZIPInputStream(new ByteArrayInputStream(encoded.getContentAsByteArray()))) {
+            assertArrayEquals(raw, input.readAllBytes());
+        }
+        mvc.perform(get("/assets/missing-" + name)).andExpect(status().isNotFound());
+        mvc.perform(get("/assets/..%2Findex.html")).andExpect(status().isNotFound());
     }
 }

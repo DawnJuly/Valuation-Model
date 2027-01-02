@@ -1,4 +1,4 @@
-"""pdf_validation 离线单元测试：纯文本分析为主，真实 PDF 生成为可选集成（需 pymupdf）。
+"""pdf_validation 离线单元测试：纯文本分析为主，真实 PDF 生成使用 pymupdf。
 
 真实归档 2018 份 PDF 的扫描不放进默认 unittest（CI 可能没有数据），
 只在这里用临时目录现场生成的小 PDF 验证结构/文本提取链路。
@@ -10,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 CODE = Path(__file__).resolve().parents[1] / "代码"
 if str(CODE) not in sys.path:
@@ -17,10 +18,8 @@ if str(CODE) not in sys.path:
 
 import pdf_validation as pv  # noqa: E402
 
-try:
-    import pymupdf  # type: ignore
-except Exception:  # pragma: no cover - 取决于环境
-    pymupdf = None
+import pymupdf  # type: ignore
+import pypdf  # type: ignore  # noqa: F401
 
 
 def assess(text, company="中国海油", year=2024, kind="年报", code="600938"):
@@ -389,7 +388,6 @@ class StructureTests(unittest.TestCase):
             self.assertIn("不是普通文件", reason)
 
 
-@unittest.skipUnless(pymupdf is not None, "需要 PyMuPDF 生成真实 PDF（可选测试）")
 class RealPdfGeneratedTests(unittest.TestCase):
     """用 pymupdf 现场生成小 PDF，验证结构 + 文本提取（生产代码不依赖 pymupdf）。"""
 
@@ -492,6 +490,28 @@ class RealPdfGeneratedTests(unittest.TestCase):
             result = pv.validate_pdf(path, company="中国海油", year=2024, kind="年报", code="600938")
             self.assertEqual(pv.STATUS_VERIFIED, result.status, result.reason)
             self.assertIn("元数据标题", result.reason)
+
+    def test_incremental_page_cursor_does_not_reextract_full_document(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = self.make_pdf(root, ["目录 第一节", "释义 第二节", "中国海洋石油有限公司 2024年年度报告"])
+            with mock.patch.object(
+                pv, "extract_pages", side_effect=AssertionError("已抽取的页面不应整份重抽")
+            ):
+                result = pv.validate_pdf(path, company="中国海油", year=2024, kind="年报")
+            self.assertEqual(pv.STATUS_VERIFIED, result.status, result.reason)
+            self.assertEqual("fitz", result.backend)
+            self.assertEqual(3, result.pages_read)
+
+    def test_structure_falls_back_to_pypdf_when_pymupdf_unavailable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = self.make_pdf(root, ["中国海油\n2024年年度报告"])
+            with mock.patch.dict(sys.modules, {"pymupdf": None}):
+                ok, reason, pages = pv.check_structure(path)
+            self.assertTrue(ok, reason)
+            self.assertIn("pypdf", reason)
+            self.assertEqual(1, pages)
 
 
 if __name__ == "__main__":

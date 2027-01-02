@@ -1,7 +1,7 @@
 """batch_reports 修复的离线测试：复用判定、更正归档、失败保护、上交所补查。
 
-默认全部离线可跑：状态机里"内容已确认"的旧 PDF 用 PyMuPDF 现场生成的临时中文 PDF；
-无 PyMuPDF 的环境只跳过这些生成真实 PDF 的用例，其余（伪 PDF、纯逻辑、SSE 映射）照常运行。
+全部离线可跑：状态机里"内容已确认"的旧 PDF 用 PyMuPDF 现场生成的临时中文 PDF；
+PyMuPDF 在 requirements.txt 中列明为必需依赖，缺失即失败，不跳过。
 """
 
 from __future__ import annotations
@@ -33,12 +33,7 @@ from batch_reports import (  # noqa: E402
     update_announcement_index,
 )
 
-try:
-    import pymupdf  # type: ignore
-except Exception:  # pragma: no cover - 取决于环境
-    pymupdf = None
-
-requires_pymupdf = unittest.skipUnless(pymupdf is not None, "需要 PyMuPDF 生成真实中文 PDF（可选测试）")
+import pymupdf  # type: ignore
 
 CNINFO_CDN = "https://static.cninfo.com.cn/"
 SSE_PDF = br.SSE_PDF
@@ -550,7 +545,6 @@ class AssessPdfTests(unittest.TestCase):
             self.assertEqual("unknown", company_status)
             self.assertIn("无法核对内容", reason)
 
-    @requires_pymupdf
     def test_real_pdf_is_classified(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -562,7 +556,6 @@ class AssessPdfTests(unittest.TestCase):
             self.assertEqual("mismatch", assess_pdf(wrong_year, company="中国海油", year=2024, kind="年报", code="600938")[0])
 
 
-@requires_pymupdf
 class DownloadStateMachineTests(unittest.TestCase):
     def setUp(self):
         self.company = Company("600938.SH", "中国海油", "能源")
@@ -816,7 +809,6 @@ class DownloadStateMachineTests(unittest.TestCase):
 # ---------------------------------------------------------------------------
 
 
-@requires_pymupdf
 class CollectReportsTests(unittest.TestCase):
     def test_no_correction_verified_existing_pdf_skips_network_and_keeps_index(self):
         company = Company("000408.SZ", "藏格矿业", "化工")

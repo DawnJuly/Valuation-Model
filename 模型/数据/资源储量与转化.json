@@ -1,0 +1,49 @@
+{
+  "asof": "2026-12-31",
+  "basis": "资源类企业证实储量寿命与历史FCF/NOPAT转化率；证实储量寿命低于15年且五年FCF/NOPAT中位低于1时，限制终值再投资率",
+  "companies": [
+    {
+      "code": "600938.SH",
+      "name": "中国海油",
+      "sector": "油气与石化",
+      "reserve_report_date": "2025-12-31",
+      "proved_reserves_mmboe": 777,
+      "annual_production_mmboe": 777.3,
+      "proved_reserve_life_years": 10,
+      "conversion_series": [
+        {
+          "year": 2021,
+          "fcf_yi": 654.56,
+          "nopat_yi": 708.5,
+          "fcf_to_nopat": 0.9239
+        },
+        {
+          "year": 2022,
+          "fcf_yi": 1108.2,
+          "nopat_yi": 1433.29,
+          "fcf_to_nopat": 0.7732
+        },
+        {
+          "year": 2023,
+          "fcf_yi": 888.68,
+          "nopat_yi": 1241.2,
+          "fcf_to_nopat": 0.716
+        },
+        {
+          "year": 2024,
+          "fcf_yi": 975.32,
+          "nopat_yi": 1358.21,
+          "fcf_to_nopat": 0.7181
+        },
+        {
+          "year": 2025,
+          "fcf_yi": 974.87,
+          "nopat_yi": 1252.34,
+          "fcf_to_nopat": 0.7784
+        }
+      ],
+      "median_fcf_to_nopat": 0.7732,
+      "source": "中国海油2025年年度报告第7、14页（净证实储量77.7亿桶油当量、净产量777.3百万桶油当量）；2021–2025年利润表与现金流量表（FCF=经营现金流−购建固定资产等支付现金，NOPAT=经营EBIT×75%）"
+    }
+  ]
+}

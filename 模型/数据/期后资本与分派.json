@@ -1,0 +1,270 @@
+{
+  "asof": "2026-12-31",
+  "purpose": "报告期2026-09-30至估值日2026-12-31之间已实施的现金分派与股权资本事件，统一用于现金流股权桥、剩余收益起点账面值和高速公路净资产调整。",
+  "dividends": [
+    {
+      "code": "000333.SZ",
+      "ex_date": "2026-11-30",
+      "per_share": 0.5,
+      "amount_yi": 38.151905,
+      "deduct_from_book": false,
+      "basis": "现金DCF全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-11-24",
+      "shares": 7630380988
+    },
+    {
+      "code": "000776.SZ",
+      "ex_date": "2026-10-14",
+      "per_share": 0.25,
+      "amount_yi": 19.562114,
+      "deduct_from_book": false,
+      "basis": "9月30日已计提应付股利，账面价值不重复扣减",
+      "notice_date": "2026-09-30",
+      "shares": 7824845511
+    },
+    {
+      "code": "000807.SZ",
+      "ex_date": "2026-10-30",
+      "per_share": 0.887,
+      "amount_yi": 30.760782,
+      "deduct_from_book": false,
+      "basis": "现金DCF全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-10-23",
+      "shares": 3467957405
+    },
+    {
+      "code": "002001.SZ",
+      "ex_date": "2026-11-27",
+      "per_share": 0.2,
+      "amount_yi": 6.12204,
+      "deduct_from_book": false,
+      "basis": "所有者收益DCF全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-11-20",
+      "shares": 3061019794
+    },
+    {
+      "code": "600018.SH",
+      "ex_date": "2026-10-15",
+      "per_share": 0.05,
+      "amount_yi": 11.63998,
+      "deduct_from_book": false,
+      "basis": "9月30日已计提应付股利，SOTP不重复扣减",
+      "notice_date": "2026-09-30",
+      "shares": 23279960504
+    },
+    {
+      "code": "600377.SH",
+      "ex_date": "2026-12-07",
+      "per_share": 0.25,
+      "amount_yi": 12.594369,
+      "deduct_from_book": true,
+      "basis": "12月1日公告、12月7日除息；三季报应付股利仅0.1245亿元，9月30日未计提",
+      "notice_date": "2026-12-01",
+      "shares": 5037747500
+    },
+    {
+      "code": "600887.SH",
+      "ex_date": "2026-12-16",
+      "per_share": 0.42,
+      "amount_yi": 26.53911,
+      "deduct_from_book": false,
+      "basis": "现金DCF全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-12-10",
+      "shares": 6318835667
+    },
+    {
+      "code": "600938.SH",
+      "ex_date": "2026-10-16",
+      "per_share": 0.81324,
+      "amount_yi": 386.532598,
+      "deduct_from_book": false,
+      "basis": "企业现金流全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-10-09",
+      "shares": 47529953984
+    },
+    {
+      "code": "601088.SH",
+      "ex_date": "2026-10-26",
+      "per_share": 0.98,
+      "amount_yi": 212.556456,
+      "deduct_from_book": false,
+      "basis": "企业现金流全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-10-16",
+      "shares": 21689434304
+    },
+    {
+      "code": "601211.SH",
+      "ex_date": "2026-10-16",
+      "per_share": 0.3,
+      "amount_yi": 52.743174,
+      "deduct_from_book": false,
+      "basis": "8月18日董事会经年度股东会授权通过，9月30日已计提应付股利",
+      "notice_date": "2026-10-10",
+      "shares": 17581057948
+    },
+    {
+      "code": "601225.SH",
+      "ex_date": "2026-10-22",
+      "per_share": 0.058,
+      "amount_yi": 5.6231,
+      "deduct_from_book": false,
+      "basis": "企业现金流全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-10-15",
+      "shares": 9695000000
+    },
+    {
+      "code": "601288.SH",
+      "ex_date": "2026-10-21",
+      "per_share": 0.1297,
+      "amount_yi": 453.927995,
+      "deduct_from_book": false,
+      "basis": "9月29日临时股东会通过，9月30日已计提应付股利",
+      "notice_date": "2026-10-14",
+      "shares": 349983033873
+    },
+    {
+      "code": "601328.SH",
+      "ex_date": "2026-12-11",
+      "per_share": 0.168,
+      "amount_yi": 148.451157,
+      "deduct_from_book": true,
+      "basis": "11月27日临时股东会通过，9月30日未计提",
+      "notice_date": "2026-12-07",
+      "shares": 88363784223
+    },
+    {
+      "code": "601336.SH",
+      "ex_date": "2026-12-10",
+      "per_share": 0.73,
+      "amount_yi": 22.77269,
+      "deduct_from_book": true,
+      "basis": "12月2日公告、12月10日除息，9月30日未计提；P/EV以6月30日EV为准不扣",
+      "notice_date": "2026-12-02",
+      "shares": 3119546600
+    },
+    {
+      "code": "601398.SH",
+      "ex_date": "2026-10-21",
+      "per_share": 0.1511,
+      "amount_yi": 538.529854,
+      "deduct_from_book": false,
+      "basis": "9月29日临时股东会通过，9月30日已计提应付股利",
+      "notice_date": "2026-10-15",
+      "shares": 356406257089
+    },
+    {
+      "code": "601600.SH",
+      "ex_date": "2026-10-23",
+      "per_share": 0.276,
+      "amount_yi": 47.347134,
+      "deduct_from_book": false,
+      "basis": "现金DCF全额扣期后除息，不以9月30日账面价值为起点",
+      "notice_date": "2026-10-16",
+      "shares": 17154758747
+    },
+    {
+      "code": "601601.SH",
+      "ex_date": "2026-10-23",
+      "per_share": 0.42,
+      "amount_yi": 40.405434,
+      "deduct_from_book": true,
+      "basis": "10月15日公告、10月23日除息，9月30日未计提；P/EV以6月30日EV为准不扣",
+      "notice_date": "2026-10-15",
+      "shares": 9620341455
+    },
+    {
+      "code": "601658.SH",
+      "ex_date": "2026-12-11",
+      "per_share": 0.133,
+      "amount_yi": 159.726421,
+      "deduct_from_book": true,
+      "basis": "11月26日临时股东会通过，9月30日未计提",
+      "notice_date": "2026-12-04",
+      "shares": 120095053492
+    },
+    {
+      "code": "601688.SH",
+      "ex_date": "2026-10-23",
+      "per_share": 0.18,
+      "amount_yi": 16.248355,
+      "deduct_from_book": false,
+      "basis": "9月30日已计提应付股利，其他负债增加印证",
+      "notice_date": "2026-10-15",
+      "shares": 9026863786
+    },
+    {
+      "code": "601881.SH",
+      "ex_date": "2026-11-16",
+      "per_share": 0.15,
+      "amount_yi": 16.401603,
+      "deduct_from_book": true,
+      "basis": "10月29日临时股东会通过，9月30日未计提",
+      "notice_date": "2026-11-10",
+      "shares": 10934402256
+    },
+    {
+      "code": "601939.SH",
+      "ex_date": "2026-12-14",
+      "per_share": 0.201,
+      "amount_yi": 525.816767,
+      "deduct_from_book": true,
+      "basis": "董事会建议待股东会，9月30日未计提，12月8日公告",
+      "notice_date": "2026-12-08",
+      "shares": 261600381459
+    },
+    {
+      "code": "601988.SH",
+      "ex_date": "2026-12-11",
+      "per_share": 0.119,
+      "amount_yi": 383.43277,
+      "deduct_from_book": true,
+      "basis": "11月27日股东批准，9月30日未计提",
+      "notice_date": "2026-12-07",
+      "shares": 322212411814
+    },
+    {
+      "code": "601998.SH",
+      "ex_date": "2026-11-20",
+      "per_share": 0.203,
+      "amount_yi": 112.959679,
+      "deduct_from_book": true,
+      "basis": "10月29日临时股东会通过，9月30日未计提",
+      "notice_date": "2026-11-13",
+      "shares": 55645162264
+    }
+  ],
+  "capital": [
+    {
+      "code": "601398.SH",
+      "event_date": "2026-12-29",
+      "kind": "A股定向增发",
+      "net_proceeds_yi": 999.6852,
+      "shares_after": 366954780293,
+      "evidence": "2026-12-31发行结果暨股本变动公告：发行10,548,523,204股，每股9.48元，募集总额1000亿元，扣除发行费用31,479,985.82元后净额99,968,520,014.18元；总股本366,954,780,293股。"
+    },
+    {
+      "code": "601288.SH",
+      "event_date": "2026-12-29",
+      "kind": "A股定向增发",
+      "net_proceeds_yi": 1599.329084,
+      "shares_after": 370058316179,
+      "evidence": "2026-12-31发行结果暨股本变动公告：发行20,075,282,306股，每股7.97元，募集总额1600亿元，扣除发行费用67,091,580.11元后净额159,932,908,419.89元；总股本370,058,316,179股。"
+    },
+    {
+      "code": "601088.SH",
+      "event_date": "2026-12-01",
+      "kind": "H股配售",
+      "net_proceeds_yi": 57.454635,
+      "shares_after": 21866434304,
+      "evidence": "2026-12-02完成根据一般性授权配售新H股的公告：配售177,000,000股，每股38.10港元，净额约67.2637亿港元，按2026-12-31汇率0.85417折人民币57.454635亿元；总股本21,866,434,304股。"
+    },
+    {
+      "code": "600941.SH",
+      "event_date": "2026-11-30",
+      "kind": "期权行权",
+      "net_proceeds_yi": 5.284843,
+      "shares_after": 21707718514,
+      "evidence": "2026年10月、11月股份变动月报表：港股期权合计行权11,828,068股，所得资金618,710,930.4港元，按2026-12-31汇率0.85417折人民币5.284843亿元；11月30日总股本21,707,718,514股。"
+    }
+  ]
+}

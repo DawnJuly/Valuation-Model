@@ -1,227 +1,237 @@
 {
-  "601318.SH": {
-    "name": "中国平安",
-    "group": "保险Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601318/field.html"
-  },
-  "601336.SH": {
-    "name": "新华保险",
-    "group": "保险Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601336/field.html"
-  },
-  "601601.SH": {
-    "name": "中国太保",
-    "group": "保险Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601601/field.html"
-  },
-  "000408.SZ": {
-    "name": "藏格矿业",
-    "group": "钾肥",
-    "url": "https://basic.10jqka.com.cn/000408/field.html"
-  },
-  "000333.SZ": {
-    "name": "美的集团",
-    "group": "空调",
-    "url": "https://basic.10jqka.com.cn/000333/field.html"
-  },
-  "000651.SZ": {
-    "name": "格力电器",
-    "group": "空调",
-    "url": "https://basic.10jqka.com.cn/000651/field.html"
-  },
-  "600690.SH": {
-    "name": "海尔智家",
-    "group": "冰洗",
-    "url": "https://basic.10jqka.com.cn/600690/field.html"
-  },
-  "600066.SH": {
-    "name": "宇通客车",
-    "group": "商用载客车",
-    "url": "https://basic.10jqka.com.cn/600066/field.html"
-  },
-  "600660.SH": {
-    "name": "福耀玻璃",
-    "group": "车身附件及饰件",
-    "url": "https://basic.10jqka.com.cn/600660/field.html"
-  },
-  "600938.SH": {
-    "name": "中国海油",
-    "group": "油气开采Ⅲ",
-    "url": "https://basic.10jqka.com.cn/600938/field.html"
-  },
-  "601088.SH": {
-    "name": "中国神华",
-    "group": "动力煤",
-    "url": "https://basic.10jqka.com.cn/601088/field.html"
-  },
-  "601225.SH": {
-    "name": "陕西煤业",
-    "group": "动力煤",
-    "url": "https://basic.10jqka.com.cn/601225/field.html"
-  },
-  "002128.SZ": {
-    "name": "电投能源",
-    "group": "动力煤",
-    "url": "https://basic.10jqka.com.cn/002128/field.html"
-  },
-  "600886.SH": {
-    "name": "国投电力",
-    "group": "水力发电",
-    "url": "https://basic.10jqka.com.cn/600886/field.html"
-  },
-  "600900.SH": {
-    "name": "长江电力",
-    "group": "水力发电",
-    "url": "https://basic.10jqka.com.cn/600900/field.html"
-  },
-  "002415.SZ": {
-    "name": "海康威视",
-    "group": "安防设备",
-    "url": "https://basic.10jqka.com.cn/002415/field.html"
-  },
-  "600941.SH": {
-    "name": "中国移动",
-    "group": "电信运营商",
-    "url": "https://basic.10jqka.com.cn/600941/field.html"
-  },
-  "601728.SH": {
-    "name": "中国电信",
-    "group": "电信运营商",
-    "url": "https://basic.10jqka.com.cn/601728/field.html"
-  },
-  "000001.SZ": {
-    "name": "平安银行",
-    "group": "股份制银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/000001/field.html"
-  },
-  "600000.SH": {
-    "name": "浦发银行",
-    "group": "股份制银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/600000/field.html"
-  },
-  "600036.SH": {
-    "name": "招商银行",
-    "group": "股份制银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/600036/field.html"
-  },
-  "600919.SH": {
-    "name": "江苏银行",
-    "group": "城商行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/600919/field.html"
-  },
-  "601166.SH": {
-    "name": "兴业银行",
-    "group": "股份制银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601166/field.html"
-  },
-  "601288.SH": {
-    "name": "农业银行",
-    "group": "国有大型银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601288/field.html"
-  },
-  "601328.SH": {
-    "name": "交通银行",
-    "group": "国有大型银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601328/field.html"
-  },
-  "601398.SH": {
-    "name": "工商银行",
-    "group": "国有大型银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601398/field.html"
-  },
-  "601658.SH": {
-    "name": "邮储银行",
-    "group": "国有大型银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601658/field.html"
-  },
-  "601939.SH": {
-    "name": "建设银行",
-    "group": "国有大型银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601939/field.html"
-  },
-  "601988.SH": {
-    "name": "中国银行",
-    "group": "国有大型银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601988/field.html"
-  },
-  "601998.SH": {
-    "name": "中信银行",
-    "group": "股份制银行Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601998/field.html"
-  },
-  "600600.SH": {
-    "name": "青岛啤酒",
-    "group": "啤酒",
-    "url": "https://basic.10jqka.com.cn/600600/field.html"
-  },
-  "600887.SH": {
-    "name": "伊利股份",
-    "group": "乳品",
-    "url": "https://basic.10jqka.com.cn/600887/field.html"
-  },
-  "603288.SH": {
-    "name": "海天味业",
-    "group": "调味发酵品Ⅲ",
-    "url": "https://basic.10jqka.com.cn/603288/field.html"
-  },
-  "605499.SH": {
-    "name": "东鹏饮料",
-    "group": "软饮料",
-    "url": "https://basic.10jqka.com.cn/605499/field.html"
-  },
-  "601600.SH": {
-    "name": "中国铝业",
-    "group": "铝",
-    "url": "https://basic.10jqka.com.cn/601600/field.html"
-  },
-  "000807.SZ": {
-    "name": "云铝股份",
-    "group": "铝",
-    "url": "https://basic.10jqka.com.cn/000807/field.html"
-  },
-  "601211.SH": {
-    "name": "国泰海通",
-    "group": "证券Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601211/field.html"
-  },
-  "600999.SH": {
-    "name": "招商证券",
-    "group": "证券Ⅲ",
-    "url": "https://basic.10jqka.com.cn/600999/field.html"
-  },
-  "601881.SH": {
-    "name": "中国银河",
-    "group": "证券Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601881/field.html"
-  },
-  "600018.SH": {
-    "name": "上港集团",
-    "group": "港口",
-    "url": "https://basic.10jqka.com.cn/600018/field.html"
-  },
-  "600236.SH": {
-    "name": "桂冠电力",
-    "group": "水力发电",
-    "url": "https://basic.10jqka.com.cn/600236/field.html"
-  },
-  "601688.SH": {
-    "name": "华泰证券",
-    "group": "证券Ⅲ",
-    "url": "https://basic.10jqka.com.cn/601688/field.html"
-  },
-  "000776.SZ": {
-    "name": "广发证券",
-    "group": "证券Ⅲ",
-    "url": "https://basic.10jqka.com.cn/000776/field.html"
-  },
-  "600377.SH": {
-    "name": "宁沪高速",
-    "group": "高速公路",
-    "url": "https://basic.10jqka.com.cn/600377/field.html"
-  },
-  "600350.SH": {
-    "name": "山东高速",
-    "group": "高速公路",
-    "url": "https://basic.10jqka.com.cn/600350/field.html"
-  }
+ "601318.SH": {
+  "name": "中国平安",
+  "group": "保险Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601318/field.html"
+ },
+ "601336.SH": {
+  "name": "新华保险",
+  "group": "保险Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601336/field.html"
+ },
+ "601601.SH": {
+  "name": "中国太保",
+  "group": "保险Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601601/field.html"
+ },
+ "000408.SZ": {
+  "name": "藏格矿业",
+  "group": "钾肥",
+  "url": "https://basic.10jqka.com.cn/000408/field.html"
+ },
+ "000333.SZ": {
+  "name": "美的集团",
+  "group": "空调",
+  "url": "https://basic.10jqka.com.cn/000333/field.html"
+ },
+ "000651.SZ": {
+  "name": "格力电器",
+  "group": "空调",
+  "url": "https://basic.10jqka.com.cn/000651/field.html"
+ },
+ "600690.SH": {
+  "name": "海尔智家",
+  "group": "冰洗",
+  "url": "https://basic.10jqka.com.cn/600690/field.html"
+ },
+ "600066.SH": {
+  "name": "宇通客车",
+  "group": "商用载客车",
+  "url": "https://basic.10jqka.com.cn/600066/field.html"
+ },
+ "600660.SH": {
+  "name": "福耀玻璃",
+  "group": "车身附件及饰件",
+  "url": "https://basic.10jqka.com.cn/600660/field.html"
+ },
+ "600938.SH": {
+  "name": "中国海油",
+  "group": "油气开采Ⅲ",
+  "url": "https://basic.10jqka.com.cn/600938/field.html"
+ },
+ "601088.SH": {
+  "name": "中国神华",
+  "group": "动力煤",
+  "url": "https://basic.10jqka.com.cn/601088/field.html"
+ },
+ "601225.SH": {
+  "name": "陕西煤业",
+  "group": "动力煤",
+  "url": "https://basic.10jqka.com.cn/601225/field.html"
+ },
+ "002128.SZ": {
+  "name": "电投能源",
+  "group": "动力煤",
+  "url": "https://basic.10jqka.com.cn/002128/field.html"
+ },
+ "600886.SH": {
+  "name": "国投电力",
+  "group": "水力发电",
+  "url": "https://basic.10jqka.com.cn/600886/field.html"
+ },
+ "600900.SH": {
+  "name": "长江电力",
+  "group": "水力发电",
+  "url": "https://basic.10jqka.com.cn/600900/field.html"
+ },
+ "002415.SZ": {
+  "name": "海康威视",
+  "group": "安防设备",
+  "url": "https://basic.10jqka.com.cn/002415/field.html"
+ },
+ "600941.SH": {
+  "name": "中国移动",
+  "group": "电信运营商",
+  "url": "https://basic.10jqka.com.cn/600941/field.html"
+ },
+ "601728.SH": {
+  "name": "中国电信",
+  "group": "电信运营商",
+  "url": "https://basic.10jqka.com.cn/601728/field.html"
+ },
+ "000001.SZ": {
+  "name": "平安银行",
+  "group": "股份制银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/000001/field.html"
+ },
+ "600000.SH": {
+  "name": "浦发银行",
+  "group": "股份制银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/600000/field.html"
+ },
+ "600036.SH": {
+  "name": "招商银行",
+  "group": "股份制银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/600036/field.html"
+ },
+ "600919.SH": {
+  "name": "江苏银行",
+  "group": "城商行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/600919/field.html"
+ },
+ "601166.SH": {
+  "name": "兴业银行",
+  "group": "股份制银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601166/field.html"
+ },
+ "601288.SH": {
+  "name": "农业银行",
+  "group": "国有大型银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601288/field.html"
+ },
+ "601328.SH": {
+  "name": "交通银行",
+  "group": "国有大型银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601328/field.html"
+ },
+ "601398.SH": {
+  "name": "工商银行",
+  "group": "国有大型银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601398/field.html"
+ },
+ "601658.SH": {
+  "name": "邮储银行",
+  "group": "国有大型银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601658/field.html"
+ },
+ "601939.SH": {
+  "name": "建设银行",
+  "group": "国有大型银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601939/field.html"
+ },
+ "601988.SH": {
+  "name": "中国银行",
+  "group": "国有大型银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601988/field.html"
+ },
+ "601998.SH": {
+  "name": "中信银行",
+  "group": "股份制银行Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601998/field.html"
+ },
+ "600600.SH": {
+  "name": "青岛啤酒",
+  "group": "啤酒",
+  "url": "https://basic.10jqka.com.cn/600600/field.html"
+ },
+ "600887.SH": {
+  "name": "伊利股份",
+  "group": "乳品",
+  "url": "https://basic.10jqka.com.cn/600887/field.html"
+ },
+ "603288.SH": {
+  "name": "海天味业",
+  "group": "调味发酵品Ⅲ",
+  "url": "https://basic.10jqka.com.cn/603288/field.html"
+ },
+ "605499.SH": {
+  "name": "东鹏饮料",
+  "group": "软饮料",
+  "url": "https://basic.10jqka.com.cn/605499/field.html"
+ },
+ "601600.SH": {
+  "name": "中国铝业",
+  "group": "铝",
+  "url": "https://basic.10jqka.com.cn/601600/field.html"
+ },
+ "000807.SZ": {
+  "name": "云铝股份",
+  "group": "铝",
+  "url": "https://basic.10jqka.com.cn/000807/field.html"
+ },
+ "601211.SH": {
+  "name": "国泰海通",
+  "group": "证券Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601211/field.html"
+ },
+ "600999.SH": {
+  "name": "招商证券",
+  "group": "证券Ⅲ",
+  "url": "https://basic.10jqka.com.cn/600999/field.html"
+ },
+ "601881.SH": {
+  "name": "中国银河",
+  "group": "证券Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601881/field.html"
+ },
+ "600018.SH": {
+  "name": "上港集团",
+  "group": "港口",
+  "url": "https://basic.10jqka.com.cn/600018/field.html"
+ },
+ "600236.SH": {
+  "name": "桂冠电力",
+  "group": "水力发电",
+  "url": "https://basic.10jqka.com.cn/600236/field.html"
+ },
+ "601688.SH": {
+  "name": "华泰证券",
+  "group": "证券Ⅲ",
+  "url": "https://basic.10jqka.com.cn/601688/field.html"
+ },
+ "000776.SZ": {
+  "name": "广发证券",
+  "group": "证券Ⅲ",
+  "url": "https://basic.10jqka.com.cn/000776/field.html"
+ },
+ "600377.SH": {
+  "name": "宁沪高速",
+  "group": "高速公路",
+  "url": "https://basic.10jqka.com.cn/600377/field.html"
+ },
+ "600350.SH": {
+  "name": "山东高速",
+  "group": "高速公路",
+  "url": "https://basic.10jqka.com.cn/600350/field.html"
+ },
+ "002001.SZ": {
+  "name": "新和成",
+  "group": "原料药",
+  "url": "https://basic.10jqka.com.cn/002001/field.html"
+ },
+ "600989.SH": {
+  "name": "宝丰能源",
+  "group": "煤化工",
+  "url": "https://basic.10jqka.com.cn/600989/field.html"
+ }
 }

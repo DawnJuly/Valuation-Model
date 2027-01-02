@@ -1,0 +1,41 @@
+{
+  "asset_name": "巨龙铜业",
+  "report_period": "2026-09-30",
+  "ownership": 0.3078,
+  "years": 35,
+  "dividend_receivable": 15.39,
+  "production": [
+    28,
+    31.5,
+    35
+  ],
+  "net_profit_per_ton": [
+    4.2,
+    5.9,
+    7.2
+  ],
+  "payout": [
+    0.5,
+    0.65,
+    0.75
+  ],
+  "discount_rate": [
+    0.105,
+    0.095,
+    0.085
+  ],
+  "rate_basis": "中心折现率9.5%=藏格矿业CAPM股权成本约8.35%加铜矿周期与治理风险溢价约1.15个百分点；压力10.5%、修复8.5%各上下1.0个百分点",
+  "profit_basis": "每吨净利中心5.9万元取2025年4.72万元与2026年前三季7.11万元的算术平均；压力4.2万元、修复7.2万元",
+  "overview": "2025 年巨龙铜业产铜 19.38 万吨、净利润 91.41 亿元；2026 年前三季产铜 21.65 万吨、净利润 153.98 亿元。藏格矿业持股 30.78%，同期确认投资收益 47.08 亿元，占归母净利润 77.06%。",
+  "phase_basis": "二期已投产，达产指引为 30–35 万吨。期限从立项披露 36 年服务年限扣减约一年，零增长、期末残值取零。",
+  "bridge_note": "经营 FCFF 已从营业利润剔除联营投资收益，联营投资账面价值不重复计入；另加期末应收且 10 月已到账的联营分红 15.39 亿元。三期扩产及远期海外项目未计值，麻米错一期仅随已并表经营数据进入。",
+  "holder": "000408.SZ",
+  "sources": {
+    "ths": "https://basic.10jqka.com.cn/176/000408/worth.html",
+    "annual": "https://static.cninfo.com.cn/finalpage/2026-03-14/1225009932.PDF#page=30",
+    "quarterly": "https://disc.static.szse.cn/disc/disk03/finalpage/2026-10-17/72392425-bc5e-4e7f-aee8-62602ac0a94f.PDF",
+    "phase_two": "https://www.zjky.cn/upload/file/2026/01/23/2808cd9cb3d640de9cd589646d316af1.pdf#page=1",
+    "mine_life": "https://pdf.dfcfw.com/pdf/H2_AN202402231623240271_1.pdf#page=2",
+    "dividend": "https://finance.eastmoney.com/a/202610073888968715.html"
+  }
+}

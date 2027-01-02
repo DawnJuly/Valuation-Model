@@ -12,6 +12,7 @@ from urllib.parse import unquote
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
@@ -36,6 +37,7 @@ import generate_reports
 import industry_valuation
 import valuation_percentiles
 import valuation_engines
+import cost_of_capital
 from cross_listing import (DEFAULT_AH_POLICY, PAIRS, bonus, snapshot, tier)
 import base, common, forecast, registry
 from refresh_prices import capital_adjustments
@@ -230,6 +232,14 @@ class IndustryRegistryTest(unittest.TestCase):
         self.assertEqual(data['industry_valuation']['证券']['score']['roe_cap'], 0.16)
         self.assertEqual(data['industry_valuation']['港口']['score']['roe_cap'], 0.15)
 
+    def test_model_code_has_no_company_name_or_code_dispatch(self):
+        source = '\n'.join(path.read_text(encoding='utf-8')
+                           for path in (PACKAGE / '代码').rglob('*.py'))
+        for stock in load()['stocks']:
+            self.assertNotIn(stock['code'], source)
+            if len(stock['name']) >= 3:
+                self.assertNotIn(stock['name'], source)
+
 
 class ForecastTest(unittest.TestCase):
 
@@ -262,7 +272,7 @@ class ForecastTest(unittest.TestCase):
         profiles = json.loads(PROFILES.read_text('utf8'))
         stock = next(s for s in data['stocks'] if s['code'] == '600036.SH')
         sector = stock['sector']
-        # 招行 ROE 高于折现率：留存越多，剩余收益价值越高。
+        # 留存是否增值取决于目标 ROE 与折现率的相对大小，不预设公司方向。
         low_payout = copy.deepcopy(stock)
         low_payout['payout_fy'] = 0.0
         high_payout = copy.deepcopy(stock)
@@ -274,27 +284,48 @@ class ForecastTest(unittest.TestCase):
                                             data['asof'], True)
         thin = industry_valuation.run_cases(high_payout, profiles[sector], data['sectors'][sector],
                                             data['asof'], True)
-        self.assertGreater(rich[1], base_cases[1])
-        self.assertGreater(base_cases[1], thin[1])
+        _, low, high, *_ = cost_of_capital.scenario_parameters(base, data['sectors'][sector])
+        center = (low + high) / 2
+        if base['val_normal'] > center:
+            self.assertGreater(rich[1], base_cases[1])
+            self.assertGreater(base_cases[1], thin[1])
+        else:
+            self.assertLess(rich[1], base_cases[1])
+            self.assertLess(base_cases[1], thin[1])
         full = dict(stock, payout_fy=1.0)
         actual = industry_valuation.run_cases(full, profiles[sector], data['sectors'][sector], data['asof'], True)[1]
-        _, low, high, g_low, g_high, *_ = data['sectors'][sector]
-        r, g = (low + high) / 2, (g_low + g_high) / 2
+        # 折现率来自与主模型相同的资本成本情景；剩余收益在前五年显式后按十年线性衰减至股权成本。
+        _, low, high, *_ = cost_of_capital.scenario_parameters(full, data['sectors'][sector])
+        r = (low + high) / 2
         start, target = full['val_start'], full['val_normal']
-        explicit = sum((start + (target - start) * t / 5 - r) / (1 + r)**t for t in range(1, 6))
-        expected = full['bps'] * (1 + explicit + (target-r) / (r-g) / (1+r)**5)
+        explicit = 0.0
+        book = full['bps']
+        for t in range(1, industry_valuation.YEARS + 1):
+            roe = start + (target - start) * t / industry_valuation.YEARS
+            explicit += (roe - r) * book / (1 + r)**t
+            book *= 1 + roe * 0
+        for step in range(1, industry_valuation.RI_FADE_YEARS + 1):
+            roe = target + (r - target) * step / industry_valuation.RI_FADE_YEARS
+            explicit += (roe - r) * book / (1 + r)**(industry_valuation.YEARS + step)
+        expected = full['bps'] + explicit
         self.assertAlmostEqual(actual, expected)
-        # 兴业 ROE 低于折现率：留存反而毁灭价值，账面增长应压低估值。
-        low_roe = next(s for s in data['stocks'] if s['code'] == '601166.SH')
-        keep = copy.deepcopy(low_roe)
-        keep['payout_fy'] = 0.0
-        pay = copy.deepcopy(low_roe)
-        pay['payout_fy'] = 0.9
-        keep_cases = industry_valuation.run_cases(keep, profiles[low_roe['sector']],
-                                                  data['sectors'][low_roe['sector']], data['asof'], True)
-        pay_cases = industry_valuation.run_cases(pay, profiles[low_roe['sector']],
-                                                 data['sectors'][low_roe['sector']], data['asof'], True)
-        self.assertLess(keep_cases[1], pay_cases[1])
+        # 留存是否增值只取决于目标 ROE 与折现率的相对大小，不取决于公司身份。
+        for code in ('600036.SH', '601166.SH'):
+            bank = next(s for s in data['stocks'] if s['code'] == code)
+            keep = copy.deepcopy(bank)
+            keep['payout_fy'] = 0.0
+            pay = copy.deepcopy(bank)
+            pay['payout_fy'] = 0.9
+            keep_cases = industry_valuation.run_cases(keep, profiles[bank['sector']],
+                                                      data['sectors'][bank['sector']], data['asof'], True)
+            pay_cases = industry_valuation.run_cases(pay, profiles[bank['sector']],
+                                                     data['sectors'][bank['sector']], data['asof'], True)
+            _, low, high, *_ = cost_of_capital.scenario_parameters(keep, data['sectors'][bank['sector']])
+            rate = (low + high) / 2
+            if keep['val_normal'] > rate:
+                self.assertGreater(keep_cases[1], pay_cases[1], code)
+            else:
+                self.assertLess(keep_cases[1], pay_cases[1], code)
 
 
 
@@ -340,18 +371,189 @@ class CrossListingPolicyTest(unittest.TestCase):
         self.assertEqual(bonus(-0.045, True, custom), 1.5)
         self.assertEqual(bonus(-0.060, True), 2.0)    # 不改默认策略
 
+    def test_total_return_beta_sector_risk_premium_and_sector_floors(self):
+        sectors = ('银行', '证券', '家电', '电力', '高速公路')
+        stocks = [dict(code=f'X{i}', sector=sector, market=100.0, period='2026-09-30')
+                  for i, sector in enumerate(sectors)]
+        for raw in (-3.0, 0.0, 0.1, 0.5, 0.8, 1.5, 2.5, 5.0):
+            raw_map = {stock['code']: raw for stock in stocks}
+            observed = {stock['code']: 60 for stock in stocks}
+            sector_median = {sector: 1.0 for sector in sectors}
+            with patch.object(cost_of_capital, 'estimate_betas',
+                              return_value=(raw_map, observed, sector_median, 1.0, ['2025-01'], {'2025-01': 0.0})):
+                result = cost_of_capital.attach(dict(stocks=stocks, asof='2026-12-31'))
+            self.assertEqual(result['beta_floor'], cost_of_capital.BETA_FLOOR)
+            self.assertEqual(result['sector_cost_of_equity_floor'],
+                             cost_of_capital.SECTOR_COST_OF_EQUITY_FLOOR)
+            self.assertEqual(result['risk_free_spot'], cost_of_capital.RISK_FREE_SPOT)
+            self.assertIn('1.56%', result['risk_free_basis'])
+            self.assertIn('护栏', result['beta_floor_basis'])
+            self.assertIn('证券业', result['sector_floor_basis'])
+            self.assertEqual(result['sector_cost_of_equity_floor'], {'证券': 0.080})
+            self.assertEqual(result['sector_risk_premium'], cost_of_capital.SECTOR_RISK_PREMIUM)
+            self.assertIn('4.0', result['sector_risk_premium_basis'])
+            self.assertIn('总回报', result['beta_return_basis'])
+            self.assertEqual(result['beta_outlier_low'], cost_of_capital.BETA_OUTLIER_LOW)
+            self.assertEqual(result['beta_outlier_high'], cost_of_capital.BETA_OUTLIER_HIGH)
+            outlier = raw < cost_of_capital.BETA_OUTLIER_LOW or raw > cost_of_capital.BETA_OUTLIER_HIGH
+            effective_raw = 1.0 if outlier else raw
+            raw_adjusted = cost_of_capital.BETA_RAW_WEIGHT * effective_raw + 1 - cost_of_capital.BETA_RAW_WEIGHT
+            expected_beta = max(cost_of_capital.BETA_FLOOR,
+                                min(cost_of_capital.BETA_CAP, raw_adjusted))
+            for stock in stocks:
+                coc = stock['cost_of_capital']
+                self.assertAlmostEqual(coc['beta_raw_estimate'], raw, places=12)
+                self.assertEqual(coc['beta_outlier_replaced'], outlier)
+                self.assertAlmostEqual(coc['beta_raw'], effective_raw, places=12)
+                self.assertAlmostEqual(coc['beta_adjusted'], expected_beta, places=12)
+                self.assertAlmostEqual(coc['beta_raw_adjusted'], raw_adjusted, places=12)
+                self.assertGreaterEqual(coc['beta_adjusted'], cost_of_capital.BETA_FLOOR)
+                self.assertLessEqual(coc['beta_adjusted'], cost_of_capital.BETA_CAP)
+                capm = cost_of_capital.RISK_FREE + expected_beta * cost_of_capital.EQUITY_PREMIUM
+                self.assertAlmostEqual(coc['capm_cost_of_equity'], capm, places=12)
+                floor = cost_of_capital.SECTOR_COST_OF_EQUITY_FLOOR.get(stock['sector'])
+                premium = cost_of_capital.SECTOR_RISK_PREMIUM.get(stock['sector'], 0.0)
+                self.assertAlmostEqual(coc['sector_risk_premium'], premium, places=12)
+                expected_ke = max(capm + premium, floor) if floor is not None else capm + premium
+                self.assertAlmostEqual(coc['cost_of_equity'], expected_ke, places=12)
+                self.assertEqual(coc['beta_floor_binding'], raw_adjusted < cost_of_capital.BETA_FLOOR)
+                self.assertEqual(coc['beta_cap_binding'], raw_adjusted > cost_of_capital.BETA_CAP)
+                self.assertEqual(coc['sector_cost_of_equity_floor'], floor)
+                self.assertEqual(coc['sector_floor_binding'], floor is not None and floor > capm)
+
+    def test_beta_regression_uses_total_return_factor_series(self):
+        import gzip
+        months = [f'{2017 + j // 12}-{j % 12 + 1:02d}' for j in range(37)]
+        asof = f'{months[-1]}-28'
+        event_month = 18
+        event_day = f'{months[event_month]}-01'
+        stocks = [dict(code=f'T{i:02d}.SZ', sector='样本') for i in range(12)]
+        factor_rows = {stock['code']: dict(factors=[['1900-01-01', 1.0]]) for stock in stocks}
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for stock in stocks:
+                bars = []
+                for j, month in enumerate(months):
+                    close = 10.0 * (1 + 0.01 * j)
+                    if stock['code'] == 'T00.SZ' and j >= event_month:
+                        close *= 0.5
+                    bars.append([f'{month}-28', close, close, close, close, 1000, 10000])
+                with gzip.open(root / f"{stock['code']}.json.gz", 'wt', encoding='utf-8') as handle:
+                    json.dump(dict(bars=bars), handle)
+            factor_rows['T00.SZ'] = dict(factors=[['1900-01-01', 1.0], [event_day, 2.0]])
+            with gzip.open(root / cost_of_capital.EX_RIGHTS_NAME, 'wt', encoding='utf-8') as handle:
+                json.dump(dict(asof=asof, rows=factor_rows), handle)
+
+            factors = cost_of_capital.load_factors(root, asof)
+            total = {s['code']: cost_of_capital.monthly_total_return_closes(
+                root / f"{s['code']}.json.gz", factors.get(s['code'])) for s in stocks}
+            raw = {s['code']: cost_of_capital.monthly_closes(root / f"{s['code']}.json.gz") for s in stocks}
+            self.assertAlmostEqual(total['T00.SZ'][months[event_month - 1]],
+                                   raw['T00.SZ'][months[event_month - 1]])
+            self.assertAlmostEqual(total['T00.SZ'][months[event_month]],
+                                   raw['T00.SZ'][months[event_month]] * 2.0)
+
+            def expected_beta(series):
+                returns = {s['code']: cost_of_capital.monthly_returns(series[s['code']], months) for s in stocks}
+                market = {m: sum(r[m] for r in returns.values()) / len(returns) for m in months[1:]}
+                pairs = [(returns['T00.SZ'][m], market[m]) for m in market]
+                xs = [p[0] for p in pairs]
+                ys = [p[1] for p in pairs]
+                return cost_of_capital._covariance(xs, ys) / cost_of_capital._covariance(ys, ys)
+
+            raw_beta, observations, _, _, window, _ = cost_of_capital.estimate_betas(stocks, root, asof)
+            self.assertEqual(window, months)
+            self.assertEqual(observations['T00.SZ'], len(months) - 1)
+            self.assertAlmostEqual(raw_beta['T00.SZ'], expected_beta(total), places=12)
+            self.assertAlmostEqual(raw_beta['T00.SZ'], 1.0, places=12)
+            self.assertNotAlmostEqual(expected_beta(raw), raw_beta['T00.SZ'], places=3)
+
+            factor_rows.pop('T01.SZ')
+            with gzip.open(root / cost_of_capital.EX_RIGHTS_NAME, 'wt', encoding='utf-8') as handle:
+                json.dump(dict(asof=asof, rows=factor_rows), handle)
+            with self.assertRaises(ValueError):
+                cost_of_capital.estimate_betas(stocks, root, asof)
+
+    def test_cross_listing_rejects_missing_or_stale_fx_reference(self):
+        import cross_listing as ah
+        day = '2026-12-31'
+        model = dict(asof=day, stocks=[dict(code='600000.SH', name='样本', price=10.0)])
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / '行情股本与分红.json').write_text(json.dumps(dict(asof=day)), encoding='utf8')
+            (root / 'pairs.csv').write_text(
+                'A代码,港股代码,A简称,港股简称,日期,A股元,港股港元,元每港元\n'
+                f'600000.SH,00001,样本,样本,{day},10,11,1.0\n', encoding='utf8')
+            with patch.object(ah, 'DATA', root), patch.object(ah, 'FILE', root / 'pairs.csv'):
+                for payload in (None, dict(asof='2026-12-30'),
+                                dict(asof=day), dict(asof=day, fx_reference=dict(asof='2026-12-30', cny_per_hkd=1.0)),
+                                dict(asof=day, fx_reference=dict(asof=day))):
+                    if payload is None:
+                        (root / '行情股本与分红.json').unlink()
+                    else:
+                        (root / '行情股本与分红.json').write_text(json.dumps(payload), encoding='utf8')
+                    for fn in (ah.current_spreads, ah.snapshot):
+                        with self.assertRaises(ValueError):
+                            fn(model)
+                (root / '行情股本与分红.json').write_text(
+                    json.dumps(dict(asof=day, fx_reference=dict(asof=day, cny_per_hkd=1.0))), encoding='utf8')
+                self.assertAlmostEqual(ah.current_spreads(model)['600000.SH'], 10 / 11 - 1)
+
+    def test_cross_listing_rejects_non_positive_prices_or_rate(self):
+        import cross_listing as ah
+        day = '2026-12-31'
+        model = dict(asof=day, stocks=[dict(code='600000.SH', name='样本', price=10.0)])
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / '行情股本与分红.json').write_text(
+                json.dumps(dict(asof=day, fx_reference=dict(asof=day, cny_per_hkd=1.0))), encoding='utf8')
+            for a, h, fx in ((0.0, 11.0, 1.0), (10.0, 0.0, 1.0), (10.0, 11.0, 0.0),
+                             (-1.0, 11.0, 1.0), (10.0, -2.0, 1.0), (10.0, 11.0, -0.5)):
+                (root / 'pairs.csv').write_text(
+                    'A代码,港股代码,A简称,港股简称,日期,A股元,港股港元,元每港元\n'
+                    f'600000.SH,00001,样本,样本,{day},{a},{h},{fx}\n', encoding='utf8')
+                with patch.object(ah, 'DATA', root), patch.object(ah, 'FILE', root / 'pairs.csv'):
+                    for fn in (ah.current_spreads, ah.snapshot):
+                        with self.assertRaises(ValueError):
+                            fn(model)
+
+    def test_report_digest_invalidates_on_model_changes_only(self):
+        import dashboard_update as jobs
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            for folder_name in ('财报', '采集/代码', '采集/数据', '模型/代码/shared',
+                                '模型/数据/_chem_work', '模型/数据/__pycache__',
+                                '模型/代码/shared/__pycache__'):
+                (root / folder_name).mkdir(parents=True)
+            (root / '财报/a.pdf').write_bytes(b'pdf')
+            (root / '采集/数据/table.csv').write_text('a,b\n', encoding='utf8')
+            (root / '模型/代码/shared/cost_of_capital.py').write_text('BETA_FLOOR = 0.80\n', encoding='utf8')
+            (root / '模型/数据/model.json').write_text('{"asof":"2026-12-31"}', encoding='utf8')
+            for junk in ('模型/数据/_tmp.json', '模型/数据/model.tmp.json',
+                         '模型/数据/_chem_work/x.json', '模型/数据/__pycache__/x.pyc',
+                         '模型/数据/_notes.md', '模型/代码/shared/__pycache__/x.pyc'):
+                (root / junk).write_text('ignored', encoding='utf8')
+            baseline = jobs.archive_digest(root)
+            (root / '模型/数据/_tmp.json').write_text('still ignored', encoding='utf8')
+            (root / '模型/数据/extra.log').write_text('log', encoding='utf8')
+            self.assertEqual(jobs.archive_digest(root), baseline)
+            code_file = root / '模型/代码/shared/cost_of_capital.py'
+            code_file.write_text('BETA_FLOOR = 0.85\n', encoding='utf8')
+            self.assertNotEqual(jobs.archive_digest(root), baseline)
+            code_file.write_text('BETA_FLOOR = 0.80\n', encoding='utf8')
+            self.assertEqual(jobs.archive_digest(root), baseline)
+            model_file = root / '模型/数据/model.json'
+            model_file.write_text('{"asof":"2027-01-04"}', encoding='utf8')
+            self.assertNotEqual(jobs.archive_digest(root), baseline)
+            model_file.write_text('{"asof":"2026-12-31"}', encoding='utf8')
+            self.assertEqual(jobs.archive_digest(root), baseline)
+
 
 
 
 
 
 # ===== merged from refresh workflows =====
-@unittest.skipUnless(CACHE.is_dir(), '需要本机同花顺缓存')
-
-
-
-
-
 class ActiveUniverseTest(unittest.TestCase):
     def test_screening_and_coverage(self):
         data=load()
@@ -549,9 +751,9 @@ class ArchiveCoverageTest(unittest.TestCase):
                     self.assertTrue((file.parent/unquote(target.split('#')[0])).is_file(),target)
         self.assertFalse((REPO/'行业报告').exists())
 
-    @unittest.skipUnless((REPO/'财报/采集清单.csv').exists(),'需本机归档工作簿和归档清单')
     def test_archive_has_annual_interim_and_peer_workbooks(self):
         archive = REPO / '财报'
+        self.assertTrue((archive/'采集清单.csv').exists(), '需本机归档工作簿和归档清单')
         with (archive / '采集清单.csv').open(encoding='utf-8-sig', newline='') as f:
             rows = list(csv.DictReader(f))
         expected_industries = {r['行业'] for r in rows}
@@ -599,29 +801,181 @@ class ValuationGuardTest(unittest.TestCase):
         cls.bank_profile = cls.data['industry_valuation']['银行']
         cls.bank_parameters = list(cls.data['sectors']['银行'])
 
-    def test_standard_ri_guard_and_profiles_unchanged(self):
-        # 现有参数均远离奇点；接近 r-g 时明确不出值，不能把上界截成高估值。
+    def test_ri_fade_ignores_terminal_growth_and_keeps_old_branch_available(self):
+        # 剩余收益在前五年显式后十年线性衰减至股权成本，因此 RI 数值不依赖终值增长带；
+        # g 带仍保留给非 RI 模型，并保留 RI_FADE_YEARS=0 的旧终值分支作审计对照。
         from financials import Banks
         original=copy.deepcopy(self.bank)
         renamed=dict(original,code='TEST.SH')
         self.assertEqual(Banks().inputs(original,self.bank_profile,self.data['asof']),
                          Banks().inputs(renamed,self.bank_profile,self.data['asof']))
-        for r, g in ((.05, .045), (.05, .04)):
+        results = []
+        for g in (.045, .04, .03, 0.0):
             parameters = list(self.bank_parameters)
-            parameters[2], parameters[4] = r, g
+            parameters[1] = parameters[2] = .05
+            parameters[3] = parameters[4] = g
             stock = copy.deepcopy(self.bank)
-            self.assertEqual(industry_valuation.run_cases(stock, self.bank_profile, parameters, self.data['asof'], False), [None, None, None])
+            cases = industry_valuation.run_cases(stock, self.bank_profile, parameters, self.data['asof'],
+                                                 conflict_review=False, market_rates=False)
+            self.assertTrue(all(v is not None and v > 0 for v in cases), g)
+            results.append(cases)
+        self.assertTrue(all(cases == results[0] for cases in results[1:]))
+        bad = list(self.bank_parameters)
+        bad[3] = bad[4] = -.01
+        self.assertEqual(industry_valuation.run_cases(copy.deepcopy(self.bank), self.bank_profile, bad,
+                                                      self.data['asof'], conflict_review=False, market_rates=False),
+                         [None, None, None])
+        with patch.object(industry_valuation, 'RI_FADE_YEARS', 0):
+            for g in (.045, .04):
+                parameters = list(self.bank_parameters)
+                parameters[1] = parameters[2] = .05
+                parameters[3] = parameters[4] = g
+                cases = industry_valuation.run_cases(copy.deepcopy(self.bank), self.bank_profile, parameters,
+                                                     self.data['asof'], conflict_review=False, market_rates=False)
+                capped = list(parameters)
+                capped[3] = capped[4] = .05 - .02
+                other = industry_valuation.run_cases(copy.deepcopy(self.bank), self.bank_profile, capped,
+                                                     self.data['asof'], conflict_review=False, market_rates=False)
+                self.assertTrue(all(v is not None and v > 0 for v in cases), g)
+                self.assertEqual(cases, other)
         stock = copy.deepcopy(self.bank)
         normal = .85 * stock['roe'] + .15 * stock['annual_finance'][0]['roe']
-        cases = industry_valuation.run_cases(stock, self.bank_profile, self.bank_parameters, self.data['asof'], False)
+        cases = industry_valuation.run_cases(stock, self.bank_profile, self.bank_parameters, self.data['asof'],
+                                             conflict_review=False, market_rates=False)
         self.assertTrue(all(v is not None and v > 0 for v in cases))
         self.assertAlmostEqual(stock['val_normal'], normal, places=12)
-        # 相同财报下评级不受外部开关影响。
+        # market_rates=True 等价于显式传入同一 CAPM 情景参数。
         stock = copy.deepcopy(self.bank)
-        a = industry_valuation.run_cases(stock, self.bank_profile, self.bank_parameters, self.data['asof'], False)
-        stock = copy.deepcopy(self.bank)
-        b = industry_valuation.run_cases(stock, self.bank_profile, self.bank_parameters, self.data['asof'], True)
-        self.assertEqual(a, b)
+        effective = cost_of_capital.scenario_parameters(stock, self.bank_parameters)
+        explicit = industry_valuation.run_cases(stock, self.bank_profile, effective, self.data['asof'],
+                                                conflict_review=False, market_rates=False)
+        automatic = industry_valuation.run_cases(copy.deepcopy(self.bank), self.bank_profile, self.bank_parameters,
+                                                 self.data['asof'], conflict_review=False, market_rates=True)
+        self.assertEqual(explicit, automatic)
+
+    def test_explicit_growth_h_and_terminal_growth_g_are_independent_controls(self):
+        # 行业估值方法.json 的 growth 是显式期增长 h；sectors 的 g 带是永续增长 g。
+        # 两者分别控制不同阶段，不要求数值相等（B11 的反例是语义设计而非缺陷）。
+        rate, terminal_growth = 0.08, 0.03
+        candidates = [
+            s for s in self.data['stocks']
+            if not s.get('forecast_inputs')
+            and s['sector'] not in ('银行', '证券', '保险', '高速公路')
+            and not s.get('growth_guard')
+            and s.get('val_start') == s.get('val_normal')
+            and common.positive(s.get('val_normal')) and common.positive(s.get('shares'))
+        ]
+        self.assertTrue(candidates)
+        for stock in candidates:
+            profile = copy.deepcopy(self.data['industry_valuation'][stock['sector']])
+            self.assertFalse(profile.get('zero_growth', False), stock['code'])
+            parameters = list(self.data['sectors'][stock['sector']])
+            parameters[1] = parameters[2] = rate
+            parameters[3] = parameters[4] = terminal_growth
+            values = []
+            for explicit_growth in (0.0, 0.05):
+                trial = copy.deepcopy(stock)
+                cases = industry_valuation.run_cases(
+                    trial, dict(profile, growth=explicit_growth), parameters,
+                    self.data['asof'], conflict_review=False, market_rates=False)
+                normal = trial['val_normal']
+                target = normal * (1 + explicit_growth) ** 5
+                explicit = sum(
+                    (normal + (target - normal) * year / 5) / (1 + rate) ** year
+                    for year in range(1, 6))
+                terminal = target * (1 + terminal_growth) / (rate - terminal_growth) / (1 + rate) ** 5
+                expected = ((explicit + terminal) / trial['shares'] + (trial.get('excess_cash_ps') or 0.0)
+                            + (trial.get('post_period_capital_ps') or 0.0))
+                self.assertAlmostEqual(cases[1], expected, places=8, msg=stock['code'])
+                values.append(cases[1])
+            # 固定终值 g 时改变显式 h：结果按显式期路径变化，终值 g 未被替换。
+            self.assertNotAlmostEqual(values[0], values[1], places=6, msg=stock['code'])
+            center = (parameters[3] + parameters[4]) / 2
+            effective = cost_of_capital.scenario_parameters(copy.deepcopy(stock), parameters)
+            self.assertAlmostEqual((effective[3] + effective[4]) / 2, center, places=12)
+        # 至少一个行业的显式 h 与终值 g 中心不同，证明两者不能合并成一个参数。
+        self.assertTrue(any(
+            profile['growth'] != (self.data['sectors'][sector][3] + self.data['sectors'][sector][4]) / 2
+            for sector, profile in self.data['industry_valuation'].items()
+            if sector != '高速公路'))
+
+    def test_structural_decline_guard_zeroes_both_growth_controls(self):
+        # 近五年收入复合增速与滚动扣非利润同比同时为负时，显式期增长 h 与永续增长 g
+        # 同时按 0 处理，且不受行业增长参数影响；结构化负增长只由这两项财务条件触发。
+        candidates = [
+            s for s in self.data['stocks']
+            if not s.get('forecast_inputs')
+            and s['sector'] not in ('银行', '证券', '保险', '高速公路')
+            and s.get('val_start') == s.get('val_normal')
+            and common.positive(s.get('val_normal')) and common.positive(s.get('shares'))
+        ]
+        self.assertTrue(candidates)
+        self.assertTrue(any(s.get('growth_guard') for s in candidates))
+        for stock in candidates:
+            expected_guard = bool(stock.get('rev5_cagr') is not None and stock['rev5_cagr'] < 0
+                                  and stock.get('adj_yoy') is not None and stock['adj_yoy'] < 0)
+            self.assertEqual(bool(stock.get('growth_guard')), expected_guard, stock['code'])
+        for stock in candidates:
+            if not stock.get('growth_guard'):
+                continue
+            flows = stock.get('equity_cash') or {}
+            ttm_cash = flows.get('deposit_neutral', flows).get('ttm')
+            share = stock.get('cash_parent_share')
+            share = 1.0 if share is None else share
+            credit = stock.get('interest_cash_credit') or {}
+            earnings = stock['adj'] - credit.get('earnings_deduction_yi', 0.0)
+            cash = ttm_cash * share - credit.get('cash_deduction_yi', 0.0)
+            ttm_owner = 0.60 * earnings + 0.40 * cash
+            self.assertAlmostEqual(stock['val_normal'], ttm_owner, places=8, msg=stock['code'])
+            self.assertIn('TTM口径', stock.get('val_note', ''))
+            detail = common.owner_earnings_detail(stock, current_only=True)
+            self.assertEqual(detail['basis'], 'ttm')
+            self.assertAlmostEqual(detail['owner'], ttm_owner, places=8)
+            self.assertAlmostEqual(detail['earnings'], earnings, places=8)
+            self.assertAlmostEqual(detail['cash'], cash, places=8)
+            profile = copy.deepcopy(self.data['industry_valuation'][stock['sector']])
+            parameters = list(self.data['sectors'][stock['sector']])
+            base = industry_valuation.run_cases(copy.deepcopy(stock), profile, parameters,
+                                                self.data['asof'], conflict_review=False, market_rates=False)
+            altered_profile = dict(profile, growth=0.12)
+            altered_parameters = list(parameters)
+            altered_parameters[3] = altered_parameters[4] = 0.04
+            altered = industry_valuation.run_cases(copy.deepcopy(stock), altered_profile, altered_parameters,
+                                                   self.data['asof'], conflict_review=False, market_rates=False)
+            self.assertEqual(base, altered, stock['code'])
+            rate = sum(parameters[1:3]) / 2
+            normal = stock['val_normal']
+            explicit = sum(normal / (1 + rate) ** year for year in range(1, 6))
+            terminal = normal / rate / (1 + rate) ** 5
+            expected = ((explicit + terminal) / stock['shares'] + (stock.get('excess_cash_ps') or 0.0)
+                        + (stock.get('post_period_capital_ps') or 0.0))
+            self.assertAlmostEqual(base[1], expected, places=8, msg=stock['code'])
+            self.assertEqual(stock['central_dcf']['growth'], 0.0)
+
+    def test_valuation_disagreement_flag_is_symmetric_around_price(self):
+        # 现价与原始中性价任一方向偏离 1.5 倍都提示分歧；中性价不视为目标价。
+        for price, central, expected in (
+                (100.0, 100.0, False),
+                (100.0, 67.0, False),
+                (100.0, 66.0, True),
+                (100.0, 139.0, False),
+                (100.0, 150.0, True),
+                (100.0, 149.0, False),
+                (0.0, 10.0, False),
+        ):
+            stock = {'price': price, 'val_note': '基础说明'}
+            cases = [central * 0.8, central, central * 1.2] if central > 0 else [0.0, 0.0, 0.0]
+            self.assertEqual(industry_valuation.review_flags(stock, cases), cases)
+            self.assertEqual(bool(stock['valuation_disagreement']), expected, (price, central))
+            if expected:
+                self.assertIn('目标价', stock['val_note'])
+            else:
+                self.assertEqual(stock['val_note'], '基础说明')
+        # 零/负中性价仍按最低情景 0 保留并提示风险。
+        zero = {'price': 10.0, 'val_note': ''}
+        self.assertEqual(industry_valuation.review_flags(zero, [0.0, 0.0, 0.0]), [0.0, 0.0, 0.0])
+        self.assertTrue(zero['valuation_disagreement'])
+        self.assertIn('0元', zero['val_note'])
 
     def test_terminal_share_fields_use_equity_numerator(self):
         rows = [s for s in self.data['stocks'] if s.get('terminal_share_equity_lo') is not None]
@@ -631,8 +985,16 @@ class ValuationGuardTest(unittest.TestCase):
             for key in ('terminal_share_equity_lo', 'terminal_share_equity_hi'):
                 self.assertGreater(s[key], 0, s['name'])
                 self.assertLessEqual(s[key], 1, s['name'])
+            if s.get('central_dcf') and s.get('val_central', 0) > 0:
+                parent = 1.0
+                minority = (s.get('forecast_inputs') or {}).get('economic_minority')
+                if minority:
+                    parent = 1 - minority['share']
+                expected = s['central_dcf']['terminal'] * parent / s['val_central']
+                self.assertAlmostEqual(s['terminal_share_equity_lo'], expected, places=8, msg=s['code'])
         shenhua = next(s for s in rows if s['code'] == '601088.SH')
         self.assertTrue(0 < shenhua['terminal_share_equity_lo'] <= 1)
+        self.assertLess(shenhua['forecast_inputs']['economic_minority']['share'], 1)
         self.assertLess(shenhua['terminal_share_lo'], shenhua['terminal_share_equity_lo'])
         self.assertTrue(all(s['eligible'] for s in self.data['stocks'] if s['selected']))
 
@@ -658,8 +1020,9 @@ class ValuationGuardTest(unittest.TestCase):
         pending_codes = {k for k, v in gov['companies'].items() if v.get('pending_dilution')}
         self.assertTrue(pending_codes)
         meidi = next(s for s in self.data['stocks'] if s['code'] == '000333.SZ')
-        self.assertAlmostEqual(meidi['buyback_bonus'], 1.0, places=10)
-        self.assertIn('大规模回购注销 +1', meidi['risk_note'])
+        # 2026-12-10 注销 1.49 亿股（占注销前总股本 1.9461%），按规模档位计 +2。
+        self.assertAlmostEqual(meidi['buyback_bonus'], 2.0, places=10)
+        self.assertIn('大规模回购注销 +2', meidi['risk_note'])
         for code in pending_codes:
             self.assertTrue(any('仅观察' in str(p.get('note', '')) for p in gov['companies'][code]['pending_dilution']), code)
 
@@ -713,13 +1076,28 @@ class DiagnosticModelsTest(unittest.TestCase):
                 fields = {k:p[k] for k in ('revenue','start','h','r','g')}
                 fields.update(shares=s['shares'],end=p['anchor'])
                 fields.update(kwargs)
-                return diagnostics.dcf_detail(**fields)['value']
+                return diagnostics.dcf_detail(**fields)['value'] + (s.get('excess_cash_ps') or 0)
             for key, variable in [('r_only','r'),('g_only','g'),('h_only','h'),('end_only','end'),('start_only','start')]:
                 self.assertAlmostEqual(value(**{variable:x[key]['required']}),s['price'],places=6)
             joint = value(r=p['rlo'],end=max(sample['margin'] for sample in x['history']))
             self.assertAlmostEqual(joint,x['value_rlo_with_history_max_margin'],places=7)
             self.assertEqual(joint>=s['price'],x['history_margin_reaches_price_at_rlo'])
             self.assertAlmostEqual(value(),s['val_central_final'],places=7)
+
+    def test_associate_sensitivity_label_comes_from_asset_name(self):
+        """联营敏感性诊断的标签必须取自资产数据，不绑定具体联营项目。"""
+        stock = copy.deepcopy(self.stocks['000408.SZ'])
+        associate = stock['forecast_inputs']['associate']
+        profile = self.data['industry_valuation']['化工']
+        parameters = self.data['sectors']['化工']
+        label, unit, current, target = diagnostics.implied_driver(stock, profile, parameters)
+        self.assertEqual(label, f"{associate['asset_name']}吨铜净利")
+        self.assertEqual(unit, '万元/吨')
+        self.assertAlmostEqual(current, associate['net_profit_per_ton'][1], places=12)
+        self.assertGreater(target, current)
+        renamed = copy.deepcopy(stock)
+        renamed['forecast_inputs']['associate']['asset_name'] = '示例铜矿'
+        self.assertEqual(diagnostics.implied_driver(renamed, profile, parameters)[0], '示例铜矿吨铜净利')
 
     def test_layered_insurance_targets_enter_main_value_for_consolidated_ev(self):
         rows = {x['code']: x for x in self.diag['insurance_nbv']}
@@ -1073,7 +1451,7 @@ class MoatFactorReproducibilityTest(unittest.TestCase):
 
 
 class PipelineContinuityTest(unittest.TestCase):
-    """基础财务重建保留辅助字段、金融现金流口径与最新快照核心结果。"""
+    """基础财务重建保留辅助字段、金融现金流口径与当前快照核心结果。"""
 
     @classmethod
     def setUpClass(cls):
@@ -1246,7 +1624,7 @@ class DividendQualityTest(unittest.TestCase):
             self.assertAlmostEqual(bad['factor13'], 100-17.5*(1 if year in (2021,2025) else 2))
             negative = {**good, 'payout': {**good['payout'], str(year): -.1}}
             self.assertEqual(dividend_quality.assess(negative, 100)['dividend_quality_label'], '未达标')
-        # 五年内两次超过 100%（即便都低于 103%）不达标；未达标保留连续性、累计现金回报得分。
+        # 五年内两次超过 100%（即便都低于 103%）不达标；未达标仍保留连续性、累计现金回报得分，但 dividend_quality_ok 为 False。
         two_mild = dividend_quality.assess(
             {**good, 'payout': {**good['payout'], '2021': 1.01, '2024': 1.02}}, 100)
         self.assertEqual(two_mild['dividend_quality_label'], '未达标')
@@ -1290,7 +1668,7 @@ class DividendQualityTest(unittest.TestCase):
         self.assertTrue(all(s.get('factor13') is not None for s in probe['stocks'] if s['selected']))
         self.assertTrue(all(s['dividend_quality_label'] != '待核'
                             for s in probe['stocks'] if s['selected']))
-        # 未达标不再直接挡在池外，宇通按最严档扣分后仍可入选。
+        # 收入覆盖不足进入待核后直接阻断入选；待核标记本身同样不得入选。
         probe = copy.deepcopy(self.data)
         yutong = next(s for s in probe['stocks'] if s['code'] == '600066.SH')
         self.assertTrue(yutong['income_review'])
